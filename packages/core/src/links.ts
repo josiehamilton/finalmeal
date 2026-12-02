@@ -2,7 +2,7 @@
 export const LINK_DOMAIN = 'finalmeal.example';
 
 /**
- * The origin share links use: the override (no trailing slash) when it is an http(s) URL,
+ * The origin share links use: the override's origin (no path, query or credentials) when it is an http(s) URL,
  * otherwise `https://<LINK_DOMAIN>`.
  */
 export function linkOrigin(override?: string | null): string {
@@ -12,10 +12,10 @@ export function linkOrigin(override?: string | null): string {
   try {
     const url = new URL(value);
     if (url.protocol !== 'http:' && url.protocol !== 'https:') return fallback;
+    return url.origin;
   } catch {
     return fallback;
   }
-  return value.replace(/\/+$/, '');
 }
 
 /** `<origin>/l/<slug>` */

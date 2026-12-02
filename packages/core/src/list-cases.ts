@@ -1,4 +1,4 @@
-import type { ListFilter } from './lists';
+import { LIST_FILTER_MAX_ENTRIES, type ListFilter } from './lists';
 
 // The same rows are repeated by hand in Task 2's pgTAP test
 // (supabase/tests, the slug and filter case tables). Keep the two in step.
@@ -16,11 +16,27 @@ export const SLUG_CASES: Array<[title: string, slug: string]> = [
     'every-noodle-bowl-and-dumpling-house-i-have-ever',
   ],
   ['----', 'list'],
+  // Cuts: no hyphen, and either side of the 50/51 boundary (a x 45 then words).
+  ['a'.repeat(80), 'a'.repeat(50)],
+  [`${'a'.repeat(45)} bcde fghij`, `${'a'.repeat(45)}-bcde`],
+  [`${'a'.repeat(45)} bcdef ghij`, 'a'.repeat(45)],
+  // Letters NFKD does not decompose are folded first: o/ss/ae/oe/l/d/d/th/i.
+  ['Smørrebrød', 'smorrebrod'],
+  ['Straße', 'strasse'],
+  ['Æbleskiver', 'aebleskiver'],
+  // Compatibility forms.
+  ['ﬁsh tacos', 'fish-tacos'],
+  ['ＲＡＭＥＮ', 'ramen'],
+  ['Top 5 ramen', 'top-5-ramen'],
+  ['東京ラーメン', 'list'],
+  ['abc', 'abc'],
+  // Other apostrophes are dropped like ' and ’.
+  ['Josie‘s Vancouver', 'josies-vancouver'],
+  ['Josieʼs Vancouver', 'josies-vancouver'],
 ];
 
 const A = '0a1b2c3d-0000-4000-8000-00000000000a';
 const B = 'ffeeddcc-0000-4000-8000-00000000000b';
-const TEN = 20;
 
 export const FILTER_CASES: Array<{ name: string; input: unknown; normal: ListFilter | null }> = [
   { name: 'everything stays', input: { scope: 'everything' }, normal: { scope: 'everything' } },
@@ -34,7 +50,11 @@ export const FILTER_CASES: Array<{ name: string; input: unknown; normal: ListFil
     },
     normal: { scope: 'custom', cities: ['Vancouver|BC|CA'] },
   },
-  { name: 'empty custom becomes everything', input: { scope: 'custom' }, normal: { scope: 'everything' } },
+  {
+    name: 'empty custom becomes everything',
+    input: { scope: 'custom' },
+    normal: { scope: 'everything' },
+  },
   {
     name: 'one tier stays',
     input: { scope: 'custom', tiers: ['honorable'] },
@@ -59,7 +79,7 @@ export const FILTER_CASES: Array<{ name: string; input: unknown; normal: ListFil
     name: '21 entries',
     input: {
       scope: 'custom',
-      cities: Array.from({ length: TEN + 1 }, (_, i) => `City${i}|BC|CA`),
+      cities: Array.from({ length: LIST_FILTER_MAX_ENTRIES + 1 }, (_, i) => `City${i}|BC|CA`),
     },
     normal: null,
   },
@@ -69,6 +89,74 @@ export const FILTER_CASES: Array<{ name: string; input: unknown; normal: ListFil
   {
     name: 'everything with a key',
     input: { scope: 'everything', cities: ['Vancouver|BC|CA'] },
+    normal: null,
+  },
+  {
+    name: 'sorted by code point',
+    input: { scope: 'custom', cities: ['b|x|y', 'B|x|y', 'É|x|y', '🍜|x|y', 'ｚ|x|y'] },
+    normal: { scope: 'custom', cities: ['B|x|y', 'b|x|y', 'É|x|y', 'ｚ|x|y', '🍜|x|y'] },
+  },
+  {
+    name: 'duplicates count toward the 20',
+    input: { scope: 'custom', cities: Array.from({ length: 21 }, () => 'Vancouver|BC|CA') },
+    normal: null,
+  },
+  {
+    name: 'uuid without hyphens',
+    input: { scope: 'custom', dietary_tag_ids: ['0a1b2c3d000040008000' + '00000000000a'] },
+    normal: null,
+  },
+  {
+    name: 'uuid in braces',
+    input: { scope: 'custom', dietary_tag_ids: ['{0a1b2c3d-0000-4000-8000-00000000000a}'] },
+    normal: null,
+  },
+  {
+    name: 'same uuid in two cases is one entry',
+    input: {
+      scope: 'custom',
+      personal_tag_ids: [
+        '0A1B2C3D-0000-4000-8000-00000000000A',
+        '0a1b2c3d-0000-4000-8000-00000000000a',
+      ],
+    },
+    normal: { scope: 'custom', personal_tag_ids: ['0a1b2c3d-0000-4000-8000-00000000000a'] },
+  },
+  { name: 'cities null', input: { scope: 'custom', cities: null }, normal: null },
+  { name: 'cities a string', input: { scope: 'custom', cities: 'V|B|C' }, normal: null },
+  {
+    name: 'final_five with both tiers is final_five',
+    input: { scope: 'final_five', tiers: ['final', 'honorable'] },
+    normal: { scope: 'final_five' },
+  },
+  {
+    name: 'everything with empty cities',
+    input: { scope: 'everything', cities: [] },
+    normal: { scope: 'everything' },
+  },
+  {
+    name: 'city key of 200 characters',
+    input: { scope: 'custom', cities: [`${'a'.repeat(194)}|BC|CA`] },
+    normal: { scope: 'custom', cities: [`${'a'.repeat(194)}|BC|CA`] },
+  },
+  {
+    name: 'city key of 201 characters',
+    input: { scope: 'custom', cities: [`${'a'.repeat(195)}|BC|CA`] },
+    normal: null,
+  },
+  {
+    name: 'city key counted in characters, not code units',
+    input: { scope: 'custom', cities: [`${'🍜'.repeat(100)}||JP`] },
+    normal: { scope: 'custom', cities: [`${'🍜'.repeat(100)}||JP`] },
+  },
+  {
+    name: 'control character in a city',
+    input: { scope: 'custom', cities: ['Van\u0000|BC|CA'] },
+    normal: null,
+  },
+  {
+    name: 'whitespace-only city name',
+    input: { scope: 'custom', cities: ['  |BC|CA'] },
     normal: null,
   },
   { name: 'array instead of object', input: [], normal: null },

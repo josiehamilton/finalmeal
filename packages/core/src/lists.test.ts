@@ -23,10 +23,30 @@ import {
 } from './lists';
 
 const T = {
-  sushi: { id: '00000000-0000-4000-8000-000000000001', kind: 'food_type', slug: 'sushi', name: 'Sushi' },
-  noodles: { id: '00000000-0000-4000-8000-000000000002', kind: 'food_type', slug: 'noodles', name: 'Noodles' },
-  vegan: { id: '00000000-0000-4000-8000-000000000003', kind: 'dietary', slug: 'vegan', name: 'Vegan' },
-  rainy: { id: '00000000-0000-4000-8000-000000000004', kind: 'personal', slug: 'rainy-day', name: 'Rainy day' },
+  sushi: {
+    id: '00000000-0000-4000-8000-000000000001',
+    kind: 'food_type',
+    slug: 'sushi',
+    name: 'Sushi',
+  },
+  noodles: {
+    id: '00000000-0000-4000-8000-000000000002',
+    kind: 'food_type',
+    slug: 'noodles',
+    name: 'Noodles',
+  },
+  vegan: {
+    id: '00000000-0000-4000-8000-000000000003',
+    kind: 'dietary',
+    slug: 'vegan',
+    name: 'Vegan',
+  },
+  rainy: {
+    id: '00000000-0000-4000-8000-000000000004',
+    kind: 'personal',
+    slug: 'rainy-day',
+    name: 'Rainy day',
+  },
 } as const;
 
 const CITIES = {
@@ -46,7 +66,12 @@ function pick(
   tags: Array<(typeof T)[keyof typeof T]> = [],
 ): ListPickLike {
   n += 1;
-  return { id: `p${n}`, tier, place: { id: `${city}-${n % 3}`, ...CITIES[city] }, tags } as ListPickLike & {
+  return {
+    id: `p${n}`,
+    tier,
+    place: { id: `${city}-${n % 3}`, ...CITIES[city] },
+    tags,
+  } as ListPickLike & {
     id: string;
   };
 }
@@ -121,7 +146,9 @@ describe('matchesListFilter', () => {
     });
     expect(both).toHaveLength(1);
     expect(both[0]!.tags.map((t) => t.slug)).toEqual(['noodles', 'vegan']);
-    expect(matches({ scope: 'custom', food_type_tag_ids: [T.sushi.id, T.noodles.id] })).toHaveLength(7);
+    expect(
+      matches({ scope: 'custom', food_type_tag_ids: [T.sushi.id, T.noodles.id] }),
+    ).toHaveLength(7);
   });
   it('final_five is the Finals; everything is all', () => {
     expect(matches({ scope: 'final_five' })).toHaveLength(4);
@@ -130,7 +157,9 @@ describe('matchesListFilter', () => {
   it('matches a personal tag and tiers', () => {
     expect(matches({ scope: 'custom', personal_tag_ids: [T.rainy.id] })).toHaveLength(1);
     expect(matches({ scope: 'custom', tiers: ['final'] })).toHaveLength(4);
-    expect(matches({ scope: 'custom', tiers: ['honorable'], cities: ['Tokyo||JP'] })).toHaveLength(2);
+    expect(matches({ scope: 'custom', tiers: ['honorable'], cities: ['Tokyo||JP'] })).toHaveLength(
+      2,
+    );
   });
   it('does not take a food type id for dietary', () => {
     expect(matches({ scope: 'custom', dietary_tag_ids: [T.sushi.id] })).toHaveLength(0);
@@ -144,18 +173,43 @@ describe('filterForChip', () => {
     expect(filterForChip(chip, JOSIE)).toEqual({ scope: 'custom', cities: ['Vancouver|BC|CA'] });
   });
   it('makes a tag filter by kind', () => {
-    expect(filterForChip(chips.find((c) => c.label === 'Sushi')!, JOSIE)).toEqual({
+    expect(
+      filterForChip(
+        chips.find((c) => c.label === 'Sushi')!,
+        JOSIE,
+      ),
+    ).toEqual({
       scope: 'custom',
       food_type_tag_ids: [T.sushi.id],
     });
-    expect(filterForChip(chips.find((c) => c.label === 'Vegan')!, JOSIE)).toEqual({
+    expect(
+      filterForChip(
+        chips.find((c) => c.label === 'Vegan')!,
+        JOSIE,
+      ),
+    ).toEqual({
       scope: 'custom',
       dietary_tag_ids: [T.vegan.id],
     });
-    expect(filterForChip(chips.find((c) => c.label === 'Rainy day')!, JOSIE)).toEqual({
+    expect(
+      filterForChip(
+        chips.find((c) => c.label === 'Rainy day')!,
+        JOSIE,
+      ),
+    ).toEqual({
       scope: 'custom',
       personal_tag_ids: [T.rainy.id],
     });
+  });
+  it('returns null for a tag that is not in the picks', () => {
+    const gone = {
+      kind: 'tag' as const,
+      value: 'gone',
+      label: 'Gone',
+      count: 0,
+      tagKind: 'food_type' as const,
+    };
+    expect(filterForChip(gone, JOSIE)).toBeNull();
   });
 });
 
@@ -164,11 +218,20 @@ describe('defaultListTitle', () => {
   it('names the cases', () => {
     expect(t({ scope: 'final_five' })).toBe('Josie’s Final Meal');
     expect(t({ scope: 'everything' })).toBe('Josie’s picks');
-    expect(t({ scope: 'custom', cities: ['Vancouver|BC|CA'] }, { city: 'Vancouver' })).toBe('Josie’s Vancouver');
-    expect(t({ scope: 'custom', food_type_tag_ids: ['x'] }, { tags: ['Sushi'] })).toBe('Josie’s Sushi');
-    expect(t({ scope: 'custom', personal_tag_ids: ['x'] }, { tags: ['Rainy day'] })).toBe('Josie’s Rainy day');
+    expect(t({ scope: 'custom', cities: ['Vancouver|BC|CA'] }, { city: 'Vancouver' })).toBe(
+      'Josie’s Vancouver',
+    );
+    expect(t({ scope: 'custom', food_type_tag_ids: ['x'] }, { tags: ['Sushi'] })).toBe(
+      'Josie’s Sushi',
+    );
+    expect(t({ scope: 'custom', personal_tag_ids: ['x'] }, { tags: ['Rainy day'] })).toBe(
+      'Josie’s Rainy day',
+    );
     expect(
-      t({ scope: 'custom', cities: ['Tokyo||JP'], dietary_tag_ids: ['x'] }, { city: 'Tokyo', tags: ['Vegan'] }),
+      t(
+        { scope: 'custom', cities: ['Tokyo||JP'], dietary_tag_ids: ['x'] },
+        { city: 'Tokyo', tags: ['Vegan'] },
+      ),
     ).toBe('Vegan in Tokyo');
     expect(
       t(
@@ -179,12 +242,14 @@ describe('defaultListTitle', () => {
   });
   it('falls back to Josie’s list', () => {
     expect(t({ scope: 'custom', tiers: ['final'] })).toBe('Josie’s list');
-    expect(
-      t({ scope: 'custom', cities: ['A||B', 'C||D'] }, { city: 'A' }),
-    ).toBe('Josie’s list');
-    expect(
-      t({ scope: 'custom', food_type_tag_ids: ['a', 'b'] }, { tags: ['A', 'B'] }),
-    ).toBe('Josie’s list');
+    expect(t({ scope: 'custom', cities: ['A||B', 'C||D'] }, { city: 'A' })).toBe('Josie’s list');
+    expect(t({ scope: 'custom', food_type_tag_ids: ['a', 'b'] }, { tags: ['A', 'B'] })).toBe(
+      'Josie’s list',
+    );
+  });
+  it('clamps the title to 80 characters', () => {
+    expect([...defaultListTitle('x'.repeat(100), { scope: 'everything' }, {})]).toHaveLength(80);
+    expect([...defaultListTitle('🍜'.repeat(100), { scope: 'everything' }, {})]).toHaveLength(80);
   });
   it('takes the first name', () => {
     expect(firstName('Josie Hamilton', 'jh')).toBe('Josie');
@@ -196,6 +261,10 @@ describe('encode and decode', () => {
   it('round-trips', () => {
     const f: ListFilter = { scope: 'custom', cities: ['Vancouver|BC|CA'], tiers: ['final'] };
     expect(decodeListFilter(encodeListFilter(f))).toEqual(f);
+  });
+  it('normalises before encoding and throws on an invalid filter', () => {
+    expect(encodeListFilter({ scope: 'custom' })).toBe('{"scope":"everything"}');
+    expect(() => encodeListFilter({ scope: 'x' } as unknown as ListFilter)).toThrow();
   });
   it('rejects bad input', () => {
     expect(decodeListFilter('{"scope":"x"}')).toBeNull();
@@ -239,7 +308,15 @@ describe('updatedAgo', () => {
     expect(ago(DAY + HOUR)).toBe('updated yesterday');
     expect(ago(2 * DAY)).toBe('updated 2 days ago');
     expect(ago(29 * DAY)).toBe('updated 29 days ago');
-    expect(updatedAgo(new Date(2026, 10, 3, 9).toISOString(), new Date(2026, 11, 20))).toBe('updated on 3 Nov');
+    expect(updatedAgo(new Date(2026, 10, 3, 9).toISOString(), new Date(2026, 11, 20))).toBe(
+      'updated on 3 Nov',
+    );
+  });
+});
+
+describe('updatedAgo with a bad date', () => {
+  it('returns an empty string', () => {
+    expect(updatedAgo('not a date', new Date())).toBe('');
   });
 });
 
@@ -248,13 +325,18 @@ describe('joinsAutomatically', () => {
     expect(joinsAutomatically({ scope: 'custom', cities: ['V||C'] }, { city: 'Vancouver' })).toBe(
       'New Vancouver picks join automatically.',
     );
-    expect(joinsAutomatically({ scope: 'custom', food_type_tag_ids: ['x'] }, { tag: 'Sushi' })).toBe(
-      'New Sushi picks join automatically.',
-    );
-    expect(joinsAutomatically({ scope: 'everything' }, {})).toBe('New picks join automatically.');
-    expect(joinsAutomatically({ scope: 'final_five' }, {})).toBe('Swap a dish and the list changes too.');
     expect(
-      joinsAutomatically({ scope: 'custom', cities: ['V||C'], tiers: ['final'] }, { city: 'Vancouver' }),
+      joinsAutomatically({ scope: 'custom', food_type_tag_ids: ['x'] }, { tag: 'Sushi' }),
+    ).toBe('New Sushi picks join automatically.');
+    expect(joinsAutomatically({ scope: 'everything' }, {})).toBe('New picks join automatically.');
+    expect(joinsAutomatically({ scope: 'final_five' }, {})).toBe(
+      'Swap a dish and the list changes too.',
+    );
+    expect(
+      joinsAutomatically(
+        { scope: 'custom', cities: ['V||C'], tiers: ['final'] },
+        { city: 'Vancouver' },
+      ),
     ).toBe('New picks that match join automatically.');
   });
 });

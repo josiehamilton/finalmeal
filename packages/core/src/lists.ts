@@ -1,3 +1,4 @@
+import { MONTHS } from './social';
 import { cityKey, type ChipOption, type PickLike, type TagKind } from './group';
 
 export type ListScope = 'final_five' | 'everything' | 'custom';
@@ -17,7 +18,14 @@ export const LIST_FILTER_MAX_ENTRIES = 20;
 
 const SCOPES: readonly string[] = ['final_five', 'everything', 'custom'];
 const TIERS: readonly string[] = ['final', 'honorable'];
-const KEYS = ['scope', 'cities', 'food_type_tag_ids', 'dietary_tag_ids', 'personal_tag_ids', 'tiers'];
+const KEYS = [
+  'scope',
+  'cities',
+  'food_type_tag_ids',
+  'dietary_tag_ids',
+  'personal_tag_ids',
+  'tiers',
+];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function compareCodePoints(a: string, b: string): number {
@@ -31,9 +39,11 @@ function compareCodePoints(a: string, b: string): number {
 }
 
 function isCityKey(s: string): boolean {
-  if (s.length < 1 || s.length > 200) return false;
+  const length = [...s].length;
+  if (length < 1 || length > 200) return false;
+  if (/[\u0000-\u001f\u007f]/.test(s)) return false;
   const parts = s.split('|');
-  return parts.length === 3 && parts[0]!.length > 0;
+  return parts.length === 3 && parts[0]!.trim().length > 0;
 }
 
 type ArrayResult = { ok: true; values: string[] } | { ok: false; reason: string };
@@ -144,7 +154,7 @@ const TAG_KEY = {
 } as const;
 
 /** The filter a chip stands for: a city chip filters by city, a tag chip by that tag's id. */
-export function filterForChip(chip: ChipOption, picks: readonly ListPickLike[]): ListFilter {
+export function filterForChip(chip: ChipOption, picks: readonly ListPickLike[]): ListFilter | null {
   if (chip.kind === 'city') return { scope: 'custom', cities: [chip.value] };
   for (const pick of picks) {
     const tag = pick.tags.find(
@@ -152,11 +162,14 @@ export function filterForChip(chip: ChipOption, picks: readonly ListPickLike[]):
     );
     if (tag) return { scope: 'custom', [TAG_KEY[tag.kind]]: [tag.id] };
   }
-  return { scope: 'everything' };
+  return null;
 }
 
+/** JSON of the normal form; throws on an invalid filter. */
 export function encodeListFilter(f: ListFilter): string {
-  return JSON.stringify(normal(f) ?? f);
+  const n = normal(f);
+  if (!n) throw new Error('invalid list filter');
+  return JSON.stringify(n);
 }
 
 export function decodeListFilter(s: string): ListFilter | null {
@@ -167,13 +180,27 @@ export function decodeListFilter(s: string): ListFilter | null {
   }
 }
 
+// Letters NFKD does not decompose, folded before it.
+const FOLD: Record<string, string> = {
+  ø: 'o',
+  ß: 'ss',
+  æ: 'ae',
+  œ: 'oe',
+  ł: 'l',
+  đ: 'd',
+  ð: 'd',
+  þ: 'th',
+  ı: 'i',
+};
+
 /** Lower-cased ASCII slug of a title, matching the server's rules. */
 export function slugifyListTitle(title: string): string {
   let s = title
-    .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
     .toLowerCase()
-    .replace(/['’]/g, '')
+    .replace(/[øßæœłđðþı]/g, (c) => FOLD[c] ?? c)
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/['\u2018\u2019\u02bc]/g, '')
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
   if (s.length > 50) {
@@ -189,6 +216,14 @@ export function firstName(displayName: string, username: string): string {
 
 /** The title a new list starts with. */
 export function defaultListTitle(
+  first: string,
+  filter: ListFilter,
+  labels: { city?: string; tags?: string[] },
+): string {
+  return [...rawTitle(first, filter, labels)].slice(0, 80).join('');
+}
+
+function rawTitle(
   first: string,
   filter: ListFilter,
   labels: { city?: string; tags?: string[] },
@@ -229,16 +264,16 @@ export function everythingLabel(picks: readonly PickLike[]): string {
   return `${plural(picks.length, 'pick', 'picks')} · ${plural(cities.size, 'city', 'cities')}`;
 }
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
 export function updatedAgo(iso: string, now: Date): string {
   const then = new Date(iso);
+  if (Number.isNaN(then.getTime())) return '';
   const elapsed = now.getTime() - then.getTime();
   const MIN = 60_000;
   const HOUR = 60 * MIN;
   const DAY = 24 * HOUR;
   if (elapsed < MIN) return 'updated just now';
-  if (elapsed < HOUR) return `updated ${plural(Math.floor(elapsed / MIN), 'minute', 'minutes')} ago`;
+  if (elapsed < HOUR)
+    return `updated ${plural(Math.floor(elapsed / MIN), 'minute', 'minutes')} ago`;
   if (elapsed < DAY) return `updated ${plural(Math.floor(elapsed / HOUR), 'hour', 'hours')} ago`;
   if (elapsed < 2 * DAY) return 'updated yesterday';
   if (elapsed < 30 * DAY) return `updated ${Math.floor(elapsed / DAY)} days ago`;

@@ -16,6 +16,9 @@ describe('links', () => {
     expect(linkOrigin('javascript:alert(1)')).toBe('https://finalmeal.example');
     expect(linkOrigin('not a url')).toBe('https://finalmeal.example');
   });
+  it('keeps only the origin of an override', () => {
+    expect(linkOrigin('https://u:p@evil.com/x?y#')).toBe('https://evil.com');
+  });
   it('builds and displays list urls', () => {
     const url = listUrl('https://finalmeal.example', 'josies-vancouver');
     expect(url).toBe('https://finalmeal.example/l/josies-vancouver');
@@ -28,5 +31,7 @@ describe('links', () => {
     expect(slugFromPath('/l/ab')).toBeNull();
     expect(slugFromPath('/l/abc/extra')).toBeNull();
     expect(slugFromPath('/x/abc')).toBeNull();
+    expect(slugFromPath('/l/abc%00')).toBeNull();
+    expect(slugFromPath(`/l/${'a'.repeat(500)}`)).toBeNull();
   });
 });
