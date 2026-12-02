@@ -1,7 +1,7 @@
 import * as Clipboard from 'expo-clipboard';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { Share } from 'react-native';
-import { ApiError, getMyLists, getMyPicks, shareList } from '@finalmeal/api';
+import { ApiError, friendlyMessage, getMyLists, getMyPicks, shareList } from '@finalmeal/api';
 import type { OwnedList } from '@finalmeal/api';
 import { encodeListFilter, filterForChip } from '@finalmeal/core';
 import type { ListFilter } from '@finalmeal/core';
@@ -23,6 +23,10 @@ jest.mock('@finalmeal/api', () => ({
   getMyLists: jest.fn(),
   shareList: jest.fn(),
 }));
+jest.mock('@finalmeal/core', () => {
+  const actual = jest.requireActual('@finalmeal/core');
+  return { ...actual, filterForChip: jest.fn(actual.filterForChip) };
+});
 jest.mock('../lib/supabase', () => ({
   getSupabase: () => ({ fake: 'client' }),
   resolveLocalUrl: (url: string) => url,
@@ -180,6 +184,21 @@ describe('Share hub', () => {
   });
 });
 
+describe('Share hub chips', () => {
+  it('does not render a chip whose list cannot be built', async () => {
+    const real = jest.requireActual<typeof import('@finalmeal/core')>('@finalmeal/core').filterForChip;
+    const mocked = jest.mocked(filterForChip);
+    mocked.mockImplementation((chip, picks) => (chip.value === 'sushi' ? null : real(chip, picks)));
+    try {
+      await render(<ShareHub />);
+      await screen.findByRole('button', { name: 'Noodles 3' });
+      expect(screen.queryByRole('button', { name: 'Sushi 4' })).toBeNull();
+    } finally {
+      mocked.mockImplementation(real);
+    }
+  });
+});
+
 describe('Share a list', () => {
   beforeEach(() => {
     mockParams = { f: f(VANCOUVER) };
@@ -200,7 +219,8 @@ describe('Share a list', () => {
       screen.getByText('+ Miku, Lotus Noodle Bar, Hearth Bakery. New Vancouver picks join automatically.'),
     ).toBeOnTheScreen();
     expect(screen.getByText('finalmeal.example/l/josies-vancouver')).toBeOnTheScreen();
-    expect(screen.getByText('Live')).toBeOnTheScreen();
+    // The link does not exist yet, so there is no Live pill.
+    expect(screen.queryByText('Live')).toBeNull();
     // No story images this phase.
     expect(screen.queryByText('Story image')).toBeNull();
   });
@@ -252,11 +272,14 @@ describe('Share a list', () => {
     expect(screen.getByText(/^\+ .+, .+, .+, .+ and 7 more\. New picks join automatically\.$/)).toBeOnTheScreen();
   });
 
-  it('hides the tier toggles for Final Meal and offers no chips that need them', async () => {
+  it('hides the tier toggles for Final Meal but still offers tag chips from the finals', async () => {
     mockParams = { f: f({ scope: 'final_five' }) };
     await render(<ShareListScreen />);
     expect(await screen.findByDisplayValue('Josie’s Final Meal')).toBeOnTheScreen();
     expect(screen.queryByTestId('tier-toggles')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Honorable' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Gluten-free' })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Low-FODMAP' })).toBeNull();
     expect(screen.getByText('+ Luke’s Lobster. Swap a dish and the list changes too.')).toBeOnTheScreen();
   });
 
@@ -291,14 +314,14 @@ describe('Share a list', () => {
   it('copies the link: shares with the filter and typed title, copies, then reads Copied', async () => {
     await render(<ShareListScreen />);
     const input = await screen.findByDisplayValue('Josie’s Vancouver');
-    await fireEvent.changeText(input, 'Josie’s Vancouver');
+    await fireEvent.changeText(input, 'Eats in Van');
     jest.useFakeTimers();
     try {
       await fireEvent.press(screen.getByRole('button', { name: 'Copy link' }));
       await act(async () => {});
       expect(mockShare).toHaveBeenCalledWith(
         { fake: 'client' },
-        { filter: VANCOUVER, title: 'Josie’s Vancouver' },
+        { filter: VANCOUVER, title: 'Eats in Van' },
       );
       expect(mockCopy).toHaveBeenCalledWith(LINK);
       expect(screen.getByRole('button', { name: 'Copied' })).toBeOnTheScreen();
@@ -372,6 +395,92 @@ describe('Share a list', () => {
     expect(await screen.findByDisplayValue('Josie’s Vancouver')).toBeOnTheScreen();
   });
 
+  it('shows the preview link without Live until the list exists, then the real link with Live', async () => {
+    await render(<ShareListScreen />);
+    expect(await screen.findByText('finalmeal.example/l/josies-vancouver')).toBeOnTheScreen();
+    expect(screen.queryByText('Live')).toBeNull();
+    mockShare.mockResolvedValue(ownedList({ slug: 'josies-vancouver-2' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Send' }));
+    expect(await screen.findByText('finalmeal.example/l/josies-vancouver-2')).toBeOnTheScreen();
+    expect(screen.getByText('Live')).toBeOnTheScreen();
+  });
+
+  it('shows Live for a list you already shared', async () => {
+    mockGetLists.mockResolvedValue([ownedList()]);
+    await render(<ShareListScreen />);
+    await screen.findByDisplayValue('Josie’s Vancouver');
+    expect(screen.getByText('Live')).toBeOnTheScreen();
+  });
+
+  it('waits for your lists before offering Copy link and Send, and never shows a default title first', async () => {
+    let resolveLists: (l: OwnedList[]) => void = () => undefined;
+    mockGetLists.mockReturnValue(new Promise<OwnedList[]>((r) => (resolveLists = r)));
+    await render(<ShareListScreen />);
+    await screen.findByTestId('share-list-loading');
+    expect(screen.queryByRole('button', { name: 'Copy link' })).toBeNull();
+    expect(screen.queryByDisplayValue('Josie’s Vancouver')).toBeNull();
+    await act(async () => {
+      resolveLists([ownedList({ slug: 'vancouver-eats', title: 'Vancouver eats' })]);
+    });
+    expect(await screen.findByDisplayValue('Vancouver eats')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Copy link' })).toBeEnabled();
+  });
+
+  it('treats a failed lists load as settled with no lists', async () => {
+    mockGetLists.mockRejectedValue(new ApiError('boom', 'network'));
+    await render(<ShareListScreen />);
+    expect(await screen.findByDisplayValue('Josie’s Vancouver')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Copy link' })).toBeEnabled();
+  });
+
+  it('keeps a title the person typed', async () => {
+    await render(<ShareListScreen />);
+    await fireEvent.changeText(await screen.findByDisplayValue('Josie’s Vancouver'), 'Mine');
+    expect(screen.getByDisplayValue('Mine')).toBeOnTheScreen();
+  });
+
+  it('shows the spinner on the button that started the call', async () => {
+    let finish: (l: OwnedList) => void = () => undefined;
+    mockShare.mockReturnValue(new Promise<OwnedList>((r) => (finish = r)));
+    await render(<ShareListScreen />);
+    await screen.findByDisplayValue('Josie’s Vancouver');
+    void fireEvent.press(screen.getByRole('button', { name: 'Send' }));
+    expect(await screen.findAllByTestId('cta-busy')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Send' })).toHaveTextContent('');
+    expect(screen.getByRole('button', { name: 'Copy link' })).toHaveTextContent('Copy link');
+    await act(async () => {
+      finish(ownedList());
+    });
+    await waitFor(() => expect(screen.queryByTestId('cta-busy')).toBeNull());
+    mockShare.mockReturnValue(new Promise<OwnedList>((r) => (finish = r)));
+    void fireEvent.press(screen.getByRole('button', { name: 'Copy link' }));
+    expect(await screen.findAllByTestId('cta-busy')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Copy link' })).toHaveTextContent('');
+    expect(screen.getByRole('button', { name: 'Send' })).toHaveTextContent('Send');
+    await act(async () => {
+      finish(ownedList());
+    });
+  });
+
+  it('says what is wrong with a name the server refuses', async () => {
+    mockShare.mockRejectedValueOnce(new ApiError('bad', 'invalid_list_title'));
+    await render(<ShareListScreen />);
+    await screen.findByDisplayValue('Josie’s Vancouver');
+    await fireEvent.press(screen.getByRole('button', { name: 'Copy link' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(friendlyMessage(new ApiError('bad', 'invalid_list_title')));
+    expect(screen.getByRole('button', { name: 'Copy link' })).toBeEnabled();
+  });
+
+  it('shows the network copy when sharing fails to connect', async () => {
+    mockShare.mockRejectedValueOnce(new ApiError('down', 'network'));
+    await render(<ShareListScreen />);
+    await screen.findByDisplayValue('Josie’s Vancouver');
+    await fireEvent.press(screen.getByRole('button', { name: 'Send' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(friendlyMessage(new ApiError('down', 'network')));
+    expect(Share.share).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled();
+  });
+
   describe('custom mode', () => {
     beforeEach(() => {
       mockParams = { mode: 'custom' };
@@ -394,7 +503,7 @@ describe('Share a list', () => {
       await fireEvent.press(await screen.findByRole('button', { name: 'Tokyo' }));
       await fireEvent.press(screen.getByRole('button', { name: 'Vegan' }));
       expect(screen.getByDisplayValue('Vegan in Tokyo')).toBeOnTheScreen();
-      expect(screen.getByText('Tokyo, Tokyo · 0 picks at 0 spots')).toBeOnTheScreen();
+      expect(screen.getByText('Tokyo · 0 picks at 0 spots')).toBeOnTheScreen();
       await fireEvent.changeText(screen.getByDisplayValue('Vegan in Tokyo'), 'My Tokyo plan');
       await fireEvent.press(screen.getByRole('button', { name: 'Sushi' }));
       expect(screen.getByDisplayValue('My Tokyo plan')).toBeOnTheScreen();

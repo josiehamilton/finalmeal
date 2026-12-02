@@ -8,4 +8,5 @@ export const fontFamily = {
   uiMedium: 'Manrope_500Medium',
   uiSemiBold: 'Manrope_600SemiBold',
   uiBold: 'Manrope_700Bold',
+  uiExtraBold: 'Manrope_800ExtraBold',
 } as const;

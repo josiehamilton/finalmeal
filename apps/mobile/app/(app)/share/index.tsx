@@ -50,9 +50,11 @@ export default function ShareHub() {
 
   const sections = useMemo<Section[]>(() => {
     const options = chipOptions(picks ?? []);
-    const cities = options.filter((o) => o.kind === 'city');
-    const food = options.filter((o) => o.kind === 'tag' && o.tagKind === 'food_type');
-    const tags = options
+    // A chip whose list cannot be built is not offered.
+    const offered = options.filter((o) => filterForChip(o, picks ?? []) !== null);
+    const cities = offered.filter((o) => o.kind === 'city');
+    const food = offered.filter((o) => o.kind === 'tag' && o.tagKind === 'food_type');
+    const tags = offered
       .filter((o) => o.kind === 'tag' && o.tagKind !== 'food_type')
       .sort(byCountThenName);
     return [

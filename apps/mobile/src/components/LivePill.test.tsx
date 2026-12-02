@@ -7,4 +7,9 @@ describe('LivePill', () => {
     expect(screen.getByText('Live')).toBeOnTheScreen();
     expect(screen.getByTestId('live-pill')).toHaveStyle({ height: 24 });
   });
+
+  it('uses the extra-bold weight', async () => {
+    await render(<LivePill />);
+    expect(screen.getByText('Live')).toHaveStyle({ fontFamily: 'Manrope_800ExtraBold' });
+  });
 });

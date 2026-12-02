@@ -37,5 +37,5 @@ const styles = StyleSheet.create({
     borderColor: colors.line,
   },
   name: { fontFamily: fontFamily.uiSemiBold, fontSize: 14, color: colors.bone },
-  count: { fontFamily: fontFamily.uiBold, fontSize: 14, color: colors.emberGlow },
+  count: { fontFamily: fontFamily.uiExtraBold, fontSize: 14, color: colors.emberGlow },
 });

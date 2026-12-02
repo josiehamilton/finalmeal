@@ -4,11 +4,11 @@ import { colors } from '@finalmeal/ui-tokens';
 import { fontFamily } from '../lib/fonts';
 import { LivePill } from './LivePill';
 
-/** The Live pill and the link without its scheme, on one line (the ShareList footer). */
-export function LinkRow({ url }: { url: string }) {
+/** The Live pill (once the link exists) and the link without its scheme, on one line (the ShareList footer). */
+export function LinkRow({ url, live = true }: { url: string; live?: boolean }) {
   return (
     <View style={styles.row} testID="link-row">
-      <LivePill />
+      {live ? <LivePill /> : null}
       <Text style={styles.link} numberOfLines={1} selectable>
         {displayLink(url)}
       </Text>

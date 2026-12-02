@@ -128,6 +128,16 @@ describe('Other profile', () => {
     expect(screen.queryByRole('button', { name: 'More options' })).toBeNull();
   });
 
+  it('never offers Share these or Share a list on someone else’s profile, even with a chip chosen', async () => {
+    await render(<OtherProfile />);
+    await screen.findByText('Plain Biryani');
+    await fireEvent.press(screen.getByRole('button', { name: 'Indian' }));
+    expect(screen.queryByText('Share these')).toBeNull();
+    expect(screen.queryByText('Share a list')).toBeNull();
+    await fireEvent.press(screen.getByRole('tab', { name: 'Map' }));
+    expect(screen.queryByText('Share these')).toBeNull();
+  });
+
   it('adds a Map tab after Honorable, with her pins and a card for a tapped place', async () => {
     await render(<OtherProfile />);
     await screen.findByText('Plain Biryani');

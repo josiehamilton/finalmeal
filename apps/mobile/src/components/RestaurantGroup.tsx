@@ -10,18 +10,20 @@ import { TagChips } from './TagChips';
 
 export type RestaurantGroupMode = 'check' | 'view' | 'save';
 
-interface RestaurantGroupProps {
+interface RestaurantGroupProps<P extends Pick> {
   place: Place;
-  picks: readonly Pick[];
+  picks: readonly P[];
   /**
    * `check`: a ticked tile (what a list will contain); `view`: a chevron (a list you open);
    * `save`: a directions button, and each dish may carry a save button.
    */
   mode: RestaurantGroupMode;
-  /** Makes each dish a link to its pick. */
-  onOpenPick?: (pick: Pick) => void;
+  /** Makes each dish a link to its pick (see `canOpen`). */
+  onOpenPick?: (pick: P) => void;
+  /** Which dishes open: a dish is a button only when `onOpenPick` is given and this is absent or true. */
+  canOpen?: (pick: P) => boolean;
   /** The save button beside a dish (`save` mode). */
-  renderSave?: (pick: Pick) => ReactNode;
+  renderSave?: (pick: P) => ReactNode;
   onDirections?: () => void;
 }
 
@@ -38,14 +40,15 @@ function Mark({ pick }: { pick: Pick }) {
 }
 
 /** One restaurant with its dishes nested under it (the `rgroup` of the ShareList and SharedList boards). */
-export function RestaurantGroup({
+export function RestaurantGroup<P extends Pick>({
   place,
   picks,
   mode,
   onOpenPick,
+  canOpen,
   renderSave,
   onDirections,
-}: RestaurantGroupProps) {
+}: RestaurantGroupProps<P>) {
   return (
     <View style={styles.group} testID="restaurant-group">
       <View style={styles.head}>
@@ -93,7 +96,7 @@ export function RestaurantGroup({
           );
           return (
             <View key={pick.id} style={styles.dishRow}>
-              {onOpenPick ? (
+              {onOpenPick && (canOpen ? canOpen(pick) : true) ? (
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={pick.dish.name}
@@ -132,7 +135,7 @@ const styles = StyleSheet.create({
   },
   headText: { flex: 1, gap: 2 },
   name: {
-    fontFamily: fontFamily.uiBold,
+    fontFamily: fontFamily.uiExtraBold,
     fontSize: 16,
     letterSpacing: 0.005 * 16,
     color: colors.bone,

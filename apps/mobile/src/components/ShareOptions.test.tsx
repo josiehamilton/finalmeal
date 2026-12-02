@@ -23,6 +23,7 @@ describe('ShareOptionChip', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Tokyo 3' }));
     expect(onPress).toHaveBeenCalled();
     expect(screen.getByText('3')).toBeOnTheScreen();
+    expect(screen.getByText('3')).toHaveStyle({ fontFamily: 'Manrope_800ExtraBold' });
   });
 
   it('has no count on the +n more chip', async () => {
@@ -36,5 +37,11 @@ describe('LinkRow', () => {
     await render(<LinkRow url="https://finalmeal.example/l/josies-vancouver" />);
     expect(screen.getByText('Live')).toBeOnTheScreen();
     expect(screen.getByText('finalmeal.example/l/josies-vancouver')).toBeOnTheScreen();
+  });
+
+  it('leaves Live out for a link that does not exist yet', async () => {
+    await render(<LinkRow url="https://finalmeal.example/l/x" live={false} />);
+    expect(screen.queryByText('Live')).toBeNull();
+    expect(screen.getByText('finalmeal.example/l/x')).toBeOnTheScreen();
   });
 });

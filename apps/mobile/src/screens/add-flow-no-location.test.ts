@@ -148,3 +148,44 @@ describe('Discover and the current location', () => {
     },
   );
 });
+
+/** Sharing: the Share screens, their state, the link origin and the components they use. */
+const SHARE_FILES = [
+  'app/(app)/share',
+  'src/state/share-list.ts',
+  'src/lib/link-origin.ts',
+  'src/components/RestaurantGroup.tsx',
+  'src/components/LivePill.tsx',
+  'src/components/LinkRow.tsx',
+  'src/components/TierToggles.tsx',
+  'src/components/ShareOptionCard.tsx',
+  'src/components/ShareOptionChip.tsx',
+]
+  .flatMap(sources)
+  .map((f) => f.replace(root + '/', ''));
+
+describe('sharing and the current location', () => {
+  it('covers the share files', () => {
+    for (const expected of [
+      'app/(app)/share/index.tsx',
+      'app/(app)/share/list.tsx',
+      'src/state/share-list.ts',
+      'src/lib/link-origin.ts',
+      'src/components/RestaurantGroup.tsx',
+      'src/components/LivePill.tsx',
+      'src/components/LinkRow.tsx',
+      'src/components/TierToggles.tsx',
+      'src/components/ShareOptionCard.tsx',
+      'src/components/ShareOptionChip.tsx',
+    ]) {
+      expect(SHARE_FILES).toContain(expected);
+    }
+  });
+
+  it.each(SHARE_FILES.map((f) => [f]))('%s never imports expo-location or asks for a permission', (file) => {
+    const text = readFileSync(join(root, file), 'utf8');
+    expect(text).not.toMatch(/expo-location/);
+    expect(text).not.toMatch(/requestForegroundPermissions|getCurrentPosition|watchPosition|geolocation/i);
+    expect(text).not.toMatch(/nearestCity/);
+  });
+});

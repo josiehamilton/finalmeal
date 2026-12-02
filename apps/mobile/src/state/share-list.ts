@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { friendlyMessage, shareList } from '@finalmeal/api';
 import type { OwnedList, Pick, Tag } from '@finalmeal/api';
-import { parseListFilter } from '@finalmeal/core';
+import { matchesListFilter, parseListFilter } from '@finalmeal/core';
 import type { ListFilter, ListScope, ListTier } from '@finalmeal/core';
 import { getSupabase } from '../lib/supabase';
 
@@ -120,10 +120,59 @@ export function findTag(picks: readonly Pick[], kind: Tag['kind'], slug: string)
   return null;
 }
 
-/** `Vancouver, BC` from a city key (`city|region|country`). */
+/** `Vancouver, BC` from a city key (`city|region|country`); no region, or one that repeats the city (`Tokyo`), is left off. */
 export function cityLabelFromKey(key: string): string {
   const [city = '', region = ''] = key.split('|');
-  return region ? `${city}, ${region}` : city;
+  return region && region !== city ? `${city}, ${region}` : city;
+}
+
+const MAX_TAG_CHIPS = 6;
+const KIND_ORDER = { dietary: 0, food_type: 1, personal: 2 } as const;
+const MAX_NAMED_REMAINING = 5;
+
+/**
+ * The tag chips Share a list offers: tags of the picks that fit the draft's city and tiers (not
+ * its tag choice, so tags can be widened), dietary first, then food types, then personal tags,
+ * each by count and then name; at most six, plus any chosen tag the cut would hide.
+ */
+export function rankTagChips(
+  picks: readonly Pick[],
+  draft: ShareDraft,
+  limit = MAX_TAG_CHIPS,
+): Tag[] {
+  const base = filterFromDraft({ ...draft, foodTypes: [], dietary: [], personal: [] });
+  if (!filterFromDraft(draft) || !base) return [];
+  const counts = new Map<string, { tag: Tag; count: number }>();
+  for (const pick of picks) {
+    if (!matchesListFilter(pick, base)) continue;
+    for (const tag of pick.tags) {
+      const entry = counts.get(tag.id);
+      if (entry) entry.count += 1;
+      else counts.set(tag.id, { tag, count: 1 });
+    }
+  }
+  const ranked = [...counts.values()].sort(
+    (a, b) =>
+      KIND_ORDER[a.tag.kind] - KIND_ORDER[b.tag.kind] ||
+      b.count - a.count ||
+      a.tag.name.localeCompare(b.tag.name),
+  );
+  const chosen = new Set([...draft.foodTypes, ...draft.dietary, ...draft.personal]);
+  const top = ranked.slice(0, limit);
+  const hidden = ranked.filter((r) => chosen.has(r.tag.id) && !top.includes(r));
+  return [...top, ...hidden].map((r) => r.tag);
+}
+
+/**
+ * The line under the preview: `+ A, B. <joins>` naming the spots beyond the preview (the first
+ * four and `and n more` past five), or just the sentence when there are none.
+ */
+export function remainingSentence(names: readonly string[], joins: string): string {
+  if (names.length === 0) return joins;
+  if (names.length > MAX_NAMED_REMAINING) {
+    return `+ ${names.slice(0, 4).join(', ')} and ${names.length - 4} more. ${joins}`;
+  }
+  return `+ ${names.join(', ')}. ${joins}`;
 }
 
 /** `Vancouver` from a city key. */

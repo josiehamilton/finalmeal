@@ -2,10 +2,13 @@ import { act, renderHook } from '@testing-library/react-native';
 import { ApiError, shareList } from '@finalmeal/api';
 import type { OwnedList } from '@finalmeal/api';
 import type { ListFilter } from '@finalmeal/core';
+import { seedPicks } from '../test-support/seed-picks';
 import {
   cityLabelFromKey,
   draftFromFilter,
   filterFromDraft,
+  rankTagChips,
+  remainingSentence,
   toCustom,
   toggleCityInDraft,
   useShareList,
@@ -100,5 +103,58 @@ describe('the share draft', () => {
   it('labels a city key', () => {
     expect(cityLabelFromKey('Vancouver|BC|CA')).toBe('Vancouver, BC');
     expect(cityLabelFromKey('Singapore||SG')).toBe('Singapore');
+    expect(cityLabelFromKey('Tokyo|Tokyo|JP')).toBe('Tokyo');
+    expect(cityLabelFromKey('Portland|ME|US')).toBe('Portland, ME');
+  });
+});
+
+describe('rankTagChips', () => {
+  const picks = seedPicks();
+  const van = draftFromFilter({ scope: 'custom', cities: ['Vancouver|BC|CA'] });
+
+  it('puts dietary tags first, then food types, then personal tags, at most six', () => {
+    const names = rankTagChips(picks, van).map((t) => `${t.kind}:${t.name}`);
+    expect(names).toEqual([
+      'dietary:Gluten-free',
+      'dietary:Dairy-free',
+      'dietary:Low-FODMAP',
+      'dietary:Vegan',
+      'food_type:Noodles',
+      'food_type:Thai',
+    ]);
+  });
+
+  it('keeps a chosen tag even when it ranks below the limit', () => {
+    const spicy = picks.flatMap((p) => p.tags).find((t) => t.name === 'Spicy')!;
+    const chosen = { ...van, personal: [spicy.id] };
+    const names = rankTagChips(picks, chosen).map((t) => t.name);
+    expect(names).toHaveLength(7);
+    expect(names).toContain('Spicy');
+  });
+
+  it('counts only picks that fit the city and tiers, not the tag choice', () => {
+    const vegan = picks.flatMap((p) => p.tags).find((t) => t.name === 'Vegan')!;
+    const chosen = { ...van, dietary: [vegan.id] };
+    expect(rankTagChips(picks, chosen).map((t) => t.name)).toContain('Gluten-free');
+  });
+
+  it('is empty for a draft that is not a filter', () => {
+    expect(rankTagChips(picks, { ...van, cities: ['x'] })).toEqual([]);
+  });
+});
+
+describe('remainingSentence', () => {
+  const joins = 'New Vancouver picks join automatically.';
+  it('is just the sentence with nothing remaining', () => {
+    expect(remainingSentence([], joins)).toBe(joins);
+  });
+  it('names up to five remaining spots', () => {
+    expect(remainingSentence(['A', 'B', 'C'], joins)).toBe(`+ A, B, C. ${joins}`);
+    expect(remainingSentence(['A', 'B', 'C', 'D', 'E'], joins)).toBe(`+ A, B, C, D, E. ${joins}`);
+  });
+  it('names four and counts the rest beyond five', () => {
+    expect(remainingSentence(['A', 'B', 'C', 'D', 'E', 'F', 'G'], joins)).toBe(
+      `+ A, B, C, D and 3 more. ${joins}`,
+    );
   });
 });

@@ -74,4 +74,37 @@ describe('RestaurantGroup', () => {
     );
     expect(screen.queryByText('save')).toBeNull();
   });
+
+  it('uses the extra-bold weight for the spot name', async () => {
+    await render(<RestaurantGroup place={SEED_PLACES.skewers} picks={[gyro]} mode="view" />);
+    expect(screen.getByText('Skewers')).toHaveStyle({ fontFamily: 'Manrope_800ExtraBold' });
+  });
+
+  it('makes only the openable dishes buttons', async () => {
+    const onOpen = jest.fn();
+    await render(
+      <RestaurantGroup
+        place={SEED_PLACES.marutama}
+        picks={marutama}
+        mode="view"
+        onOpenPick={onOpen}
+        canOpen={(pick) => pick.dish.name === 'Tonkotsu Ramen'}
+      />,
+    );
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+    expect(screen.getByText('Pork Gyoza')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Tonkotsu Ramen' }));
+    expect(onOpen).toHaveBeenCalledWith(marutama.find((p) => p.dish.name === 'Tonkotsu Ramen'));
+  });
+
+  it('opens every dish when canOpen is not given, and none without onOpenPick', async () => {
+    const view = await render(
+      <RestaurantGroup place={SEED_PLACES.marutama} picks={marutama} mode="view" onOpenPick={jest.fn()} />,
+    );
+    expect(screen.getAllByRole('button')).toHaveLength(2);
+    await view.rerender(
+      <RestaurantGroup place={SEED_PLACES.marutama} picks={marutama} mode="view" canOpen={() => true} />,
+    );
+    expect(screen.queryAllByRole('button')).toHaveLength(0);
+  });
 });

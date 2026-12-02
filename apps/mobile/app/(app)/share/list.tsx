@@ -45,6 +45,8 @@ import {
   draftFromFilter,
   filterFromDraft,
   findTag,
+  rankTagChips,
+  remainingSentence,
   toCustom,
   toggleCityInDraft,
   toggleTagInDraft,
@@ -53,11 +55,7 @@ import {
 import type { ShareDraft } from '../../../src/state/share-list';
 
 const PREVIEW_GROUPS = 3;
-const MAX_TAG_CHIPS = 6;
-const MAX_NAMED_REMAINING = 5;
 const COPIED_MS = 2000;
-
-const KIND_ORDER = { dietary: 0, food_type: 1, personal: 2 } as const;
 
 function startingDraft(f: string | undefined, mode: string | undefined): ShareDraft {
   const decoded = f ? decodeListFilter(f) : null;
@@ -81,6 +79,9 @@ export default function ShareList() {
   const [picks, setPicks] = useState<Pick[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [lists, setLists] = useState<OwnedList[]>([]);
+  // A failed load counts as settled with no lists: the screen works without them.
+  const [listsSettled, setListsSettled] = useState(false);
+  const [pending, setPending] = useState<'copy' | 'send' | null>(null);
   const [tries, setTries] = useState(0);
   const [shared, setShared] = useState<OwnedList | null>(null);
   const [copied, setCopied] = useState(false);
@@ -97,6 +98,7 @@ export default function ShareList() {
   useEffect(() => {
     let cancelled = false;
     setLoadError(null);
+    setListsSettled(false);
     getMyPicks(getSupabase())
       .then((loaded) => {
         if (!cancelled) setPicks(loaded);
@@ -109,7 +111,10 @@ export default function ShareList() {
       .then((loaded) => {
         if (!cancelled) setLists(loaded);
       })
-      .catch(() => undefined);
+      .catch(() => undefined)
+      .finally(() => {
+        if (!cancelled) setListsSettled(true);
+      });
     return () => {
       cancelled = true;
     };
@@ -154,30 +159,7 @@ export default function ShareList() {
 
   // The tag chips offer the tags of the picks that fit the city and tiers, so any-of choices can be widened.
   const options = useMemo(() => chipOptions(allPicks), [allPicks]);
-  const tagChips = useMemo(() => {
-    if (!filter) return [];
-    const base = filterFromDraft({ ...draft, foodTypes: [], dietary: [], personal: [] });
-    if (!base) return [];
-    const counts = new Map<string, { tag: Tag; count: number }>();
-    for (const pick of allPicks) {
-      if (!matchesListFilter(pick, base)) continue;
-      for (const tag of pick.tags) {
-        const entry = counts.get(tag.id);
-        if (entry) entry.count += 1;
-        else counts.set(tag.id, { tag, count: 1 });
-      }
-    }
-    const ranked = [...counts.values()].sort(
-      (a, b) =>
-        KIND_ORDER[a.tag.kind] - KIND_ORDER[b.tag.kind] ||
-        b.count - a.count ||
-        a.tag.name.localeCompare(b.tag.name),
-    );
-    const chosen = new Set(tagIds(draft));
-    const top = ranked.slice(0, MAX_TAG_CHIPS);
-    const missing = ranked.filter((r) => chosen.has(r.tag.id) && !top.includes(r));
-    return [...top, ...missing].map((r) => r.tag);
-  }, [allPicks, draft, filter]);
+  const tagChips = useMemo(() => rankTagChips(allPicks, draft), [allPicks, draft]);
 
   const change = useCallback(
     (next: ShareDraft) => {
@@ -201,7 +183,9 @@ export default function ShareList() {
   }
 
   async function copyLink() {
+    setPending('copy');
     const list = await makeList();
+    setPending(null);
     if (!list) return;
     try {
       await Clipboard.setStringAsync(listUrl(origin, list.slug));
@@ -215,7 +199,9 @@ export default function ShareList() {
   }
 
   async function sendLink() {
+    setPending('send');
     const list = await makeList();
+    setPending(null);
     if (!list) return;
     const link = listUrl(origin, list.slug);
     try {
@@ -230,12 +216,7 @@ export default function ShareList() {
   const joins = filter
     ? joinsAutomatically(filter, { city: labels.city, tag: labels.tags.length === 1 ? labels.tags[0] : undefined })
     : '';
-  const more =
-    remaining.length === 0
-      ? joins
-      : remaining.length > MAX_NAMED_REMAINING
-        ? `+ ${remaining.slice(0, 4).join(', ')} and ${remaining.length - 4} more. ${joins}`
-        : `+ ${remaining.join(', ')}. ${joins}`;
+  const more = remainingSentence(remaining, joins);
 
   const problem = shareError ?? actionError;
 
@@ -243,9 +224,9 @@ export default function ShareList() {
     <SafeAreaView edges={['top']} style={styles.screen}>
       <ScreenHeader title="Share a list" onBack={() => router.back()} />
       <KeyboardAvoider>
-        {picks === null ? (
+        {picks === null || !listsSettled ? (
           <View style={styles.center}>
-            {loadError ? (
+            {loadError && picks === null ? (
               <>
                 <Text style={styles.problem} accessibilityRole="alert">
                   {loadError}
@@ -369,7 +350,7 @@ export default function ShareList() {
             </ScrollView>
 
             <View style={styles.footer}>
-              <LinkRow url={url} />
+              <LinkRow url={url} live={existing !== null} />
               <View style={styles.buttons}>
                 <View style={styles.button}>
                   <PrimaryButton
@@ -377,7 +358,7 @@ export default function ShareList() {
                     variant="ghost"
                     icon={<Icon name={copied ? 'check' : 'link'} size={18} color={colors.bone} />}
                     disabled={!canShare}
-                    busy={busy}
+                    busy={busy && pending === 'copy'}
                     onPress={copyLink}
                   />
                 </View>
@@ -386,6 +367,7 @@ export default function ShareList() {
                     label="Send"
                     icon={<Icon name="share" size={18} color={colors.white} />}
                     disabled={!canShare}
+                    busy={busy && pending === 'send'}
                     onPress={sendLink}
                   />
                 </View>

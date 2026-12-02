@@ -25,7 +25,7 @@ const styles = StyleSheet.create({
   },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.emberGlow },
   label: {
-    fontFamily: fontFamily.uiBold,
+    fontFamily: fontFamily.uiExtraBold,
     fontSize: 11,
     letterSpacing: 0.08 * 11,
     textTransform: 'uppercase',
