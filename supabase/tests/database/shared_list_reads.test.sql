@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(101);
+select plan(110);
 
 -- Reading shared lists: get_shared_list, get_shared_list_picks, search_shared_lists, save_list and
 -- the list slug on Activity. Runs on the dev seed (Josie ...0001 public with lists josies-vancouver
@@ -62,7 +62,18 @@ select ok(has_function_privilege('anon', 'public.get_shared_list(text)', 'execut
 select ok(has_function_privilege('anon', 'public.get_shared_list_picks(text)', 'execute'), 'anon can read its picks');
 select ok(not has_function_privilege('anon', 'public.search_shared_lists(text, integer)', 'execute'), 'anon cannot search');
 select ok(not has_function_privilege('anon', 'public.save_list(text)', 'execute'), 'anon cannot save a list');
-select ok(not has_function_privilege('authenticated', 'public._visible_list(uuid, text)', 'execute'), 'nobody runs _visible_list');
+select ok(not has_function_privilege('authenticated', 'public._visible_list(uuid, text)', 'execute'), 'authenticated cannot run _visible_list');
+select ok(not has_function_privilege('anon', 'public._visible_list(uuid, text)', 'execute'), 'anon cannot run _visible_list');
+select ok(has_function_privilege('authenticated', 'public.get_my_notifications(timestamptz, integer)', 'execute'), 'authenticated runs get_my_notifications');
+select ok(not has_function_privilege('anon', 'public.get_my_notifications(timestamptz, integer)', 'execute'), 'anon cannot run get_my_notifications');
+
+-- Skewers is a custom spot Josie made, with geocoding bookkeeping the masked read must hide.
+update public.places set created_by = '00000000-0000-4000-8000-000000000001',
+  geocode_status = 'pending', geocode_attempts = 2, geocoder = 'test'
+where name = 'Skewers';
+select is((select count(*)::int from public.places where name = 'Skewers' and created_by is not null
+    and geocode_status is not null and geocode_attempts is not null and geocoder is not null), 1,
+  'setup: Skewers carries created_by and geocoding fields');
 
 -- ---------------------------------------------------------------- anon reads a public list
 set local role anon;
@@ -101,7 +112,10 @@ select ok((select tags @> '[{"slug":"greek"}]' and not tags @> '[{"slug":"late-n
   'Pork Gyro carries greek but not the personal late-night tag');
 select is((select count(*)::int from public.get_shared_list_picks('josies-vancouver') where saved), 0, 'anon: nothing saved');
 select ok((select bool_and(can_open) from public.get_shared_list_picks('josies-vancouver')), 'anon: a public owner opens picks');
-select ok((select bool_and((place -> 'created_by') = 'null'::jsonb) from public.get_shared_list_picks('josies-vancouver')), 'places are masked');
+select ok((select bool_and(place -> 'created_by' = 'null'::jsonb and place -> 'geocode_status' = 'null'::jsonb
+      and place -> 'geocode_attempts' = 'null'::jsonb and place -> 'geocoder' = 'null'::jsonb)
+    from public.get_shared_list_picks('josies-vancouver') where place ->> 'name' = 'Skewers'),
+  'a place made by its owner is masked (created_by and geocoding fields null)');
 
 -- a private owner's list opens for anyone with the link, but its rows do not open
 select is((select owner_username from public.get_shared_list('priyas-vancouver')), 'priyashah', 'anon: Priya''s list opens');
@@ -140,7 +154,7 @@ select is((select viewer_follow_state from public.get_shared_list('priyas-vancou
 -- ---------------------------------------------------------------- Josie (owner)
 select public.test_login('00000000-0000-4000-8000-000000000001');
 select is((select is_active from public.get_shared_list('josies-old-list')), false, 'Josie sees her turned-off list');
-select ok((select count(*) from public.get_shared_list_picks('josies-old-list')) = 17, 'with its picks');
+select is((select count(*) from public.get_shared_list_picks('josies-old-list')), 17::bigint, 'with its picks');
 select is((select filter from public.get_shared_list('josies-vancouver')), '{"scope":"custom","cities":["Vancouver|BC|CA"]}'::jsonb, 'the owner sees the filter');
 select is((select viewer_is_owner from public.get_shared_list('josies-vancouver')), true, 'the owner');
 select is((select viewer_follow_state from public.get_shared_list('josies-vancouver')), null::text, 'no follow state for the owner');
@@ -185,6 +199,11 @@ select public.test_login('00000000-0000-4000-8000-000000000006');
 select lives_ok($$select * from public.get_shared_list('aris-everything')$$, 'but Sam still sees it');
 select public.test_login('00000000-0000-4000-8000-000000000003');
 select throws_ok($$select * from public.get_shared_list('josies-vancouver')$$, 'P0001', 'list_not_found', 'and the blocker sees nothing of the blocked (either way)');
+-- the viewer is the blocker: Josie blocked Ari, Ari owns a list
+select public.test_login('00000000-0000-4000-8000-000000000001');
+select throws_ok($$select * from public.get_shared_list('aris-everything')$$, 'P0001', 'list_not_found', 'the blocker cannot read the blocked person''s list');
+select throws_ok($$select * from public.get_shared_list_picks('aris-everything')$$, 'P0001', 'list_not_found', 'nor its picks');
+select throws_ok($$select public.save_list('aris-everything')$$, 'P0001', 'list_not_found', 'nor save it');
 
 -- ---------------------------------------------------------------- search
 select public.test_login('00000000-0000-4000-8000-000000000002');
@@ -219,6 +238,15 @@ select is((select slug from public.search_shared_lists('zebra')), 'fresh-picks',
 select public.test_login('00000000-0000-4000-8000-0000000000f1');
 select is((select slug from public.search_shared_lists('zebra noodl')), 'fresh-picks', 'the owner finds it');
 select is((select pick_count from public.search_shared_lists('zebra')), 2, 'with its count');
+
+-- a flagged owner: hidden from a follower, found by themselves
+reset role;
+update public.profiles set trust_level = 'flagged' where id = '00000000-0000-4000-8000-0000000000f1';
+set local role authenticated;
+select public.test_login('00000000-0000-4000-8000-000000000006');
+select is((select count(*)::int from public.search_shared_lists('zebra')), 0, 'a follower does not find a flagged owner''s list');
+select public.test_login('00000000-0000-4000-8000-0000000000f1');
+select is((select slug from public.search_shared_lists('zebra')), 'fresh-picks', 'a flagged owner still finds their own list');
 
 -- Josie blocks Mike
 reset role;
