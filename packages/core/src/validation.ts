@@ -16,9 +16,6 @@ export const FINAL_MEAL_SIZE = 5;
 /** Screens in the first-run onboarding flow. */
 export const ONBOARDING_STEPS = 6;
 
-/** Placeholder until Josie picks the real link domain. */
-export const PLACEHOLDER_LINK_DOMAIN = 'finalmeal.example';
-
 export function isValidUsername(s: string): boolean {
   return USERNAME_PATTERN.test(s);
 }

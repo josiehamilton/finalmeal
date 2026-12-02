@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Share, StyleSheet, Text, View } from 'react-native';
 import { getSuggestedPeople } from '@finalmeal/api';
 import type { SuggestedPerson } from '@finalmeal/api';
-import { PLACEHOLDER_LINK_DOMAIN } from '@finalmeal/core';
+import { LINK_DOMAIN } from '@finalmeal/core';
 import { colors, typeScale } from '@finalmeal/ui-tokens';
 import { fontFamily } from '../lib/fonts';
 import { getSupabase } from '../lib/supabase';
@@ -18,7 +18,7 @@ export type FeedEmptyVariant =
 const POPULAR_COUNT = 5;
 
 /** The message people share to invite friends. */
-export const INVITE_MESSAGE = `I’m choosing my Final Meal: five dishes, forever. Come pick yours: https://${PLACEHOLDER_LINK_DOMAIN}`;
+export const INVITE_MESSAGE = `I’m choosing my Final Meal: five dishes, forever. Come pick yours: https://${LINK_DOMAIN}`;
 
 const COPY: Record<
   FeedEmptyVariant,

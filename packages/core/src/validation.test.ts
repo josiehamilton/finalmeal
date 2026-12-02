@@ -8,8 +8,8 @@ import {
   PLACE_NAME_MAX,
   TAG_NAME_MAX,
   DISPLAY_NAME_MAX,
+  LINK_DOMAIN,
   ONBOARDING_STEPS,
-  PLACEHOLDER_LINK_DOMAIN,
   USERNAME_PATTERN,
   isPlausibleEmail,
   isValidUsername,
@@ -53,6 +53,6 @@ describe('constants', () => {
     ]);
     expect(FINAL_MEAL_SIZE).toBe(5);
     expect(ONBOARDING_STEPS).toBe(6);
-    expect(PLACEHOLDER_LINK_DOMAIN).toBe('finalmeal.example');
+    expect(LINK_DOMAIN).toBe('finalmeal.example');
   });
 });
