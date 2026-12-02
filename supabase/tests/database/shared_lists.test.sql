@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(140);
+select plan(149);
 
 -- Shared lists: filter normal form, slugs, writes through functions only, live counts. Runs on
 -- the dev seed (Josie 17 picks at 14 places, 4 Final; her lists josies-vancouver, josies-sushi,
@@ -102,7 +102,12 @@ select ok(not has_function_privilege('anon', 'public._list_counts(uuid, jsonb)',
 -- A direct insert of a filter that is not in normal form violates the check.
 select throws_ok($$insert into public.shared_lists (owner_id, slug, title, filter)
   values ('00000000-0000-4000-8000-000000000001', 'not-normal', 'Not normal', '{"scope":"custom"}')$$,
-  '23514', null, 'a filter that is not in normal form violates shared_lists_filter_normal');
+  '23514', 'new row for relation "shared_lists" violates check constraint "shared_lists_filter_normal"',
+  'a filter that is not in normal form violates shared_lists_filter_normal');
+select ok(not has_function_privilege('anon', 'public._owner_list(uuid)', 'execute'), 'anon cannot run _owner_list');
+select ok(not has_function_privilege('authenticated', 'public._owner_list(uuid)', 'execute'), 'authenticated cannot run _owner_list');
+select ok(not has_function_privilege('anon', 'public._clean_list_title(text)', 'execute'), 'anon cannot run _clean_list_title');
+select ok(not has_function_privilege('authenticated', 'public._clean_list_title(text)', 'execute'), 'authenticated cannot run _clean_list_title');
 
 -- ---------------------------------------------------------------- Josie
 set local role authenticated;
@@ -227,6 +232,28 @@ select ok(
   (select l.updated_at = b.updated_at from public.get_my_lists() l join lists_before b using (slug) where slug = 'josies-sushi'),
   'a list that does not contain that pick keeps its updated_at');
 
+-- No-op writes leave updated_at alone; a blank-ish note is none.
+select public.share_list((select jsonb_build_object('scope', 'custom', 'food_type_tag_ids', jsonb_build_array(id))
+    from public.tags where kind = 'food_type' and slug = 'sushi'), 'Sushi, around the world');
+reset role;
+set local session_replication_role = replica;
+update public.shared_lists set updated_at = now() - interval '1 day';
+set local session_replication_role = origin;
+select public.test_login('00000000-0000-4000-8000-000000000001');
+create temp table noop_before as select updated_at from public.shared_lists where slug = 'josies-sushi';
+grant select on noop_before to authenticated;
+set local role authenticated;
+select lives_ok($$select * from public.share_list((select jsonb_build_object('scope', 'custom', 'food_type_tag_ids', jsonb_build_array(id))
+    from public.tags where kind = 'food_type' and slug = 'sushi'), 'Sushi, around the world')$$, 'sharing the sushi filter again with the same title');
+select lives_ok($$select * from public.update_shared_list((select id from public.shared_lists where slug = 'josies-sushi'), 'Sushi, around the world')$$,
+  'update_shared_list with no real change');
+select ok((select s.updated_at = b.updated_at from public.shared_lists s, noop_before b where s.slug = 'josies-sushi'),
+  'no-op writes do not bump the list''s updated_at');
+select is((select note from public.update_shared_list((select id from public.shared_lists where slug = 'josies-sushi'), p_note => E' \n\t ')),
+  null, 'a note of only whitespace (newline, tab) becomes none');
+select is((select note from public.update_shared_list((select id from public.shared_lists where slug = 'josies-sushi'), p_note => E'\n hi there \t')),
+  'hi there', 'a note is trimmed of all whitespace');
+
 -- ---------------------------------------------------------------- Mike
 select public.test_login('00000000-0000-4000-8000-000000000002');
 select is((select count(*)::int from public.shared_lists), 0, 'Mike sees none of Josie''s lists directly');
@@ -254,9 +281,9 @@ select throws_ok($$select * from public.share_list(jsonb_build_object('scope', '
 -- ---------------------------------------------------------------- Priya (private)
 select public.test_login('00000000-0000-4000-8000-000000000007');
 select matches((select slug from public.share_list('{"scope":"everything"}', 'Priya’s picks')),
-  '^priyas-picks-[0-9a-f]{4}$', 'a private owner''s slug ends in 4 hex characters');
+  '^priyas-picks-[0-9a-f]{8}$', 'a private owner''s slug ends in 8 hex characters');
 select matches((select slug from public.share_list('{"scope":"final_five"}', 'Priya’s picks')),
-  '^priyas-picks-[0-9a-f]{4}$', '...every time');
+  '^priyas-picks-[0-9a-f]{8}$', '...every time');
 
 -- ---------------------------------------------------------------- a fresh user: no profile, the limit
 reset role;

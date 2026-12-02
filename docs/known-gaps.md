@@ -10,6 +10,8 @@ Things that are deliberately unfinished or must be revisited, with the phase tha
 
 ## Phase 7: Discover polish
 
+- Deleting an account frees its list slugs for reuse (`shared_lists.owner_id` cascades); keep a tombstone of used slugs before account deletion ships.
+
 - A profile load error leaves the session's `profile` null, so Discover shows "Set your home city to start the map there." to someone who has a home city. It needs a session error state (Phase 7 polish).
 
 ## Phase 2 carry-forward
