@@ -3,6 +3,12 @@ import { describe, expect, it } from 'vitest';
 import {
   addPick,
   createCustomPlace,
+  followUser,
+  getMySaves,
+  getSharedList,
+  removePick,
+  saveList,
+  searchSharedLists,
   createMyProfile,
   getMyLists,
   searchCities,
@@ -86,5 +92,75 @@ describe('shared lists (local Supabase)', () => {
     await expect(
       shareList(client, { filter: { scope: 'custom', extra: 1 } as never, title: 'Bad' }),
     ).rejects.toMatchObject({ code: 'invalid_list_filter' });
+  });
+
+  it('reads a list live for anyone, searches it and saves it all', async () => {
+    const owner = await newPerson();
+    const vancouver = (await searchCities(owner, 'vancouver')).find((c) => c.country === 'CA')!;
+    const place = await createCustomPlace(owner, {
+      name: `Live Kitchen ${randomSuffix()}`,
+      cityId: vancouver.id,
+      address: '4 Test St, Vancouver, BC',
+    });
+    await addPick(owner, { placeId: place.id, dishName: 'Live Dumplings', tier: 'honorable' });
+    await addPick(owner, { placeId: place.id, dishName: 'Live Noodles', tier: 'final' });
+    const title = `Live ${randomSuffix()} Eats`;
+    const list = await shareList(owner, { filter: { scope: 'everything' }, title });
+
+    const anon = newTestClient();
+    const seen = await getSharedList(anon, list.slug);
+    expect(seen).not.toBeNull();
+    expect(seen!.list).toMatchObject({
+      title,
+      pickCount: 2,
+      placeCount: 1,
+      finalCount: 1,
+      honorableCount: 1,
+      viewerIsOwner: false,
+      followState: null,
+      filter: null,
+    });
+    expect(seen!.picks.map((p) => p.dish.name)).toEqual(['Live Noodles', 'Live Dumplings']);
+    expect(seen!.picks.every((p) => p.canOpen && !p.saved && p.note === null)).toBe(true);
+    expect(seen!.picks[0]!.place.name).toContain('Live Kitchen');
+    expect((await getSharedList(owner, list.slug))!.list.filter).toEqual({ scope: 'everything' });
+
+    // live: a new pick shows on the next read, a removed one goes
+    const added = await addPick(owner, {
+      placeId: place.id,
+      dishName: 'Live Pudding',
+      tier: 'honorable',
+    });
+    expect((await getSharedList(anon, list.slug))!.picks.map((p) => p.dish.name)).toContain(
+      'Live Pudding',
+    );
+    await removePick(owner, added.pick.id);
+    const after = await getSharedList(anon, list.slug);
+    expect(after!.picks.map((p) => p.dish.name)).not.toContain('Live Pudding');
+    expect(after!.list.pickCount).toBe(2);
+
+    expect(await getSharedList(anon, 'no-such-list-here')).toBeNull();
+
+    // a second person saves it all and finds it by title after following the owner
+    const fan = await newPerson();
+    expect(await searchSharedLists(fan, title)).toEqual([]);
+    await followUser(fan, seen!.list.owner.id);
+    expect(await searchSharedLists(fan, title)).toEqual([
+      expect.objectContaining({ slug: list.slug, title, pickCount: 2 }),
+    ]);
+    expect(await saveList(fan, list.slug)).toBe(2);
+    expect(await saveList(fan, list.slug)).toBe(0);
+    expect((await getMySaves(fan)).map((s) => s.dish.name).sort()).toEqual([
+      'Live Dumplings',
+      'Live Noodles',
+    ]);
+    const asFan = await getSharedList(fan, list.slug);
+    expect(asFan!.list.followState).toBe('active');
+    expect(asFan!.picks.every((p) => p.saved)).toBe(true);
+
+    // turned off: only the owner still reads it
+    await updateSharedList(owner, list.id, { isActive: false });
+    expect(await getSharedList(anon, list.slug)).toBeNull();
+    expect(await getSharedList(owner, list.slug)).not.toBeNull();
   });
 });

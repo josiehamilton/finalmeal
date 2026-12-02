@@ -26,6 +26,7 @@ const ROW = {
   list_title: null,
   viewer_follow: 'requested',
   request_pending: false,
+  list_slug: null,
 };
 
 describe('notifications wrappers', () => {
@@ -45,8 +46,16 @@ describe('notifications wrappers', () => {
         photoUrl: 'https://files.test/pick-photos/a1/burger.jpg',
         viewerFollow: 'requested',
         requestPending: false,
+        listSlug: null,
       },
     ]);
+    const withList = fakeClient(() => ({
+      data: [{ ...ROW, type: 'saved_from_list', list_title: 'Eats', list_slug: 'eats' }],
+    }));
+    expect((await getMyNotifications(withList.client))[0]).toMatchObject({
+      listTitle: 'Eats',
+      listSlug: 'eats',
+    });
     expect(calls[0]).toMatchObject({
       name: 'get_my_notifications',
       args: { p_before: 'T', p_limit: 50 },

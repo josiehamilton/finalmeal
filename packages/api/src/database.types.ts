@@ -1040,6 +1040,7 @@ export type Database = {
         Args: { p_replace_slot: number; p_uid: string };
         Returns: Record<string, unknown>;
       };
+      _clean_list_note: { Args: { p_note: string }; Returns: string };
       _clean_list_title: { Args: { p_title: string }; Returns: string };
       _close_slot_gap: { Args: { p_slot: number; p_uid: string }; Returns: undefined };
       _discover_dish_counts: {
@@ -1209,6 +1210,26 @@ export type Database = {
       _set_pick_tags: {
         Args: { p_personal_tags: string[]; p_pick_id: string; p_tag_ids: string[] };
         Returns: undefined;
+      };
+      _visible_list: {
+        Args: { p_slug: string; p_viewer: string };
+        Returns: {
+          created_at: string;
+          filter: NonNullable<Json>;
+          id: string;
+          is_active: boolean;
+          note: string | null;
+          owner_id: string;
+          slug: string;
+          title: string;
+          updated_at: string;
+        };
+        SetofOptions: {
+          from: '*';
+          to: 'shared_lists';
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
       };
       add_pick: {
         Args: {
@@ -1523,6 +1544,7 @@ export type Database = {
           created_at: string;
           dish_name: string;
           id: string;
+          list_slug: string;
           list_title: string;
           other_dish_name: string;
           photo_path: string;
@@ -1627,6 +1649,47 @@ export type Database = {
           username: string;
           viewer_follow: string;
           visibility: Database['public']['Enums']['profile_visibility'];
+        }[];
+      };
+      get_shared_list: {
+        Args: { p_slug: string };
+        Returns: {
+          filter: Json;
+          final_count: number;
+          honorable_count: number;
+          id: string;
+          is_active: boolean;
+          note: string;
+          owner_avatar_path: string;
+          owner_display_name: string;
+          owner_id: string;
+          owner_is_private: boolean;
+          owner_username: string;
+          pick_count: number;
+          place_count: number;
+          slug: string;
+          title: string;
+          updated_at: string;
+          viewer_follow_state: string;
+          viewer_is_owner: boolean;
+        }[];
+      };
+      get_shared_list_picks: {
+        Args: { p_slug: string };
+        Returns: {
+          can_open: boolean;
+          created_at: string;
+          dish_id: string;
+          dish_name: string;
+          note: string;
+          original_dish_name: string;
+          photo_path: string;
+          pick_id: string;
+          place: Json;
+          saved: boolean;
+          slot: number;
+          tags: Json;
+          tier: Database['public']['Enums']['pick_tier'];
         }[];
       };
       is_username_available: { Args: { p_username: string }; Returns: boolean };
@@ -1857,6 +1920,7 @@ export type Database = {
         Returns: undefined;
       };
       save_dish: { Args: { p_dish_id: string; p_via_pick_id?: string }; Returns: undefined };
+      save_list: { Args: { p_slug: string }; Returns: number };
       search_cities: {
         Args: { lim?: number; q: string };
         Returns: {
@@ -1912,6 +1976,16 @@ export type Database = {
         Returns: {
           distance_m: number;
           place: Database['public']['Tables']['places']['Row'];
+        }[];
+      };
+      search_shared_lists: {
+        Args: { p_limit?: number; p_q: string };
+        Returns: {
+          owner_id: string;
+          owner_username: string;
+          pick_count: number;
+          slug: string;
+          title: string;
         }[];
       };
       search_tags: {

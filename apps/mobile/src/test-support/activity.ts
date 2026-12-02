@@ -12,6 +12,7 @@ export function makeActivity(overrides: Partial<ActivityItem> = {}): ActivityIte
     dishName: 'Smash Burger',
     otherDishName: 'Tacos Al Pastor',
     listTitle: null,
+    listSlug: null,
     photoUrl: null,
     viewerFollow: 'none',
     requestPending: false,

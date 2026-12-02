@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(173);
+select plan(174);
 
 -- Activity fan-out, in-app notifications, preferences, push tokens and the push queue.
 -- The fan-out is a deferred constraint trigger, so it runs at commit; in this transaction each
@@ -443,6 +443,7 @@ select is((select actor_username from public.get_my_notifications()), 'user_a', 
 select is((select actor_display_name from public.get_my_notifications()), 'Alice', 'the actor''s name');
 select is((select viewer_follow from public.get_my_notifications()), 'active', 'C follows A');
 select is((select request_pending from public.get_my_notifications()), false, 'a swap is not a pending request');
+select is((select list_slug from public.get_my_notifications()), null::text, 'a swap carries no list slug');
 
 -- E's pending request, then approved
 select public.test_login('00000000-0000-0000-0000-00000000000e');

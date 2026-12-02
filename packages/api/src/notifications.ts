@@ -29,6 +29,8 @@ export interface ActivityItem {
   dishName: string | null;
   otherDishName: string | null;
   listTitle: string | null;
+  /** The link slug of the list a `saved_from_list` activity is about. */
+  listSlug: string | null;
   /** The photo on the pick the activity is about. */
   photoUrl: string | null;
   /** How the signed-in person follows the actor (for the Follow back button). */
@@ -51,6 +53,7 @@ interface NotificationRow {
   photo_path: string | null;
   other_dish_name: string | null;
   list_title: string | null;
+  list_slug: string | null;
   viewer_follow: string;
   request_pending: boolean;
 }
@@ -71,6 +74,7 @@ export function toActivityItem(client: FinalMealClient, row: NotificationRow): A
     dishName: row.dish_name,
     otherDishName: row.other_dish_name,
     listTitle: row.list_title,
+    listSlug: row.list_slug,
     photoUrl: row.photo_path
       ? client.storage.from(PICK_PHOTO_BUCKET).getPublicUrl(row.photo_path).data.publicUrl
       : null,
