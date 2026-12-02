@@ -41,9 +41,9 @@ function compareCodePoints(a: string, b: string): number {
 function isCityKey(s: string): boolean {
   const length = [...s].length;
   if (length < 1 || length > 200) return false;
-  if (/[\u0000-\u001f\u007f]/.test(s)) return false;
+  if (/[\u0000-\u001f\u007f-\u009f]/.test(s)) return false;
   const parts = s.split('|');
-  return parts.length === 3 && parts[0]!.trim().length > 0;
+  return parts.length === 3 && /[^ ]/.test(parts[0]!);
 }
 
 type ArrayResult = { ok: true; values: string[] } | { ok: false; reason: string };
@@ -180,15 +180,23 @@ export function decodeListFilter(s: string): ListFilter | null {
   }
 }
 
-// Letters NFKD does not decompose, folded before it.
+// Letters NFKD does not decompose, folded (both cases) before it.
 const FOLD: Record<string, string> = {
+  Ø: 'o',
   ø: 'o',
   ß: 'ss',
+  ẞ: 'ss',
+  Æ: 'ae',
   æ: 'ae',
+  Œ: 'oe',
   œ: 'oe',
+  Ł: 'l',
   ł: 'l',
+  Đ: 'd',
   đ: 'd',
+  Ð: 'd',
   ð: 'd',
+  Þ: 'th',
   þ: 'th',
   ı: 'i',
 };
@@ -196,10 +204,10 @@ const FOLD: Record<string, string> = {
 /** Lower-cased ASCII slug of a title, matching the server's rules. */
 export function slugifyListTitle(title: string): string {
   let s = title
-    .toLowerCase()
-    .replace(/[øßæœłđðþı]/g, (c) => FOLD[c] ?? c)
+    .replace(/[ØøßẞÆæŒœŁłĐđÐðÞþı]/g, (c) => FOLD[c] ?? c)
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[A-Z]/g, (c) => c.toLowerCase())
     .replace(/['\u2018\u2019\u02bc]/g, '')
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');

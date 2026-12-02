@@ -33,6 +33,11 @@ export const SLUG_CASES: Array<[title: string, slug: string]> = [
   // Other apostrophes are dropped like ' and ’.
   ['Josie‘s Vancouver', 'josies-vancouver'],
   ['Josieʼs Vancouver', 'josies-vancouver'],
+  // Capitals that NFKD produces survive: fold, NFKD, strip marks, ASCII lower-case.
+  ['Pizza™ Night', 'pizzatm-night'],
+  ['№ 1 Noodle House', 'no-1-noodle-house'],
+  ['ØL BAR', 'ol-bar'],
+  ['STRASSE vs STRAẞE', 'strasse-vs-strasse'],
 ];
 
 const A = '0a1b2c3d-0000-4000-8000-00000000000a';
@@ -103,7 +108,7 @@ export const FILTER_CASES: Array<{ name: string; input: unknown; normal: ListFil
   },
   {
     name: 'uuid without hyphens',
-    input: { scope: 'custom', dietary_tag_ids: ['0a1b2c3d000040008000' + '00000000000a'] },
+    input: { scope: 'custom', dietary_tag_ids: ['0a1b2c3d00004000800000000000000a'] },
     normal: null,
   },
   {
@@ -151,12 +156,23 @@ export const FILTER_CASES: Array<{ name: string; input: unknown; normal: ListFil
   },
   {
     name: 'control character in a city',
-    input: { scope: 'custom', cities: ['Van\u0000|BC|CA'] },
+    input: { scope: 'custom', cities: ['Van\u0001|BC|CA'] },
     normal: null,
   },
   {
     name: 'whitespace-only city name',
     input: { scope: 'custom', cities: ['  |BC|CA'] },
+    normal: null,
+  },
+  {
+    // Blank means ASCII spaces only, as in SQL; a no-break space is a name.
+    name: 'no-break-space city name is not blank',
+    input: { scope: 'custom', cities: ['\u00a0|BC|CA'] },
+    normal: { scope: 'custom', cities: ['\u00a0|BC|CA'] },
+  },
+  {
+    name: 'C1 control character in a city',
+    input: { scope: 'custom', cities: ['Van\u0085|BC|CA'] },
     normal: null,
   },
   { name: 'array instead of object', input: [], normal: null },
