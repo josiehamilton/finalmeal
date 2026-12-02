@@ -14,6 +14,8 @@ import { friendlyMessage, getMyPicks } from '@finalmeal/api';
 import type { Pick } from '@finalmeal/api';
 import {
   chipOptions,
+  encodeListFilter,
+  filterForChip,
   filterPicks,
   groupPicksByPlace,
   summarizeGroups,
@@ -132,6 +134,13 @@ export default function You() {
     [chip, matching],
   );
 
+  // The list a selected chip stands for. A chip with no tag on the picks cannot be shared.
+  const shareFilter = useMemo(() => (chip ? filterForChip(chip, picks ?? []) : null), [chip, picks]);
+  function shareThese() {
+    if (!shareFilter) return;
+    router.push({ pathname: '/share/list', params: { f: encodeListFilter(shareFilter) } });
+  }
+
   function openPick(pick: Pick) {
     router.push(`/pick/${pick.id}`);
   }
@@ -165,6 +174,15 @@ export default function You() {
         <Text style={styles.handle} accessibilityRole="header">{`@${profile.username}`}</Text>
         <Pressable
           accessibilityRole="button"
+          accessibilityLabel="Share"
+          onPress={() => router.push('/share')}
+          hitSlop={4}
+          style={styles.iconButton}
+        >
+          <Icon name="share" size={20} color={colors.bone} />
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
           accessibilityLabel="Settings"
           onPress={() => router.push('/settings')}
           hitSlop={4}
@@ -192,6 +210,7 @@ export default function You() {
           profile={profile}
           dishes={picks?.length}
           onEdit={() => router.push('/settings/edit-profile')}
+          onShare={() => router.push('/share')}
           onOpenFollowers={() => router.push(`/u/${profile.id}/follows?tab=followers`)}
           onOpenFollowing={() => router.push(`/u/${profile.id}/follows?tab=following`)}
         />
@@ -228,8 +247,19 @@ export default function You() {
             <FilterChips options={options} selected={chip} onSelect={setChosenChip} />
             {summary && tab !== 'map' ? (
               <View style={styles.summaryRow}>
-                {/* "Share these" joins this row in Phase 6, when sharing lists exists. */}
                 <Text style={styles.summary}>{summary}</Text>
+                {shareFilter ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Share these"
+                    onPress={shareThese}
+                    hitSlop={8}
+                    style={styles.shareThese}
+                  >
+                    <Icon name="share" size={15} color={colors.emberGlow} />
+                    <Text style={styles.shareTheseText}>Share these</Text>
+                  </Pressable>
+                ) : null}
               </View>
             ) : null}
           </View>
@@ -248,6 +278,7 @@ export default function You() {
               emptyText="Your map fills in as you add dishes."
               onOpenPick={(id) => router.push(`/pick/${id}`)}
               onScrollLock={setMapTouched}
+              onShareThese={shareFilter ? shareThese : undefined}
             />
           ) : tab === 'final' ? (
             <FinalMealList picks={finals} dimmedIds={dimmedIds} onOpen={openPick} onAdd={addFinal} />
@@ -316,8 +347,16 @@ const styles = StyleSheet.create({
   tabTextOn: { color: colors.bone },
   tabCount: { fontFamily: fontFamily.uiSemiBold, color: colors.dim },
   filters: { gap: 10, paddingTop: 12, paddingBottom: 6 },
-  summaryRow: { paddingHorizontal: 20 },
-  summary: { fontFamily: fontFamily.ui, fontSize: 13, color: colors.smoke },
+  summaryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    paddingHorizontal: 20,
+  },
+  summary: { flexShrink: 1, fontFamily: fontFamily.ui, fontSize: 13, color: colors.smoke },
+  shareThese: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  shareTheseText: { fontFamily: fontFamily.uiBold, fontSize: 13, color: colors.emberGlow },
   panel: { gap: 16, paddingHorizontal: 20, paddingTop: 20 },
   empty: {
     paddingTop: 24,

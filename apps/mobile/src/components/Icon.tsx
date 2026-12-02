@@ -122,6 +122,20 @@ const GLYPHS = {
       <Path d="M21 13v2a4 4 0 0 1-4 4H3" />
     </>
   ),
+  share: (
+    <>
+      <Path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
+      <Path d="m16 6-4-4-4 4" />
+      <Path d="M12 2v13" />
+    </>
+  ),
+  list: <Path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />,
+  link: (
+    <>
+      <Path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7" />
+      <Path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" />
+    </>
+  ),
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof GLYPHS;

@@ -6,7 +6,7 @@ import { SEED_PLACES, seedPicks } from '../test-support/seed-picks';
 import { makeFinals, makePick } from '../test-support/picks';
 import { announcePicksChanged, resetPickChanges } from '../state/pick-changes';
 import { pinsForPicks } from '../map/pins';
-import { filterPicks } from '@finalmeal/core';
+import { encodeListFilter, filterForChip, filterPicks } from '@finalmeal/core';
 import { currentWebView, emitMapEvent, resetMapMock, sentCommands, webViewMounts } from '../test-support/map';
 import type { MapPin } from '../map/bridge';
 
@@ -96,12 +96,22 @@ describe('You tab', () => {
     expect(screen.getByRole('tab', { name: 'Honorable 0' })).toBeOnTheScreen();
   });
 
-  it('has no filter chips with no picks, and never shows Share a list or Share these before Phase 6', async () => {
+  it('has no filter chips and no Share these with no picks', async () => {
     await render(<You />);
     await screen.findByTestId('seat-1');
     expect(screen.queryByTestId('filter-chips')).toBeNull();
-    expect(screen.queryByText('Share a list')).toBeNull();
     expect(screen.queryByText('Share these')).toBeNull();
+  });
+
+  it('opens the Share hub from the header icon and from Share a list', async () => {
+    await render(<You />);
+    await screen.findByTestId('seat-1');
+    await fireEvent.press(screen.getByRole('button', { name: 'Share' }));
+    expect(mockRouter.push).toHaveBeenLastCalledWith('/share');
+    mockRouter.push.mockClear();
+    await fireEvent.press(screen.getByRole('button', { name: 'Share a list' }));
+    expect(mockRouter.push).toHaveBeenLastCalledWith('/share');
+    expect(screen.getByRole('button', { name: 'Edit profile' })).toBeOnTheScreen();
   });
 
   it('switches between Final Meal, Honorable and Map', async () => {
@@ -176,19 +186,41 @@ describe('You tab', () => {
       expect(screen.queryByText(/ picks? at /)).toBeNull();
     });
 
-    it('filters to Vancouver: 8 picks at 6 spots, the honorables of 5 spots, Share these still hidden', async () => {
+    it('filters to Vancouver: 8 picks at 6 spots and the honorables of 5 spots', async () => {
       await render(<You />);
       await screen.findByText('Pork Gyro');
       await fireEvent.press(chip('Vancouver'));
       expect(chip('Vancouver')).toBeSelected();
       expect(screen.getByText('Vancouver · 8 picks at 6 spots')).toBeOnTheScreen();
-      expect(screen.queryByText('Share these')).toBeNull();
       // Tab counts follow the filter, as on the ProfileHM board: 1 final and 7 honorables.
       expect(screen.getByRole('tab', { name: 'Final Meal 1' })).toBeSelected();
       await fireEvent.press(screen.getByRole('tab', { name: 'Honorable 7' }));
       expect(screen.getAllByTestId(/^group-/)).toHaveLength(5);
       expect(screen.queryByTestId('group-pl-sushi-dai')).toBeNull();
       expect(screen.getByText('Vancouver · 8 picks at 6 spots')).toBeOnTheScreen();
+    });
+
+    it('shows Share these only with a chip selected, on all three tabs, and opens the chip’s list', async () => {
+      await render(<You />);
+      await screen.findByText('Pork Gyro');
+      expect(screen.queryByText('Share these')).toBeNull();
+      await fireEvent.press(chip('Sushi'));
+      const sushi = filterForChip(
+        { kind: 'tag', value: 'sushi', label: 'Sushi', count: 4, tagKind: 'food_type' },
+        seedPicks(),
+      )!;
+      for (const tab of ['Final Meal 0', 'Honorable 4', 'Map'] as const) {
+        await fireEvent.press(screen.getByRole('tab', { name: tab }));
+        expect(screen.getByText('Share these')).toBeOnTheScreen();
+        mockRouter.push.mockClear();
+        await fireEvent.press(screen.getByText('Share these'));
+        expect(mockRouter.push).toHaveBeenLastCalledWith({
+          pathname: '/share/list',
+          params: { f: encodeListFilter(sushi) },
+        });
+      }
+      await fireEvent.press(chip('All'));
+      expect(screen.queryByText('Share these')).toBeNull();
     });
 
     it('dims the finals that do not match, keeping them and their slot numbers', async () => {
@@ -250,7 +282,7 @@ describe('You tab', () => {
       );
       expect(screen.getByText('Final')).toBeOnTheScreen();
       expect(screen.getByText('Honorable')).toBeOnTheScreen();
-      expect(screen.queryByText('Share these')).toBeNull();
+      expect(screen.getByText('Share these')).toBeOnTheScreen();
     });
 
     it('re-frames the pins when the chip changes, without remounting the map', async () => {

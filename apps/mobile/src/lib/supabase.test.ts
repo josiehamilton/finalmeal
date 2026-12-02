@@ -1,5 +1,5 @@
 import { Platform } from 'react-native';
-import { getSupabase, resolveSupabaseUrl } from './supabase';
+import { getSupabase, resolveLocalUrl, resolveSupabaseUrl } from './supabase';
 
 describe('resolveSupabaseUrl', () => {
   afterEach(() => jest.restoreAllMocks());
@@ -22,6 +22,18 @@ describe('resolveSupabaseUrl', () => {
     jest.replaceProperty(Platform, 'OS', 'ios');
     expect(resolveSupabaseUrl('http://127.0.0.1:54321')).toBe('http://127.0.0.1:54321');
     expect(resolveSupabaseUrl('http://localhost:54321')).toBe('http://localhost:54321');
+  });
+});
+
+describe('resolveLocalUrl', () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  it('is the rule resolveSupabaseUrl uses, for any local URL', () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    expect(resolveLocalUrl('http://localhost:3000')).toBe('http://10.0.2.2:3000');
+    expect(resolveSupabaseUrl).toBe(resolveLocalUrl);
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    expect(resolveLocalUrl('http://localhost:3000')).toBe('http://localhost:3000');
   });
 });
 

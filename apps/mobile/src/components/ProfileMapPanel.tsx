@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Pick } from '@finalmeal/api';
 import { citiesLine, mapSummary } from '@finalmeal/core';
 import { colors } from '@finalmeal/ui-tokens';
@@ -9,6 +9,7 @@ import { HOME_ZOOM, WORLD_CAMERA } from '../map/camera';
 import type { MapPin } from '../map/bridge';
 import { pinsForPicks } from '../map/pins';
 import { PicksMap } from '../map/PicksMap';
+import { Icon } from './Icon';
 import { PlacePicksCard } from './PlacePicksCard';
 import type { PlacePicksRow } from './PlacePicksCard';
 
@@ -73,10 +74,19 @@ interface ProfileMapPanelProps {
   onOpenPick: (id: string) => void;
   /** The screen's ScrollView stops scrolling while this is true (a finger is on the map). */
   onScrollLock?: (locked: boolean) => void;
+  /** Adds `Share these` to the summary row (a chip is selected); opens Share a list for it. */
+  onShareThese?: () => void;
 }
 
 /** The Map tab of a profile (the ProfileMap board): a summary, the map, and a footer or a pin's card. */
-export function ProfileMapPanel({ picks, chipLabel, emptyText, onOpenPick, onScrollLock }: ProfileMapPanelProps) {
+export function ProfileMapPanel({
+  picks,
+  chipLabel,
+  emptyText,
+  onOpenPick,
+  onScrollLock,
+  onShareThese,
+}: ProfileMapPanelProps) {
   const [tapped, setTapped] = useState<string | null>(null);
   const pins = useMemo(() => pinsForPicks(picks), [picks]);
   // A filter or a refresh can take the tapped place away.
@@ -104,8 +114,21 @@ export function ProfileMapPanel({ picks, chipLabel, emptyText, onOpenPick, onScr
 
   return (
     <View style={styles.panel}>
-      {/* "Share these" joins this row in Phase 6, when sharing lists exists. */}
-      <Text style={styles.summary}>{mapSummary(picks, chipLabel)}</Text>
+      <View style={styles.summaryRow}>
+        <Text style={styles.summary}>{mapSummary(picks, chipLabel)}</Text>
+        {onShareThese ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Share these"
+            onPress={onShareThese}
+            hitSlop={8}
+            style={styles.share}
+          >
+            <Icon name="share" size={15} color={colors.emberGlow} />
+            <Text style={styles.shareText}>Share these</Text>
+          </Pressable>
+        ) : null}
+      </View>
       <PinMapCard
         testID="profile-map"
         pins={pins}
@@ -151,8 +174,17 @@ const MAP_HEIGHT = 440;
 const styles = StyleSheet.create({
   // The screens that show this pad their panel by 20; the summary and card undo that to set their own.
   panel: { marginHorizontal: -20, gap: 4 },
-  summary: {
+  summaryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
     paddingHorizontal: 20,
+  },
+  share: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  shareText: { fontFamily: fontFamily.uiBold, fontSize: 13, color: colors.emberGlow },
+  summary: {
+    flexShrink: 1,
     fontFamily: fontFamily.ui,
     fontSize: 13,
     color: colors.smoke,

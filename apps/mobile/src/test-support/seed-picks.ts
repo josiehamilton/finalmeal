@@ -50,15 +50,26 @@ export const SEED_PLACES = {
   banh: place('pl-banh', 'Bánh', 'District 1', 'Saigon', 'SG', 'VN'),
 };
 
+/** A stable UUID-shaped id for a tag, as the database's ids are (a list filter only accepts UUIDs). */
+function tagId(kind: string, name: string): string {
+  let hex = '';
+  for (let i = 0; hex.length < 32; i += 1) {
+    const text = `${kind}:${name}`;
+    const code = text.charCodeAt(i % text.length) * (i + 7) + i * 31;
+    hex += (code % 16).toString(16);
+  }
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+}
+
 const food = (name: string): Tag => ({
-  id: `t-${name}`,
+  id: tagId('food_type', name),
   kind: 'food_type',
   name,
   slug: name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
   featured: false,
 });
-const diet = (name: string): Tag => ({ ...food(name), kind: 'dietary' });
-const mine = (name: string): Tag => ({ ...food(name), kind: 'personal' });
+const diet = (name: string): Tag => ({ ...food(name), id: tagId('dietary', name), kind: 'dietary' });
+const mine = (name: string): Tag => ({ ...food(name), id: tagId('personal', name), kind: 'personal' });
 
 type Row = [
   slot: number | null,

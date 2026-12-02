@@ -4,13 +4,16 @@ import type { FinalMealClient } from '@finalmeal/api';
 import { LargeSecureStore } from './secure-storage';
 
 /** The Android emulator reaches the computer's localhost at 10.0.2.2, not 127.0.0.1. */
-export function resolveSupabaseUrl(url: string): string {
+export function resolveLocalUrl(url: string): string {
   if (Platform.OS !== 'android') return url;
   return url.replace(
     /^(https?:\/\/)(?:127\.0\.0\.1|localhost)(?=[:/]|$)/,
     (_match, scheme: string) => `${scheme}10.0.2.2`,
   );
 }
+
+/** The same rule for the Supabase URL. */
+export const resolveSupabaseUrl = resolveLocalUrl;
 
 let client: FinalMealClient | undefined;
 

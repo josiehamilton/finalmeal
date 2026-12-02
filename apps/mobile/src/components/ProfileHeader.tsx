@@ -33,6 +33,8 @@ interface ProfileHeaderProps {
   /** The number of picks on screen. It stands in for the profile's own count, which can lag behind a change. */
   dishes?: number;
   onEdit: () => void;
+  /** Opens the Share hub; the `Share a list` button shows only when it is given. */
+  onShare?: () => void;
   /** Opens the followers list. */
   onOpenFollowers?: () => void;
   /** Opens the following list. */
@@ -44,6 +46,7 @@ export function ProfileHeader({
   profile,
   dishes,
   onEdit,
+  onShare,
   onOpenFollowers,
   onOpenFollowing,
 }: ProfileHeaderProps) {
@@ -76,7 +79,21 @@ export function ProfileHeader({
         <Stat n={counts.following} label="following" onPress={onOpenFollowing} />
         <Stat n={dishCount} label={dishCount === 1 ? 'dish' : 'dishes'} />
       </View>
-      <PrimaryButton label="Edit profile" variant="ghost" size="compact" onPress={onEdit} />
+      <View style={styles.actions}>
+        <View style={styles.action}>
+          <PrimaryButton label="Edit profile" variant="ghost" size="compact" onPress={onEdit} />
+        </View>
+        {onShare ? (
+          <View style={styles.action}>
+            <PrimaryButton
+              label="Share a list"
+              size="compact"
+              icon={<Icon name="share" size={16} color={colors.white} />}
+              onPress={onShare}
+            />
+          </View>
+        ) : null}
+      </View>
     </View>
   );
 }
@@ -94,6 +111,8 @@ const styles = StyleSheet.create({
     lineHeight: 16 * 1.4,
     color: colors.honorable,
   },
+  actions: { flexDirection: 'row', gap: 10 },
+  action: { flex: 1 },
   stats: { flexDirection: 'row', gap: 18 },
   stat: { fontFamily: fontFamily.ui, fontSize: 13, color: colors.smoke },
   statNumber: { fontFamily: fontFamily.uiBold, color: colors.bone },

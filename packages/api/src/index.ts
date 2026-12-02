@@ -41,6 +41,7 @@ export {
   moveFinal,
   promotePick,
   removePick,
+  sortPicks,
   updatePick,
 } from './picks';
 export type { AddPickInput, Pick, PickPatch } from './picks';

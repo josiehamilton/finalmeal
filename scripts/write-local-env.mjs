@@ -48,9 +48,12 @@ if (!url || !key) {
   fail('Supabase status has no API_URL or key. Is the stack fully started? Try: pnpm db:start');
 }
 
+// Share links point at the local web app while developing (production uses the link domain).
+const LOCAL_LINK_ORIGIN = 'http://localhost:3000';
+
 const targets = [
-  ['apps/web/.env.local', 'NEXT_PUBLIC_SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_KEY'],
-  ['apps/mobile/.env.local', 'EXPO_PUBLIC_SUPABASE_URL', 'EXPO_PUBLIC_SUPABASE_KEY'],
+  ['apps/web/.env.local', 'NEXT_PUBLIC_SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_KEY', 'NEXT_PUBLIC_LINK_ORIGIN'],
+  ['apps/mobile/.env.local', 'EXPO_PUBLIC_SUPABASE_URL', 'EXPO_PUBLIC_SUPABASE_KEY', 'EXPO_PUBLIC_LINK_ORIGIN'],
   ['packages/api/.env.test.local', 'SUPABASE_URL', 'SUPABASE_KEY'],
 ];
 
@@ -61,11 +64,12 @@ const targets = [
 const serviceKey = status.SERVICE_ROLE_KEY || status.SECRET_KEY;
 const testFile = 'packages/api/.env.test.local';
 
-for (const [file, urlName, keyName] of targets) {
+for (const [file, urlName, keyName, linkName] of targets) {
   const path = resolve(root, file);
   // apps/web and apps/mobile may not exist yet; create them so the file is ready when they do.
   mkdirSync(dirname(path), { recursive: true });
   let content = `${urlName}=${url}\n${keyName}=${key}\n`;
+  if (linkName) content += `${linkName}=${LOCAL_LINK_ORIGIN}\n`;
   if (file === testFile && serviceKey) content += `SUPABASE_SERVICE_ROLE_KEY=${serviceKey}\n`;
   writeFileSync(path, content);
   console.log(`wrote ${file}`);
