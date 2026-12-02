@@ -98,6 +98,10 @@ describe('throwIfError', () => {
     'profile_unavailable',
     'cannot_follow_self',
     'invalid_push_token',
+    'list_not_found',
+    'list_limit',
+    'invalid_list_title',
+    'invalid_list_filter',
   ])('maps the P0001 message %s to the same-named code', (message) => {
     expect(() => throwIfError({ message, code: 'P0001' })).toThrow(
       expect.objectContaining({ code: message }),

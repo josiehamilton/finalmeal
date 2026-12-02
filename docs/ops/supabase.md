@@ -188,6 +188,8 @@ All installed into the `extensions` schema by `20261026233813_extensions_and_typ
 | `public.claim_push_batch(p_limit default 100)` | Security definer, `service_role` only. First marks `skipped` any of the oldest 500 `pending` rows that are no longer wanted (`_push_still_wanted`), then returns up to `p_limit` (capped at 500) still-wanted `pending` rows, oldest first, with `for update skip locked`, and sets them to `sending` with `attempts + 1`. |
 | `public._push_still_wanted(p_user, p_activity)` | Internal. Stable, security definer. True while there is no block between the activity's actor and the recipient and the recipient's preference for that kind of push is on (the same mapping as the fan-out). |
 | `public.finish_push_batch(p_ids, p_status, p_sender)` | Security definer, `service_role` only. For rows still `sending`: sets `status` (`sent` or `failed`, else `invalid_push_status`), `sender` and `sent_at`. |
+| `public.share_list(p_filter, p_title, p_note default null)`, `public.update_shared_list(p_list_id, p_title, p_note, p_clear_note, p_is_active)`, `public.get_my_lists()` | Security definer, `authenticated` only. The only way to write shared lists and read your own with live counts; see Shared lists. |
+| `public._normalize_list_filter(jsonb)`, `_list_slug_base(text)`, `_list_pick_ids(uuid, jsonb)`, `_list_counts(uuid, jsonb)`, `_owner_list(uuid)`, `_clean_list_title(text)` | Internal helpers for shared lists (execute revoked from clients); see Shared lists. |
 | `public._begin_pick_write()`, `_check_pick_photo(uid, path)`, `_set_pick_tags(pick, tag_ids, personal_tags)`, `_resolve_dish(place, dish_id, dish_name)`, `_claim_final_slot(uid, replace_slot)`, `_own_pick(uid, pick_id)`, `_close_slot_gap(uid, slot)` | Internal helpers for the pick functions (execute revoked from clients). `_begin_pick_write` finds the caller (`not_authenticated`, `profile_not_found`) and takes a per-person advisory lock so counting finals and the duplicate check cannot race. `_resolve_dish` is described under Dishes and picks below. |
 
 ### Tables (schema `public`, row-level security on)
@@ -216,7 +218,7 @@ Migration: `20261027000454_rls_baseline.sql`; tests: `supabase/tests/database/rl
 | `notification_preferences` | none | read own; update only the four `push_*` columns on own (no insert or delete) |
 | `push_outbox`, `follow_push_log`, `save_push_log` | none | none (all privileges revoked; only `service_role` and the security-definer functions touch them) |
 | `device_attestations` | none | read own |
-| `shared_lists` | read active lists | read active lists and own inactive ones; insert, update, delete own |
+| `shared_lists` | none | read own (`shared_lists_select_own`); no direct writes (use `share_list` / `update_shared_list`; see Shared lists) |
 | `activities` | none | read only the ones you wrote (`activities_select_own`); no direct writes |
 | `notifications` | none | read own; no direct writes (use `mark_notifications_read`; see Notifications and push) |
 | `reports` | none | insert as yourself; cannot read |
@@ -359,6 +361,20 @@ Migrations: `20261105100000_discover.sql` and `20261105120000_discover_block_awa
 - **Flagged accounts** (`20261105120000_discover_block_aware.sql`): a flagged account's picks are neither shown nor counted for anyone else, even a follower; the account still sees its own.
 - **Speed:** indexes `picks_dish (dish_id)` and `blocks_blocked (blocked_id)`; the viewer's blocked people are read once per call (`_blocked_with`, internal); a place lookup is a box round the place's point so the GiST index always serves the filter; `search_dishes` looks at no more than 500 candidate names (patterns are written on `name_key` so the trigram index serves them). Measured on 30 000 places / 180 000 picks: a city-sized pan about 5 ms, a 300-place pan about 270 ms, a name search about 12 ms; the world view and a one-letter search are the slow cases (seconds).
 - **Not built:** shared lists in search (Phase 6).
+
+### Shared lists
+
+Migration: `20261126090000_shared_lists_writes.sql`; tests: `supabase/tests/database/shared_lists.test.sql` (every row of `packages/core/src/list-cases.ts`), the changed expectations in `rls.test.sql` and `seed.test.sql`, and `packages/api/src/lists.integration.test.ts`.
+
+- **Written only through functions.** `shared_lists_select`, `_insert_own`, `_update_own` and `_delete_own` are dropped; `shared_lists_select_own` (`authenticated`, own rows) replaces them. `INSERT`, `UPDATE`, `DELETE` and `TRUNCATE` are revoked from `anon` and `authenticated`, and `SELECT` from `anon`. Check `shared_lists_filter_normal` keeps every stored filter equal to `_normalize_list_filter(filter)`. Index `shared_lists_owner_created (owner_id, created_at desc)`.
+- **Functions** (all `security definer`, `set search_path = ''`):
+  - `_normalize_list_filter(jsonb)` and `_list_slug_base(text)` (internal, immutable): the SQL twins of `parseListFilter` and `slugifyListTitle` in `packages/core/src/lists.ts`. They do not use `unaccent`: letters NFKD does not decompose are folded with `translate`/`replace`, then `normalize(NFKD)`, combining marks removed, ASCII-only lower-casing. UUIDs are lower-cased by ASCII `translate` and matched by a strict regex (Postgres `::uuid` accepts forms core refuses); arrays are counted before de-duplication and sorted `collate "C"` (code point order).
+  - `_list_pick_ids(owner, filter)` and `_list_counts(owner, filter)` (internal, stable): the owner's picks matching the filter and their counts (picks, places, Final, Honorable, newest `picks.updated_at`). City match is `city|region|country`; personal tags count only when owned by the list's owner; food type and dietary only when global. `_owner_list(id)`, `_clean_list_title(text)`: internal helpers.
+  - `share_list(p_filter, p_title, p_note default null)` (`authenticated`): owner row `(id, slug, title, note, filter, is_active, pick_count, place_count, final_count, updated_at, created_at)`, where `updated_at` is the later of the list's and its newest pick's. Under a per-person advisory lock: an active list with the same normal filter is reused (title, and note when given, updated); otherwise `list_limit` after 30 lists in 24 hours (active or not); slug from the title, `-2` … `-99` on a clash, then a random 6-character ending; a private owner's slug always ends in `-` plus 4 random hex characters (a clash draws new hex).
+  - `update_shared_list(p_list_id, p_title, p_note, p_clear_note, p_is_active)` (`authenticated`): owner only; a null argument leaves the field; never changes `slug` or `filter`.
+  - `get_my_lists()` (`authenticated`, stable): the caller's owner rows, newest `created_at` first.
+- **Error codes** (message of a `P0001` exception): `list_not_found`, `list_limit`, `invalid_list_title` (empty or over 80 characters after trimming and collapsing whitespace), `invalid_list_filter` (not in normal form, a tag that is not of that kind, or a personal tag that is not the caller's); `not_authenticated` (`42501`) and `profile_not_found` as elsewhere. A note over 280 characters is left to the table check (`23514`, `unknown` in the apps).
+- **Dev seed:** Josie has `josies-vancouver`, `josies-sushi`, `josies-ramen` and the turned-off `josies-old-list`; Priya (private) has `priyas-vancouver`.
 
 ### Storage buckets
 

@@ -1,7 +1,8 @@
 import { LIST_FILTER_MAX_ENTRIES, type ListFilter } from './lists';
 
-// The same rows are repeated by hand in Task 2's pgTAP test
-// (supabase/tests, the slug and filter case tables). Keep the two in step.
+// Every row here is repeated by hand in supabase/tests/database/shared_lists.test.sql
+// (_list_slug_base and _normalize_list_filter, with repeat() for the long rows).
+// Keep the two in step: add a row there when you add one here.
 
 export const SLUG_CASES: Array<[title: string, slug: string]> = [
   ['Josie’s Vancouver', 'josies-vancouver'],

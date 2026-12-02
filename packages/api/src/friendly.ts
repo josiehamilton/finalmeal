@@ -23,6 +23,9 @@ const COPY = {
   request_not_found: 'That request isn’t there any more.',
   dish_not_found: 'That dish isn’t there any more.',
   profile_unavailable: 'This profile isn’t available.',
+  list_not_found: 'This list isn’t available.',
+  list_limit: 'You’ve made a lot of lists today. Try again tomorrow.',
+  invalid_list_title: 'Give the list a name (up to 80 characters).',
   network: 'Can’t reach the kitchen right now.',
   unknown: 'Something went wrong. Try again.',
 } as const;
@@ -48,6 +51,7 @@ export function friendlyMessage(e: unknown): string {
     case 'invalid_tag':
     case 'cannot_follow_self':
     case 'invalid_push_token':
+    case 'invalid_list_filter':
       return COPY.unknown;
     default:
       return COPY[code];

@@ -261,18 +261,38 @@ join seed_people f on f.username = v.follower
 join seed_people e on e.username = v.followee;
 
 -- ---------------------------------------------------------------- shared lists
-insert into public.shared_lists (owner_id, slug, title, note, filter) values
+-- Every filter is already in normal form (the shared_lists_filter_normal check enforces it).
+-- created_at is fixed so get_my_lists reads Vancouver, sushi, ramen, old list for Josie.
+insert into public.shared_lists (owner_id, slug, title, note, filter, created_at) values
   ('00000000-0000-4000-8000-000000000001', 'josies-vancouver', 'Josie’s Vancouver', 'Kin Kao first. Trust me.',
-   '{"scope":"custom","cities":["Vancouver"],"tiers":["final","honorable"]}'::jsonb);
+   '{"scope":"custom","cities":["Vancouver|BC|CA"]}'::jsonb, now() - interval '1 day');
 
-insert into public.shared_lists (owner_id, slug, title, filter)
+insert into public.shared_lists (owner_id, slug, title, filter, created_at)
 select
   '00000000-0000-4000-8000-000000000001', 'josies-sushi', 'Sushi, around the world',
   jsonb_build_object(
     'scope', 'custom',
-    'food_type_tag_ids', jsonb_build_array((select id from public.tags where kind = 'food_type' and slug = 'sushi')),
-    'tiers', jsonb_build_array('final', 'honorable')
-  );
+    'food_type_tag_ids', jsonb_build_array((select id from public.tags where kind = 'food_type' and slug = 'sushi'))
+  ),
+  now() - interval '2 days';
+
+insert into public.shared_lists (owner_id, slug, title, filter, created_at)
+select
+  '00000000-0000-4000-8000-000000000001', 'josies-ramen', 'Ramen in Vancouver',
+  jsonb_build_object(
+    'scope', 'custom',
+    'cities', jsonb_build_array('Vancouver|BC|CA'),
+    'food_type_tag_ids', jsonb_build_array((select id from public.tags where kind = 'food_type' and slug = 'ramen'))
+  ),
+  now() - interval '3 days';
+
+insert into public.shared_lists (owner_id, slug, title, filter, created_at) values
+  ('00000000-0000-4000-8000-000000000007', 'priyas-vancouver', 'Priya’s Vancouver',
+   '{"scope":"custom","cities":["Vancouver|BC|CA"]}'::jsonb, now() - interval '1 day');
+
+insert into public.shared_lists (owner_id, slug, title, filter, is_active, created_at) values
+  ('00000000-0000-4000-8000-000000000001', 'josies-old-list', 'Josie’s old list',
+   '{"scope":"everything"}'::jsonb, false, now() - interval '4 days');
 
 -- ---------------------------------------------------------------- saves
 -- Josie saves four dishes through other people's picks (minutes ago: 30, 60, 90, 120); Mike's

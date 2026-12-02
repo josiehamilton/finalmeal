@@ -1040,6 +1040,7 @@ export type Database = {
         Args: { p_replace_slot: number; p_uid: string };
         Returns: Record<string, unknown>;
       };
+      _clean_list_title: { Args: { p_title: string }; Returns: string };
       _close_slot_gap: { Args: { p_slot: number; p_uid: string }; Returns: undefined };
       _discover_dish_counts: {
         Args: { p_dish_ids: string[]; p_viewer: string };
@@ -1132,6 +1133,19 @@ export type Database = {
         }[];
       };
       _is_blocked: { Args: { a: string; b: string }; Returns: boolean };
+      _list_counts: {
+        Args: { p_filter: Json; p_owner: string };
+        Returns: {
+          final_count: number;
+          honorable_count: number;
+          last_change: string;
+          pick_count: number;
+          place_count: number;
+        }[];
+      };
+      _list_pick_ids: { Args: { p_filter: Json; p_owner: string }; Returns: string[] };
+      _list_slug_base: { Args: { p_title: string }; Returns: string };
+      _normalize_list_filter: { Args: { p: Json }; Returns: Json };
       _own_pick: {
         Args: { p_pick_id: string; p_uid: string };
         Returns: {
@@ -1152,6 +1166,22 @@ export type Database = {
           isOneToOne: true;
           isSetofReturn: false;
         };
+      };
+      _owner_list: {
+        Args: { p_list_id: string };
+        Returns: {
+          created_at: string;
+          filter: Json;
+          final_count: number;
+          id: string;
+          is_active: boolean;
+          note: string;
+          pick_count: number;
+          place_count: number;
+          slug: string;
+          title: string;
+          updated_at: string;
+        }[];
       };
       _person_match: {
         Args: { p_display_name: string; p_q: string; p_username: string };
@@ -1465,6 +1495,22 @@ export type Database = {
           slot: number;
           tags: Json;
           tier: Database['public']['Enums']['pick_tier'];
+        }[];
+      };
+      get_my_lists: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          created_at: string;
+          filter: Json;
+          final_count: number;
+          id: string;
+          is_active: boolean;
+          note: string;
+          pick_count: number;
+          place_count: number;
+          slug: string;
+          title: string;
+          updated_at: string;
         }[];
       };
       get_my_notifications: {
@@ -1915,6 +1961,22 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      share_list: {
+        Args: { p_filter: Json; p_note?: string; p_title: string };
+        Returns: {
+          created_at: string;
+          filter: Json;
+          final_count: number;
+          id: string;
+          is_active: boolean;
+          note: string;
+          pick_count: number;
+          place_count: number;
+          slug: string;
+          title: string;
+          updated_at: string;
+        }[];
+      };
       suggest_dishes: {
         Args: { p_lim?: number; p_place_id: string; p_q: string };
         Returns: {
@@ -1966,6 +2028,28 @@ export type Database = {
           isOneToOne: true;
           isSetofReturn: false;
         };
+      };
+      update_shared_list: {
+        Args: {
+          p_clear_note?: boolean;
+          p_is_active?: boolean;
+          p_list_id: string;
+          p_note?: string;
+          p_title?: string;
+        };
+        Returns: {
+          created_at: string;
+          filter: Json;
+          final_count: number;
+          id: string;
+          is_active: boolean;
+          note: string;
+          pick_count: number;
+          place_count: number;
+          slug: string;
+          title: string;
+          updated_at: string;
+        }[];
       };
     };
     Enums: {

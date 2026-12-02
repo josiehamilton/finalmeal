@@ -117,11 +117,11 @@ select is(
   2,
   'priya has 2 pending follow requests (josie and sam)'
 );
-select is((select count(*)::int from public.shared_lists), 2, '2 shared lists');
+select is((select count(*)::int from public.shared_lists), 5, '5 shared lists (4 Josie''s, 1 Priya''s)');
 select is(
   (select filter->'cities' from public.shared_lists where slug = 'josies-vancouver'),
-  '["Vancouver"]'::jsonb,
-  'josies-vancouver filters on Vancouver'
+  '["Vancouver|BC|CA"]'::jsonb,
+  'josies-vancouver filters on the Vancouver city key'
 );
 select is(
   (select filter->'food_type_tag_ids'->>0 from public.shared_lists where slug = 'josies-sushi'),

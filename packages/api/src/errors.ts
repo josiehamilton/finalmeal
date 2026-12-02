@@ -29,6 +29,10 @@ export type FriendlyCode =
   | 'profile_unavailable'
   | 'cannot_follow_self'
   | 'invalid_push_token'
+  | 'list_not_found'
+  | 'list_limit'
+  | 'invalid_list_title'
+  | 'invalid_list_filter'
   | 'timeout'
   | 'network'
   | 'unknown';
@@ -60,6 +64,10 @@ const FRIENDLY_CODES: ReadonlySet<string> = new Set<FriendlyCode>([
   'profile_unavailable',
   'cannot_follow_self',
   'invalid_push_token',
+  'list_not_found',
+  'list_limit',
+  'invalid_list_title',
+  'invalid_list_filter',
   'timeout',
   'network',
   'unknown',
@@ -146,6 +154,10 @@ const DOMAIN_MESSAGES: ReadonlySet<string> = new Set([
   'profile_unavailable',
   'cannot_follow_self',
   'invalid_push_token',
+  'list_not_found',
+  'list_limit',
+  'invalid_list_title',
+  'invalid_list_filter',
 ]);
 
 const RATE_LIMIT_CODES: ReadonlySet<string> = new Set([

@@ -81,3 +81,5 @@ export {
 } from './notifications';
 export type { ActivityItem, ActivityType, NotificationSettings } from './notifications';
 export { registerPushToken, unregisterPushToken } from './push';
+export { getMyLists, shareList, updateSharedList } from './lists';
+export type { OwnedList } from './lists';

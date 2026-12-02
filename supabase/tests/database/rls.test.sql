@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(87);
+select plan(88);
 
 -- Start from an empty database: the dev seed is deleted here and comes back
 -- when this transaction rolls back.
@@ -90,10 +90,8 @@ select is((select count(*)::int from public.pick_tags where tag_id = '40000000-0
   0, 'anon cannot see the pick_tags row for A''s personal tag');
 select is((select count(*)::int from public.pick_tags where tag_id = '40000000-0000-0000-0000-000000000001'),
   1, 'anon can see the pick_tags row for a global tag');
-select is((select count(*)::int from public.shared_lists where slug = 'a-inactive'),
-  0, 'anon cannot see an inactive shared list');
-select is((select count(*)::int from public.shared_lists where slug = 'a-active'),
-  1, 'anon can see an active shared list');
+select throws_ok($$select count(*) from public.shared_lists$$, '42501', null,
+  'anon cannot read shared_lists at all (lists are read through functions)');
 select is((select count(*)::int from public.follows), 0, 'anon cannot see follows');
 select is((select count(*)::int from public.activities), 0, 'anon cannot see activities');
 select is((select count(*)::int from public.notifications), 0, 'anon cannot see notifications');
@@ -119,7 +117,7 @@ select is((select count(*)::int from public.notifications), 1, 'B sees only B''s
 select is((select count(*)::int from public.shared_lists where slug = 'a-inactive'),
   0, 'B cannot see A''s inactive shared list');
 select is((select count(*)::int from public.shared_lists where slug = 'a-active'),
-  1, 'B can see A''s active shared list');
+  0, 'B cannot read A''s active shared list directly (it is read through functions)');
 -- Phase 4: activities are readable only by their actor, and a follow row only by the two
 -- people in it (feeds, counts and lists come from functions). The seeded activity is A's and
 -- the seeded follow rows are A->B and A->C, so B sees no activity and one follow row.
@@ -138,8 +136,8 @@ select throws_ok($$update public.picks set note = 'hijacked' where id = '3000000
   '42501', null, 'B cannot update A''s pick (no direct picks writes)');
 select throws_ok($$delete from public.picks where id = '30000000-0000-0000-0000-00000000000a'$$,
   '42501', null, 'B cannot delete A''s pick (no direct picks writes)');
-select lives_ok($$update public.shared_lists set title = 'hijacked' where id = '50000000-0000-0000-0000-000000000001'$$,
-  'B''s update of A''s list runs without error (and affects 0 rows)');
+select throws_ok($$update public.shared_lists set title = 'hijacked' where id = '50000000-0000-0000-0000-000000000001'$$,
+  '42501', null, 'B cannot update A''s list (no direct shared_lists writes)');
 select lives_ok($$update public.profiles set display_name = 'hijacked' where id = '00000000-0000-0000-0000-00000000000a'$$,
   'B''s update of A''s profile runs without error (and affects 0 rows)');
 -- Phase 4 closed direct writes to follows (follow_user / unfollow_user / respond_follow_request
@@ -243,6 +241,10 @@ select throws_ok($$update public.tags set owner_id = '00000000-0000-0000-0000-00
   '42501', null, 'A cannot move a personal tag to B');
 select throws_ok($$update public.shared_lists set owner_id = '00000000-0000-0000-0000-00000000000b' where id = '50000000-0000-0000-0000-000000000001'$$,
   '42501', null, 'A cannot move a shared list to B');
+select throws_ok($$insert into public.shared_lists (owner_id, slug, title) values ('00000000-0000-0000-0000-00000000000a', 'a-direct', 'Direct')$$,
+  '42501', null, 'A cannot insert a list directly (use share_list)');
+select throws_ok($$delete from public.shared_lists where id = '50000000-0000-0000-0000-000000000001'$$,
+  '42501', null, 'A cannot delete a list directly');
 select throws_ok($$update public.profiles set id = '00000000-0000-0000-0000-00000000000b' where id = '00000000-0000-0000-0000-00000000000a'$$,
   '42501', null, 'A cannot repoint a profile at B');
 select throws_ok($$update public.saves set user_id = '00000000-0000-0000-0000-00000000000b' where user_id = '00000000-0000-0000-0000-00000000000a'$$,
@@ -275,8 +277,8 @@ $$, '42501', null, 'A cannot untag A''s own pick directly (use update_pick)');
 -- Own picks, lists, follows
 select throws_ok($$update public.picks set note = 'edited by A' where id = '30000000-0000-0000-0000-00000000000a'$$,
   '42501', null, 'A cannot edit A''s own pick directly (use update_pick)');
-select lives_ok($$update public.shared_lists set title = 'Renamed' where id = '50000000-0000-0000-0000-000000000001'$$,
-  'A can edit A''s own list');
+select throws_ok($$update public.shared_lists set title = 'Renamed' where id = '50000000-0000-0000-0000-000000000001'$$,
+  '42501', null, 'A cannot edit A''s own list directly (use update_shared_list)');
 select throws_ok($$
   insert into public.follows (follower_id, followee_id)
   values ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b')
@@ -297,7 +299,7 @@ select is((select note from public.picks where id = '30000000-0000-0000-0000-000
 select is((select count(*)::int from public.pick_tags where pick_id = '30000000-0000-0000-0000-00000000000a'),
   2, 'A''s direct tag changes were refused, so the pick still has its two tags');
 select is((select title from public.shared_lists where id = '50000000-0000-0000-0000-000000000001'),
-  'Renamed', 'A''s rename of A''s list landed');
+  'Active list', 'A''s direct rename of A''s list was refused, so the title is unchanged');
 select is((select is_featured from public.tags where id = '40000000-0000-0000-0000-000000000001'),
   false, 'A''s update of a global tag changed nothing');
 select is((select count(*)::int from public.follows where followee_id = '00000000-0000-0000-0000-00000000000b'
