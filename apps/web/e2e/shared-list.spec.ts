@@ -127,6 +127,8 @@ test.describe('link previews', () => {
     );
     expect(await meta('twitter:card')).toBe('summary_large_image');
     expect(await meta('og:image:alt')).toBe('Josie’s Vancouver on Final Meal');
+    expect(await meta('og:image:width')).toBe('1200');
+    expect(await meta('og:image:height')).toBe('630');
     const image = await meta('og:image');
     expect(image).toMatch(/^https?:\/\//);
     const png = await request.get(image!.replace(/^https?:\/\/[^/]+/, ''));
@@ -135,7 +137,7 @@ test.describe('link previews', () => {
   });
 
   test('the preview image of a missing list is the brand card', async ({ request }) => {
-    const png = await request.get('/l/no-such-list/opengraph-image/list');
+    const png = await request.get('/l/no-such-list/preview');
     expect(png.status()).toBe(200);
     expect(png.headers()['content-type']).toContain('image/png');
   });
@@ -171,6 +173,13 @@ test.describe('other people’s lists', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Priya’s Vancouver' })).toBeVisible();
     await expect(seen(page, '@priyashah shared a list')).toBeVisible();
   });
+
+  test('a private owner’s page is noindex; a public owner’s is not', async ({ page }) => {
+    await page.goto('/l/priyas-vancouver');
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
+    await page.goto('/l/josies-vancouver');
+    await expect(page.locator('meta[name="robots"][content*="noindex"]')).toHaveCount(0);
+  });
 });
 
 test.describe('app-link files', () => {
@@ -204,7 +213,7 @@ test.describe('when the API is unreachable', () => {
   });
 
   test('the preview image falls back to the brand card', async ({ request }) => {
-    const png = await request.get(`${BROKEN_API_URL}/l/josies-vancouver/opengraph-image/list`);
+    const png = await request.get(`${BROKEN_API_URL}/l/josies-vancouver/preview`);
     expect(png.status()).toBe(200);
     expect(png.headers()['content-type']).toContain('image/png');
   });
@@ -221,6 +230,41 @@ test.describe('when the map cannot load', () => {
     await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
     await page.getByRole('link', { name: 'List', exact: true }).click();
     await expect(page.getByRole('link', { name: 'Directions to Skewers' })).toBeVisible();
+  });
+});
+
+test.describe('when the tiles fail after the style loads', () => {
+  test.use({ viewport: NARROW });
+
+  test('says the map didn’t load once several tiles have failed', async ({ page }) => {
+    await page.unroute(TILE_HOST);
+    await page.route(TILE_HOST, (route) => {
+      if (route.request().url().includes('/tile/')) {
+        return route.fulfill({ status: 500, headers: { 'access-control-allow-origin': '*' }, body: 'no' });
+      }
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        headers: { 'access-control-allow-origin': '*' },
+        body: JSON.stringify({
+          version: 8,
+          sources: {
+            raster: {
+              type: 'raster',
+              tiles: ['https://tiles.openfreemap.org/tile/{z}/{x}/{y}.png'],
+              tileSize: 256,
+            },
+          },
+          layers: [
+            { id: 'background', type: 'background', paint: { 'background-color': '#141210' } },
+            { id: 'raster', type: 'raster', source: 'raster' },
+          ],
+        }),
+      });
+    });
+    await page.goto('/l/josies-vancouver?view=map');
+    await expect(page.getByText('The map didn’t load.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
   });
 });
 
@@ -247,7 +291,7 @@ test.describe('hostile titles', () => {
     await expect(page.locator('main i')).toHaveCount(0);
     expect(errors).toEqual([]);
 
-    const png = await request.get(`/l/${list.slug}/opengraph-image/list`);
+    const png = await request.get(`/l/${list.slug}/preview`);
     expect(png.status()).toBe(200);
     expect(png.headers()['content-type']).toContain('image/png');
   });
