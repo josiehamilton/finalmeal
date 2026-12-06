@@ -488,13 +488,9 @@ export function renderSeedSql(rows, { description, boxName }) {
 }
 
 // ---------------------------------------------------------------- the database
-async function upsertPlaces(rowStream, dbUrl) {
-  const { default: postgres } = await import('postgres');
-  const sql = postgres(dbUrl, { max: 1, onnotice: () => {} });
-  let inserted = 0;
-  let updated = 0;
-  async function flush(batch) {
-    const result = await sql`
+// The statement that upserts one batch of places; $1 is the batch as a JSON array.
+export function buildUpsertSql() {
+  return `
       insert into public.places
         (source, source_id, name, city, region, country, location, address, postcode,
          category_ids, category_labels, closed_at)
@@ -502,14 +498,27 @@ async function upsertPlaces(rowStream, dbUrl) {
         'overture', x.source_id, x.name, x.city, x.region, x.country,
         extensions.st_setsrid(extensions.st_makepoint(x.lng, x.lat), 4326)::extensions.geography,
         x.address, x.postcode, x.category_ids, x.category_labels, x.closed_at
-      from jsonb_to_recordset(${sql.json(batch)}) as x(
+      from jsonb_to_recordset($1::text::jsonb) as x(
         source_id text, name text, city text, region text, country text,
         lat double precision, lng double precision, address text, postcode text,
         category_ids text[], category_labels text[], closed_at date)
       on conflict (source, source_id) do update set
-        ${sql.unsafe(UPSERT_COLUMNS.map(upsertSet).join(', '))}
+        ${UPSERT_COLUMNS.map(upsertSet).join(', ')}
       returning (xmax = 0) as inserted`;
-    for (const r of result) r.inserted ? inserted++ : updated++;
+}
+
+async function upsertPlaces(rowStream, dbUrl) {
+  const { default: postgres } = await import('postgres');
+  const sql = postgres(dbUrl, { max: 1, onnotice: () => {} });
+  let inserted = 0;
+  let updated = 0;
+  const upsertSql = buildUpsertSql();
+  async function flush(batch) {
+    const result = await sql.unsafe(upsertSql, [JSON.stringify(batch)]);
+    for (const r of result) {
+      if (r.inserted) inserted++;
+      else updated++;
+    }
   }
   try {
     let batch = [];
@@ -595,15 +604,23 @@ export function parseLatestRelease(catalog) {
   return typeof latest === 'string' && RELEASE_RE.test(latest) ? latest : null;
 }
 
+// Why the catalog lookup failed, in words: a timeout is said to be one; any other error
+// shows its own message (fetch errors carry no secrets).
+export function describeCatalogError(err) {
+  const timedOut = err?.name === 'TimeoutError' || err?.name === 'AbortError';
+  const why = timedOut ? 'timed out after 30 seconds' : `failed: ${err?.message ?? err}`;
+  return (
+    `the lookup of the Overture catalog (stac.overturemaps.org) ${why}. ` +
+    'Check your connection, or pass --release YYYY-MM-DD.N to skip the lookup.'
+  );
+}
+
 async function latestRelease() {
   let res;
   try {
     res = await fetch(STAC_CATALOG, { signal: AbortSignal.timeout(30_000) });
-  } catch {
-    fail(
-      'could not reach the Overture catalog (stac.overturemaps.org) within 30 seconds. ' +
-        'Check your connection, or pass --release YYYY-MM-DD.N to skip the lookup.',
-    );
+  } catch (err) {
+    fail(describeCatalogError(err));
   }
   if (!res.ok) fail(`could not read the Overture catalog (HTTP ${res.status})`);
   let catalog = null;
@@ -663,11 +680,9 @@ async function main() {
     if (!opts.fixture) {
       // Real runs: stop before writing or upserting anything if nothing would be kept.
       const scan = { ...counts };
-      let any = false;
-      for await (const _ of places(readCsvRecords(csvPath), box, scan, toPlaceOpts)) {
-        any = true;
-        break;
-      }
+      const probe = places(readCsvRecords(csvPath), box, scan, toPlaceOpts);
+      const any = !(await probe.next()).done;
+      await probe.return(); // close the CSV stream
       if (!any) {
         fail(
           `the extract for release ${release} has no food_and_drink places to keep; ` +

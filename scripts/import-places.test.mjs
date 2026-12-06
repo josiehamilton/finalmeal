@@ -584,7 +584,21 @@ describe('helpers', () => {
       { description: 'd', boxName: 'vancouver' },
     );
     assert.ok(one.includes(want));
-    assert.ok(readFileSync(script, 'utf8').includes(want));
+    // The database upsert (--upsert) must use the same rule, not just the seed file.
+    assert.ok(mod.buildUpsertSql().includes(want));
+    assert.match(mod.buildUpsertSql(), /on conflict \(source, source_id\) do update set/);
+  });
+
+  test('the catalog lookup error says "timed out" only for a timeout', () => {
+    const timeout = Object.assign(new Error('The operation was aborted due to timeout'), {
+      name: 'TimeoutError',
+    });
+    const t = mod.describeCatalogError(timeout);
+    assert.match(t, /timed out after 30 seconds/);
+    const other = mod.describeCatalogError(new TypeError('fetch failed: getaddrinfo ENOTFOUND'));
+    assert.doesNotMatch(other, /timed out/);
+    assert.match(other, /fetch failed: getaddrinfo ENOTFOUND/);
+    assert.match(other, /--release YYYY-MM-DD\.N/);
   });
 
   test('a city that cleans to nothing is unusable; lower case is title-cased', () => {
