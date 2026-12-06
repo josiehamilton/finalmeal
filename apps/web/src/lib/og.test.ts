@@ -98,6 +98,25 @@ describe('ogContent', () => {
     expect(missing).toEqual([]);
   });
 
+  it('admits only characters whose uppercase forms are also drawable (the eyebrow and place row are uppercased)', () => {
+    const resolve = createRequire(`${process.cwd()}/`).resolve;
+    const manrope = [
+      'manrope/400Regular/Manrope_400Regular.ttf',
+      'manrope/700Bold/Manrope_700Bold.ttf',
+    ].map((f) => fontCodePoints(resolve(`@expo-google-fonts/${f}`)));
+    const missing: string[] = [];
+    for (let cp = 0; cp <= 0x10ffff; cp++) {
+      if (cp >= 0xd800 && cp <= 0xdfff) continue;
+      const ch = String.fromCodePoint(cp);
+      if (/\s/u.test(ch) || imageText(`a${ch}a`) !== `a${ch}a`) continue;
+      for (const up of ch.toLocaleUpperCase()) {
+        if (!manrope.every((f) => f.has(up.codePointAt(0)!)))
+          missing.push(`${cp.toString(16)}->${up.codePointAt(0)!.toString(16)}`);
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+
   it('keeps accents typed as a base letter plus a combining mark', () => {
     expect(imageText('Cafe\u0301 Ṣ')).toBe('Café');
     expect(imageText('Pho\u2011Bar')).toBe('Pho-Bar');
