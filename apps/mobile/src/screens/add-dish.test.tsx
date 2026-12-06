@@ -744,6 +744,30 @@ describe('Add a dish form', () => {
       expect(screen.getByText('Optional · food type, dietary, your own')).toBeOnTheScreen();
     });
 
+    it('lists the chosen tags on the folded row, food type first, then dietary, then your own', async () => {
+      await render(withDraft(<AddDish />, READY));
+      await settle();
+      await expand();
+      await fireEvent.press(screen.getByRole('button', { name: 'Rainy day' }));
+      await fireEvent.press(screen.getByRole('button', { name: 'Vegan' }));
+      await fireEvent.press(screen.getByRole('button', { name: 'Ramen' }));
+      await fireEvent.press(screen.getByRole('button', { name: 'Hide' }));
+      expect(screen.getByText('Ramen · Vegan · Rainy day')).toBeOnTheScreen();
+      expect(screen.queryByText('Optional · food type, dietary, your own')).toBeNull();
+      expect(screen.getByText('Add tags')).toBeOnTheScreen();
+      expect(
+        screen.getByRole('button', { name: 'Add tags, chosen: Ramen, Vegan, Rainy day' }),
+      ).toBeOnTheScreen();
+      expect(screen.getByText('Ramen · Vegan · Rainy day').props.numberOfLines).toBe(1);
+    });
+
+    it('keeps the hint and plain label when no tags are chosen', async () => {
+      await render(withDraft(<AddDish />, READY));
+      await settle();
+      expect(screen.getByText('Optional · food type, dietary, your own')).toBeOnTheScreen();
+      expect(screen.getByRole('button', { name: 'Add tags' })).toBeOnTheScreen();
+    });
+
     it('selects chips (ember wash) and sends global tags by id and personal tags by name', async () => {
       await render(withDraft(<AddDish />, READY));
       await settle();

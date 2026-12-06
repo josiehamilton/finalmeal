@@ -20,7 +20,7 @@ import { fontFamily } from '../../../src/lib/fonts';
 import { getSupabase } from '../../../src/lib/supabase';
 import { useBlockBack, useModalSwipe } from '../../../src/lib/use-block-back';
 import { closeAddFlow, swapHref } from '../../../src/state/add-flow-base';
-import { ctaFor, draftHasContent, useAddDish } from '../../../src/state/add-dish';
+import { chosenTagNames, ctaFor, draftHasContent, useAddDish } from '../../../src/state/add-dish';
 import { announcePicksChanged } from '../../../src/state/pick-changes';
 import { askReplaceOnPromote, promoteWithDraft } from '../../../src/state/promote-with-draft';
 import { useSavePick } from '../../../src/state/save-pick';
@@ -66,6 +66,7 @@ export default function AddDish() {
   }, [draft.dishName, draft.dishId, draft.tier, placeId]);
 
   const cta = ctaFor(draft, finalCount);
+  const chosenTags = chosenTagNames(draft);
   const place = draft.place;
 
   function done() {
@@ -230,14 +231,20 @@ export default function AddDish() {
 
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Add tags"
+                accessibilityLabel={
+                  chosenTags.length > 0 ? `Add tags, chosen: ${chosenTags.join(', ')}` : 'Add tags'
+                }
                 onPress={() => setTagsOpen(true)}
                 style={styles.addTags}
               >
                 <Icon name="tag" size={20} color={colors.emberGlow} />
                 <View style={styles.addTagsText}>
                   <Text style={styles.addTagsTitle}>Add tags</Text>
-                  <Text style={styles.addTagsSub}>Optional · food type, dietary, your own</Text>
+                  <Text style={styles.addTagsSub} numberOfLines={1}>
+                    {chosenTags.length > 0
+                      ? chosenTags.join(' · ')
+                      : 'Optional · food type, dietary, your own'}
+                  </Text>
                 </View>
                 <Icon name="plus" size={18} color={colors.smoke} />
               </Pressable>

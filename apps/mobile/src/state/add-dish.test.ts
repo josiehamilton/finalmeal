@@ -1,6 +1,7 @@
 import type { Place, Tag } from '@finalmeal/api';
 import {
   addDishReducer,
+  chosenTagNames,
   ctaFor,
   draftHasContent,
   initialDraft,
@@ -201,5 +202,27 @@ describe('draftHasContent', () => {
     ['a personal tag', { personalTags: ['Rainy day'] }],
   ] as [string, Partial<AddDishDraft>][])('is true with %s', (_name, patch) => {
     expect(draftHasContent({ ...initialDraft, ...patch })).toBe(true);
+  });
+});
+
+describe('chosenTagNames', () => {
+  const tag = (kind: Tag['kind'], name: string, id = name): Tag => ({ id, kind, name, slug: id, featured: false });
+
+  it('is empty with no tags', () => {
+    expect(chosenTagNames(initialDraft)).toEqual([]);
+  });
+
+  it('lists food type, then dietary, then personal, each in the order chosen', () => {
+    const draft: AddDishDraft = {
+      ...initialDraft,
+      tags: [tag('dietary', 'Vegan'), tag('food_type', 'Ramen'), tag('dietary', 'Halal'), tag('food_type', 'Noodles')],
+      personalTags: ['Rainy day', 'Date night'],
+    };
+    expect(chosenTagNames(draft)).toEqual(['Ramen', 'Noodles', 'Vegan', 'Halal', 'Rainy day', 'Date night']);
+  });
+
+  it('is harmless with duplicates', () => {
+    const draft: AddDishDraft = { ...initialDraft, tags: [tag('food_type', 'Ramen')], personalTags: ['Ramen'] };
+    expect(chosenTagNames(draft)).toEqual(['Ramen', 'Ramen']);
   });
 });

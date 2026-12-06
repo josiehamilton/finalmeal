@@ -112,6 +112,15 @@ export function addDishReducer(state: AddDishDraft, action: AddDishAction): AddD
   }
 }
 
+/** The chosen tags' names for the folded "Add tags" row: food type, then dietary, then personal, each in the order chosen. */
+export function chosenTagNames(draft: AddDishDraft): string[] {
+  return [
+    ...draft.tags.filter((t) => t.kind === 'food_type').map((t) => t.name),
+    ...draft.tags.filter((t) => t.kind === 'dietary').map((t) => t.name),
+    ...draft.personalTags,
+  ];
+}
+
 /** True once the person has put anything in the form (the tier and the search city do not count). */
 export function draftHasContent(draft: AddDishDraft): boolean {
   return (
