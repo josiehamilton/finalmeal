@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { Text } from 'react-native';
+import { Alert, Text } from 'react-native';
 import { ApiError, addPick, getMyPicks, getPick, promotePick, updatePick } from '@finalmeal/api';
 import Swap from '../../app/(app)/add/swap';
 import { preparePickPhoto } from '../lib/prepare-pick-photo';
@@ -313,21 +313,75 @@ describe('Swap', () => {
       expect(mockRouter.dismissTo).toHaveBeenCalledWith('/(app)/you');
     });
 
-    it('never overwrites the existing pick’s note or photo', async () => {
-      const existing = { ...honorable(), note: 'Mine', photoUrl: 'https://x/old.jpg' };
-      mockGetPick.mockResolvedValue(existing);
-      mockGetPicks.mockResolvedValue([...makeFinals(5), existing]);
-      await render(
-        withDraft(<Swap />, { ...READY, tags: [RAMEN], note: 'New', photoUri: 'file:///a.jpg' }),
-      );
-      await settle();
-      await replaceDish4();
-      await fireEvent.press(screen.getByRole('button', { name: 'Make it a Final Meal instead' }));
-      await settle();
-      const patch = mockUpdate.mock.calls[0]![2];
-      expect(patch).toEqual({ tagIds: ['t1'], personalTags: [] });
-      // Only the refused add prepared the photo; the promote step does not prepare it again.
-      expect(preparePickPhoto).toHaveBeenCalledTimes(1);
+    describe('when the pick already has a photo or note of its own', () => {
+      let alertSpy: jest.SpyInstance;
+      const existing = () => ({ ...honorable(), note: 'Mine', photoUrl: 'https://x/old.jpg' });
+      const entered = { ...READY, tags: [RAMEN], note: 'New', photoUri: 'file:///a.jpg' };
+      beforeEach(() => {
+        alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+        mockGetPick.mockResolvedValue(existing());
+        mockGetPicks.mockResolvedValue([...makeFinals(5), existing()]);
+      });
+      afterEach(() => alertSpy.mockRestore());
+      async function pressPromote() {
+        await render(withDraft(<Swap />, entered));
+        await settle();
+        await replaceDish4();
+        await fireEvent.press(screen.getByRole('button', { name: 'Make it a Final Meal instead' }));
+        await settle();
+      }
+      async function choose(label: string) {
+        const buttons = alertSpy.mock.calls[0]![2] as { text: string; onPress?: () => void }[];
+        await act(async () => buttons.find((b) => b.text === label)!.onPress?.());
+        await settle();
+      }
+
+      it('asks first, and promotes nothing until answered', async () => {
+        await pressPromote();
+        expect(alertSpy).toHaveBeenCalledTimes(1);
+        expect(alertSpy.mock.calls[0]![0]).toBe('Use your new photo and note?');
+        expect(mockPromote).not.toHaveBeenCalled();
+      });
+
+      it('promotes nothing on Cancel', async () => {
+        await pressPromote();
+        await choose('Cancel');
+        expect(mockPromote).not.toHaveBeenCalled();
+        expect(mockRouter.dismissTo).not.toHaveBeenCalled();
+        expect(screen.getByRole('button', { name: 'Make it a Final Meal instead' })).toBeOnTheScreen();
+      });
+
+      it('never overwrites the existing pick’s note or photo on Keep the old ones', async () => {
+        await pressPromote();
+        await choose('Keep the old ones');
+        expect(mockPromote).toHaveBeenCalledWith(CLIENT, 'h9', 4);
+        expect(mockUpdate.mock.calls[0]![2]).toEqual({ tagIds: ['t1'], personalTags: [] });
+        // Only the refused add prepared the photo; the promote step does not prepare it again.
+        expect(preparePickPhoto).toHaveBeenCalledTimes(1);
+      });
+
+      it('replaces them on Use the new ones', async () => {
+        jest.mocked(preparePickPhoto).mockResolvedValue(new ArrayBuffer(8));
+        await pressPromote();
+        await choose('Use the new ones');
+        expect(mockPromote).toHaveBeenCalledWith(CLIENT, 'h9', 4);
+        expect(mockUpdate).toHaveBeenCalledWith(CLIENT, 'h9', {
+          tagIds: ['t1'],
+          personalTags: [],
+          note: 'New',
+          photo: expect.any(ArrayBuffer),
+        });
+      });
+
+      it('does not ask when the draft has nothing that conflicts', async () => {
+        await render(withDraft(<Swap />, { ...READY, tags: [RAMEN] }));
+        await settle();
+        await replaceDish4();
+        await fireEvent.press(screen.getByRole('button', { name: 'Make it a Final Meal instead' }));
+        await settle();
+        expect(alertSpy).not.toHaveBeenCalled();
+        expect(mockPromote).toHaveBeenCalledWith(CLIENT, 'h9', 4);
+      });
     });
 
     it('shows the saved-without-photo notice when the photo upload fails', async () => {
@@ -485,6 +539,71 @@ describe('Swap', () => {
       });
       expect(screen.getByTestId('notice')).toHaveTextContent('true');
       expect(mockRouter.dismissTo).toHaveBeenCalledWith('/(app)/you');
+    });
+
+    describe('when Add hands over a conflicting photo or note', () => {
+      let alertSpy: jest.SpyInstance;
+      const withOld = () =>
+        makePick({
+          id: 'h1',
+          tier: 'honorable',
+          slot: null,
+          dish: { id: 'hd', name: 'Gyoza' },
+          note: 'Mine',
+          photoUrl: 'https://x/old.jpg',
+        });
+      const entered = { tags: [], personalTags: [], note: 'New', photoUri: 'file:///a.jpg' };
+      beforeEach(() => {
+        alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+        mockGetPicks.mockResolvedValue([...makeFinals(5), withOld()]);
+        jest.mocked(preparePickPhoto).mockResolvedValue(new ArrayBuffer(8));
+      });
+      afterEach(() => alertSpy.mockRestore());
+      const replaceDish2 = async () => {
+        await fireEvent.press(row('Dish 2'));
+        await fireEvent.press(screen.getByRole('button', { name: 'Replace Dish 2' }));
+        await settle();
+      };
+
+      it('asks once, before promoting', async () => {
+        await render(withDraft(<Swap />, entered));
+        await settle();
+        await replaceDish2();
+        expect(alertSpy).toHaveBeenCalledTimes(1);
+        expect(mockPromote).not.toHaveBeenCalled();
+        const buttons = alertSpy.mock.calls[0]![2] as { text: string; onPress?: () => void }[];
+        await act(async () => buttons.find((b) => b.text === 'Use the new ones')!.onPress?.());
+        await settle();
+        expect(mockPromote).toHaveBeenCalledWith(CLIENT, 'h1', 2);
+        expect(mockUpdate).toHaveBeenCalledWith(
+          CLIENT,
+          'h1',
+          expect.objectContaining({ note: 'New', photo: expect.any(ArrayBuffer) }),
+        );
+      });
+
+      it('does not ask again when Add already asked (replace param)', async () => {
+        mockParams = { promote: 'h1', replace: '1' };
+        await render(withDraft(<Swap />, entered));
+        await settle();
+        await replaceDish2();
+        expect(alertSpy).not.toHaveBeenCalled();
+        expect(mockUpdate).toHaveBeenCalledWith(
+          CLIENT,
+          'h1',
+          expect.objectContaining({ note: 'New', photo: expect.any(ArrayBuffer) }),
+        );
+      });
+
+      it('keeps the old ones when Add already answered keep (replace=0)', async () => {
+        mockParams = { promote: 'h1', replace: '0' };
+        await render(withDraft(<Swap />, entered));
+        await settle();
+        await replaceDish2();
+        expect(alertSpy).not.toHaveBeenCalled();
+        expect(mockUpdate).not.toHaveBeenCalled();
+        expect(mockPromote).toHaveBeenCalledWith(CLIENT, 'h1', 2);
+      });
     });
 
     it('leaves the pick alone when the draft is empty (the pick-detail entry)', async () => {

@@ -398,17 +398,108 @@ describe('Add a dish form', () => {
         expect(mockRouter.dismissTo).toHaveBeenCalledWith('/(app)/you');
       });
 
-      it('leaves an existing note and photo alone', async () => {
-        await promoteFrom({
+      describe('when the pick already has a photo or note of its own', () => {
+        const withOld = () => ({
           ...pickAt('honorable', null, 'pk9'),
           note: 'Mine',
           photoUrl: 'https://x/old.jpg',
         });
-        const patch = mockUpdate.mock.calls[0]![2];
-        expect(patch).not.toHaveProperty('note');
-        expect(patch).not.toHaveProperty('photo');
-        // Only the refused add prepared the photo; the promote step does not prepare it again.
-        expect(preparePickPhoto).toHaveBeenCalledTimes(1);
+        let alertSpy: jest.SpyInstance;
+        beforeEach(() => {
+          alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+        });
+        afterEach(() => alertSpy.mockRestore());
+        /** Presses the named button of the alert that was shown, as the person would. */
+        async function choose(label: string) {
+          const buttons = alertSpy.mock.calls[0]![2] as { text: string; onPress?: () => void }[];
+          await act(async () => buttons.find((b) => b.text === label)!.onPress?.());
+          await settle();
+        }
+        async function pressPromote(existing: Pick, draft = entered) {
+          mockAddPick.mockRejectedValue(duplicate({ id: existing.id, tier: 'honorable' }));
+          mockGetPick.mockResolvedValue(existing);
+          await render(withDraft(<AddDish />, draft));
+          await settle();
+          await fireEvent.press(cta('Add to Final Meal'));
+          await settle();
+          await fireEvent.press(screen.getByRole('button', { name: 'Make it a Final Meal instead' }));
+          await settle();
+        }
+
+        it('asks before promoting, naming the photo and note', async () => {
+          await pressPromote(withOld());
+          expect(alertSpy).toHaveBeenCalledTimes(1);
+          expect(alertSpy.mock.calls[0]![0]).toBe('Use your new photo and note?');
+          expect(alertSpy.mock.calls[0]![1]).toBe('This dish already has a photo and note from before.');
+          expect(mockPromote).not.toHaveBeenCalled();
+        });
+
+        it('promotes nothing on Cancel and leaves the form as it was', async () => {
+          await pressPromote(withOld());
+          await choose('Cancel');
+          expect(mockPromote).not.toHaveBeenCalled();
+          expect(mockUpdate).not.toHaveBeenCalled();
+          expect(mockRouter.dismissTo).not.toHaveBeenCalled();
+          expect(screen.getByRole('button', { name: 'Make it a Final Meal instead' })).toBeOnTheScreen();
+          expect(readDraft(screen).note).toBe('The broth.');
+        });
+
+        it('promotes nothing when the alert is dismissed', async () => {
+          await pressPromote(withOld());
+          const options = alertSpy.mock.calls[0]![3] as { onDismiss?: () => void };
+          await act(async () => options.onDismiss?.());
+          await settle();
+          expect(mockPromote).not.toHaveBeenCalled();
+        });
+
+        it('keeps the old note and photo on Keep the old ones', async () => {
+          await pressPromote(withOld());
+          await choose('Keep the old ones');
+          expect(mockPromote).toHaveBeenCalledWith(CLIENT, 'pk9');
+          const patch = mockUpdate.mock.calls[0]![2];
+          expect(patch).not.toHaveProperty('note');
+          expect(patch).not.toHaveProperty('photo');
+          // Only the refused add prepared the photo; the promote step does not prepare it again.
+          expect(preparePickPhoto).toHaveBeenCalledTimes(1);
+          expect(mockRouter.dismissTo).toHaveBeenCalledWith('/(app)/you');
+        });
+
+        it('replaces the note and photo on Use the new ones', async () => {
+          jest.mocked(preparePickPhoto).mockResolvedValue(new ArrayBuffer(8));
+          await pressPromote(withOld());
+          await choose('Use the new ones');
+          expect(mockPromote).toHaveBeenCalledWith(CLIENT, 'pk9');
+          expect(mockUpdate).toHaveBeenCalledWith(CLIENT, 'pk9', {
+            tagIds: ['t1'],
+            personalTags: ['Date night'],
+            note: 'The broth.',
+            photo: expect.any(ArrayBuffer),
+          });
+        });
+
+        it('asks only about the photo when only the photo conflicts', async () => {
+          await pressPromote({ ...withOld(), note: null });
+          expect(alertSpy.mock.calls[0]![0]).toBe('Use your new photo?');
+          expect(
+            (alertSpy.mock.calls[0]![2] as { text: string }[]).map((b) => b.text),
+          ).toEqual(['Keep the old one', 'Use the new one', 'Cancel']);
+        });
+
+        it('does not ask when nothing conflicts', async () => {
+          await pressPromote(pickAt('honorable', null, 'pk9'));
+          expect(alertSpy).not.toHaveBeenCalled();
+          expect(mockPromote).toHaveBeenCalledWith(CLIENT, 'pk9');
+        });
+
+        it('passes the answer on to Swap when the five are full, so Swap does not ask again', async () => {
+          mockPromote.mockRejectedValue(new ApiError('full', 'final_full'));
+          await pressPromote(withOld());
+          await choose('Use the new ones');
+          expect(mockRouter.push).toHaveBeenCalledWith({
+            pathname: '/add/swap',
+            params: { promote: 'pk9', replace: '1' },
+          });
+        });
       });
 
       it('shows the saved-without-photo notice when the photo upload fails, and still keeps the rest', async () => {

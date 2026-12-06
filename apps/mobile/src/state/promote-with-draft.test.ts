@@ -5,7 +5,7 @@ import { PLACE, RAMEN, VEGAN } from '../test-support/add-dish';
 import { makePick } from '../test-support/picks';
 import { initialDraft } from './add-dish';
 import type { AddDishDraft } from './add-dish';
-import { promoteWithDraft } from './promote-with-draft';
+import { promoteAlertCopy, promoteConflict, promoteWithDraft } from './promote-with-draft';
 
 jest.mock('@finalmeal/api', () => ({
   ...jest.requireActual('@finalmeal/api'),
@@ -132,5 +132,98 @@ describe('promoteWithDraft', () => {
       code: 'final_full',
     });
     expect(mockUpdate).not.toHaveBeenCalled();
+  });
+});
+
+describe('promoteConflict', () => {
+  const old = (o = {}) => existing({ note: 'Old note', photoUrl: 'https://x/old.jpg', ...o });
+
+  it('flags a new photo over an old one', () => {
+    expect(promoteConflict(old({ note: null }), draft({ photoUri: 'file:///n.jpg' }))).toEqual({ photo: true, note: false });
+  });
+  it('flags a different note over an old one', () => {
+    expect(promoteConflict(old({ photoUrl: null }), draft({ note: 'New note' }))).toEqual({ photo: false, note: true });
+  });
+  it('flags both', () => {
+    expect(promoteConflict(old(), draft({ note: 'New', photoUri: 'file:///n.jpg' }))).toEqual({ photo: true, note: true });
+  });
+  it('does not flag notes that are equal once trimmed', () => {
+    expect(promoteConflict(old(), draft({ note: '  Old note ' }))).toEqual({ photo: false, note: false });
+  });
+  it('never flags empty fields on either side', () => {
+    expect(promoteConflict(existing(), draft({ note: 'New', photoUri: 'file:///n.jpg' }))).toEqual({ photo: false, note: false });
+    expect(promoteConflict(existing({ note: '   ' }), draft({ note: 'New' }))).toEqual({ photo: false, note: false });
+    expect(promoteConflict(old(), draft())).toEqual({ photo: false, note: false });
+    expect(promoteConflict(old(), draft({ note: '   ' }))).toEqual({ photo: false, note: false });
+  });
+});
+
+describe('promoteAlertCopy', () => {
+  it('names the photo and note together', () => {
+    expect(promoteAlertCopy({ photo: true, note: true })).toEqual({
+      title: 'Use your new photo and note?',
+      message: 'This dish already has a photo and note from before.',
+      keep: 'Keep the old ones',
+      use: 'Use the new ones',
+      cancel: 'Cancel',
+    });
+  });
+  it('names the photo alone', () => {
+    expect(promoteAlertCopy({ photo: true, note: false })).toEqual({
+      title: 'Use your new photo?',
+      message: 'This dish already has a photo from before.',
+      keep: 'Keep the old one',
+      use: 'Use the new one',
+      cancel: 'Cancel',
+    });
+  });
+  it('names the note alone', () => {
+    expect(promoteAlertCopy({ photo: false, note: true })).toEqual({
+      title: 'Use your new note?',
+      message: 'This dish already has a note from before.',
+      keep: 'Keep the old one',
+      use: 'Use the new one',
+      cancel: 'Cancel',
+    });
+  });
+});
+
+describe('promoteWithDraft with replace', () => {
+  beforeEach(() => {
+    jest.resetAllMocks();
+    mockPromote.mockResolvedValue(makePick());
+    mockUpdate.mockResolvedValue(makePick());
+    mockPrepare.mockResolvedValue(BYTES);
+  });
+  const old = () => existing({ note: 'Mine', photoUrl: 'https://x/old.jpg' });
+  const fresh = () => draft({ note: 'New words', photoUri: 'file:///new.jpg' });
+
+  it('replaces the note and uploads the photo when replace is true', async () => {
+    const result = await promoteWithDraft(old(), fresh(), 2, { replace: true });
+    expect(result).toEqual({ photoFailed: false });
+    expect(mockPromote).toHaveBeenCalledWith(CLIENT, 'h9', 2);
+    expect(mockPrepare).toHaveBeenCalledWith('file:///new.jpg');
+    expect(mockUpdate).toHaveBeenCalledWith(CLIENT, 'h9', {
+      tagIds: [],
+      personalTags: [],
+      note: 'New words',
+      photo: BYTES,
+    });
+  });
+
+  it('keeps today’s behaviour when replace is false or missing', async () => {
+    await promoteWithDraft(old(), fresh(), undefined, { replace: false });
+    await promoteWithDraft(old(), fresh());
+    expect(mockPrepare).not.toHaveBeenCalled();
+    expect(mockUpdate).not.toHaveBeenCalled();
+  });
+
+  it('still fills a field that does not conflict when replacing', async () => {
+    await promoteWithDraft(existing({ note: 'Mine' }), fresh(), undefined, { replace: true });
+    expect(mockUpdate).toHaveBeenCalledWith(
+      CLIENT,
+      'h9',
+      expect.objectContaining({ note: 'New words', photo: BYTES }),
+    );
   });
 });

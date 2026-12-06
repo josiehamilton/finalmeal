@@ -15,7 +15,7 @@ import { useBlockBack, useBlockSwipeBack, useModalSwipe } from '../../../src/lib
 import { closeAddFlow } from '../../../src/state/add-flow-base';
 import { draftHasContent, useAddDish } from '../../../src/state/add-dish';
 import { announcePicksChanged } from '../../../src/state/pick-changes';
-import { promoteWithDraft } from '../../../src/state/promote-with-draft';
+import { askReplaceOnPromote, promoteWithDraft } from '../../../src/state/promote-with-draft';
 import { useSavePick } from '../../../src/state/save-pick';
 
 interface Incoming {
@@ -31,7 +31,7 @@ interface Incoming {
  */
 export default function Swap() {
   const router = useRouter();
-  const { promote, from } = useLocalSearchParams<{ promote?: string; from?: string }>();
+  const { promote, from, replace: replaceParam } = useLocalSearchParams<{ promote?: string; from?: string; replace?: string }>();
   const { draft } = useAddDish();
   const { busy: saving, save } = useSavePick();
   const [promoting, setPromoting] = useState(false);
@@ -75,12 +75,19 @@ export default function Swap() {
     setError(null);
     setPromotable(null);
     if (promote) {
+      // Add may already have asked (replace=1|0); otherwise ask here, once, before promoting.
+      let answer: { replace: boolean; asked: boolean } | null = {
+        replace: replaceParam === '1',
+        asked: replaceParam !== undefined,
+      };
+      if (promoted && replaceParam === undefined) answer = await askReplaceOnPromote(promoted, draft);
+      if (answer === null) return;
       setPromoting(true);
       try {
         // Reached from pick detail (an empty draft: the merge does nothing) or from Add's
         // hand-off, where the draft may hold a photo, tags and a note that must not be dropped.
         const { photoFailed } = promoted
-          ? await promoteWithDraft(promoted, draft, slot)
+          ? await promoteWithDraft(promoted, draft, slot, answer)
           : (await promotePick(getSupabase(), promote, slot), { photoFailed: false });
         announcePicksChanged({ photoFailed });
         closeAddFlow(router, from);
@@ -112,11 +119,13 @@ export default function Swap() {
   /** The dish is already an honorable pick: make that one the Final Meal pick in the chosen slot. */
   async function promoteExisting() {
     if (!promotable || slot === null || busy) return;
+    const answer = await askReplaceOnPromote(promotable, draft);
+    if (answer === null) return;
     setError(null);
     setPromoting(true);
     try {
       // What was entered for this dish (photo, tags, note) is merged into the pick, never dropped.
-      const { photoFailed } = await promoteWithDraft(promotable, draft, slot);
+      const { photoFailed } = await promoteWithDraft(promotable, draft, slot, answer);
       announcePicksChanged({ photoFailed });
       closeAddFlow(router, from);
     } catch (e) {

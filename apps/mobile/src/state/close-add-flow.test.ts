@@ -41,4 +41,15 @@ describe('swapHref', () => {
       params: { promote: 'pk1' },
     });
   });
+
+  it('carries the replace answer when Add already asked', () => {
+    expect(swapHref('/feed', 'pk1', true)).toEqual({
+      pathname: '/add/swap',
+      params: { promote: 'pk1', from: '/feed', replace: '1' },
+    });
+    expect(swapHref(undefined, 'pk1', false)).toEqual({
+      pathname: '/add/swap',
+      params: { promote: 'pk1', replace: '0' },
+    });
+  });
 });

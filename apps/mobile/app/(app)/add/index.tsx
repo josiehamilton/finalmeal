@@ -22,7 +22,7 @@ import { useBlockBack, useModalSwipe } from '../../../src/lib/use-block-back';
 import { closeAddFlow, swapHref } from '../../../src/state/add-flow-base';
 import { ctaFor, draftHasContent, useAddDish } from '../../../src/state/add-dish';
 import { announcePicksChanged } from '../../../src/state/pick-changes';
-import { promoteWithDraft } from '../../../src/state/promote-with-draft';
+import { askReplaceOnPromote, promoteWithDraft } from '../../../src/state/promote-with-draft';
 import { useSavePick } from '../../../src/state/save-pick';
 
 /** Add a dish: photo, dish, restaurant, which list, a note and optional tags, in one sheet. */
@@ -112,11 +112,14 @@ export default function AddDish() {
 
   async function promote() {
     if (!promotable || busy) return;
+    // Ask before anything happens when the new photo or note would land on top of the old ones.
+    const answer = await askReplaceOnPromote(promotable, draft);
+    if (answer === null) return;
     setPromoting(true);
     setError(null);
     try {
       // What was entered for this dish (photo, tags, note) is merged into the pick, never dropped.
-      const { photoFailed } = await promoteWithDraft(promotable, draft);
+      const { photoFailed } = await promoteWithDraft(promotable, draft, undefined, answer);
       announcePicksChanged({ photoFailed });
       done();
     } catch (e) {
@@ -124,7 +127,7 @@ export default function AddDish() {
         // The five are full: choose which Final Meal dish this one replaces.
         setFinalCount(5);
         setPromoting(false);
-        router.push(swapHref(from, promotable.id));
+        router.push(swapHref(from, promotable.id, answer.asked ? answer.replace : undefined));
         return;
       }
       setError(friendlyMessage(e));

@@ -32,11 +32,16 @@ export function closeAddFlow(
   router.dismissTo((from && from.startsWith('/') ? from : DEFAULT_RETURN) as Href);
 }
 
-/** The Swap route, carrying where Add was opened from (and the pick being promoted, if any). */
-export function swapHref(from: string | undefined, promote?: string) {
+/**
+ * The Swap route, carrying where Add was opened from (and the pick being promoted, if any). When Add
+ * already asked whether the new photo and note replace the old ones, `replace` carries the answer
+ * (`replace=1` use the new, `0` keep the old) so Swap does not ask again.
+ */
+export function swapHref(from: string | undefined, promote?: string, replace?: boolean) {
   const params: Record<string, string> = {};
   if (promote) params.promote = promote;
   if (from) params.from = from;
+  if (replace !== undefined) params.replace = replace ? '1' : '0';
   return Object.keys(params).length > 0
     ? { pathname: '/add/swap' as const, params }
     : ('/add/swap' as const);
