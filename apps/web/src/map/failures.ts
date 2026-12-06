@@ -1,9 +1,9 @@
-/** Tile errors after the style loaded that count as the map failing (one lost tile is not). */
+/** Consecutive tile errors after the style loaded that count as the map failing (a lost tile or two is not). */
 export const TILE_ERROR_LIMIT = 3;
 
 /**
  * Decides when the map has failed: any error before the style loads, or `TILE_ERROR_LIMIT` errors
- * after it (the tile server is down). Calls `onFail` once.
+ * in a row after it, with no tile loading in between (the tile server is down). Calls `onFail` once.
  */
 export function failureWatch(onFail: () => void) {
   let loaded = false;
@@ -17,6 +17,10 @@ export function failureWatch(onFail: () => void) {
   return {
     styleLoaded() {
       loaded = true;
+    },
+    /** A tile loaded: the tile server is answering, so the run of errors starts again. */
+    tileLoaded() {
+      errors = 0;
     },
     error() {
       if (!loaded) return fail();

@@ -124,6 +124,9 @@ function MapCanvas({
     });
     // An error before the style is in means the style failed; a few tile errors after it mean the tile server is down.
     map.on('error', () => watch.error());
+    map.on('data', (event) => {
+      if (event.dataType === 'source' && 'tile' in event && event.tile) watch.tileLoaded();
+    });
     map.on('webglcontextlost', giveUp);
     map.on('click', () => select.current(null));
     return () => {

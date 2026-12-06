@@ -21,4 +21,19 @@ describe('failureWatch', () => {
     watch.error();
     expect(onFail).toHaveBeenCalledTimes(1);
   });
+
+  it('counts only consecutive tile errors: a tile that loads in between starts the count again', () => {
+    const onFail = vi.fn();
+    const watch = failureWatch(onFail);
+    watch.styleLoaded();
+    for (let i = 0; i < 5; i++) {
+      watch.error();
+      watch.tileLoaded();
+    }
+    watch.error();
+    watch.error();
+    expect(onFail).not.toHaveBeenCalled();
+    watch.error();
+    expect(onFail).toHaveBeenCalledTimes(1);
+  });
 });

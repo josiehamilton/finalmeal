@@ -162,7 +162,8 @@ function ListCard({ content }: { content: OgContent }) {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
               <div
                 style={{
-                  display: 'flex',
+                  // Satori applies `lineClamp` only to a block container.
+                  display: 'block',
                   fontFamily: 'Newsreader',
                   fontSize: 34,
                   lineHeight: 1.1,
@@ -174,7 +175,7 @@ function ListCard({ content }: { content: OgContent }) {
               </div>
               <div
                 style={{
-                  display: 'flex',
+                  display: 'block',
                   fontFamily: 'Manrope',
                   fontSize: 16,
                   letterSpacing: '0.08em',

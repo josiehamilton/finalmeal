@@ -1,5 +1,7 @@
 import type { SharedListPick, SharedListView } from '@finalmeal/api';
 import { describe, expect, it } from 'vitest';
+import { createRequire } from 'node:module';
+import { fontCodePoints } from './cmap';
 import { imageText, ogContent } from './og';
 
 const view = (title: string): SharedListView =>
@@ -73,6 +75,32 @@ describe('ogContent', () => {
     expect(imageText('Pho — Hà Nội “best” …')).toBe('Pho — Hà Nội “best” …');
     expect(imageText('★ Pizza → Naples')).toBe('Pizza Naples');
     expect(ogContent(view('拉麺'), [], 'https://x.test').title).toBe('A shared list');
+  });
+
+  it('admits only characters that every bundled text font can draw (the allow-list never drifts from the fonts)', () => {
+    const resolve = createRequire(`${process.cwd()}/`).resolve;
+    const fonts = [
+      'newsreader/300Light_Italic/Newsreader_300Light_Italic.ttf',
+      'newsreader/400Regular/Newsreader_400Regular.ttf',
+      'manrope/400Regular/Manrope_400Regular.ttf',
+      'manrope/700Bold/Manrope_700Bold.ttf',
+    ].map((f) => fontCodePoints(resolve(`@expo-google-fonts/${f}`)));
+    const missing: string[] = [];
+    for (let cp = 0; cp <= 0x10ffff; cp++) {
+      if (cp >= 0xd800 && cp <= 0xdfff) continue;
+      const ch = String.fromCodePoint(cp);
+      // A lone character that survives imageText must be in every font.
+      if (/\s/u.test(ch)) continue;
+      if (imageText(`a${ch}a`) === `a${ch}a` && !fonts.every((f) => f.has(cp))) {
+        missing.push(cp.toString(16));
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+
+  it('keeps accents typed as a base letter plus a combining mark', () => {
+    expect(imageText('Cafe\u0301 Ṣ')).toBe('Café');
+    expect(imageText('Pho\u2011Bar')).toBe('Pho-Bar');
   });
 
   it('keeps markup in a title as plain text', () => {
