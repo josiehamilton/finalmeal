@@ -32,7 +32,7 @@ Feed ads + paid ad removal (pricing decided after the cost model), story-image s
 |---|---|
 | Name and brand | **Final Meal**. Ember `#C04B28` + Ember Glow `#E8693F` only. Instrument Serif wordmark, Newsreader for display text, Manrope for UI. The skull marks Final Meal only; Honorable uses a bone dot or outline badge. |
 | Stack | Expo (React Native) for iOS + Android, Next.js for the web, Supabase backend, TypeScript throughout, one monorepo |
-| Places | Foursquare Open Source Places (Apache 2.0, monthly) imported into our own database; custom place fallback (name + street address or "no fixed address" + city; public businesses only) |
+| Places | Overture Maps places (public, no account; Apache 2.0, CDLA Permissive 2.0 and CC0 by source; monthly releases) imported into our own database; custom place fallback (name + street address or "no fixed address" + city; public businesses only) |
 | Dish identity | Suggest existing dishes at the place while typing; normalise and fuzzy-match names; merges keep each person's original wording |
 | Sign-in | Email code, Apple, Google. No phone at sign-up; phone verification only as a step-up for flagged accounts |
 | Authenticity | Core requirement: device attestation, trusted-only counts and rankings, pattern checks, owner disclosure, reporting |
@@ -56,7 +56,7 @@ Feed ads + paid ad removal (pricing decided after the cost model), story-image s
                                                   Edge Functions (attestation, push,
                                                   link previews, trust jobs)
                                                         ▲
-                         Foursquare Open Places ────────┘ monthly import job
+                         Overture Maps places ──────────┘ monthly import job
 ```
 
 ### 3.1 Repository layout (`~/Documents/FinalMeal`, remote `github.com/josiehamilton/finalmeal`)
@@ -88,7 +88,7 @@ All tables use UUID primary keys and `created_at`/`updated_at` timestamps. Row-l
 | Table | Key columns | Rules |
 |---|---|---|
 | `profiles` | `id` (= auth user), `username` (unique, case-insensitive), `display_name`, `avatar_path`, `bio` (≤100), `home_place_text`, `home_location` (geography point), `visibility` (`public`/`private`), `trust_level` (`new`/`trusted`/`flagged`), `is_business_affiliated` + `affiliation_note` | private hides name and profile link on Discover/map and Nearby |
-| `places` | `source` (`fsq`/`custom`), `source_id`, `name`, `area`, `city`, `region`, `country`, `location` (geography), `category_ids`, `created_by` (custom only), `merged_into_id`, `location_precision` (`exact`/`city`), plus server-side geocoding bookkeeping (`geocode_status`, `geocode_attempts`, `geocode_claimed_at`, `geocoded_at`, `geocoder`) | unique (`source`, `source_id`); GiST index on `location`; trigram index on `name` |
+| `places` | `source` (`overture`/`custom`), `source_id`, `name`, `area`, `city`, `region`, `country`, `location` (geography), `category_ids`, `created_by` (custom only), `merged_into_id`, `location_precision` (`exact`/`city`), plus server-side geocoding bookkeeping (`geocode_status`, `geocode_attempts`, `geocode_claimed_at`, `geocoded_at`, `geocoder`) | unique (`source`, `source_id`); GiST index on `location`; trigram index on `name` |
 | `dishes` | `place_id`, `name` (display), `name_key` (normalised), `merged_into_id` | unique (`place_id`, `name_key`) among unmerged dishes; trigram index on `name_key` |
 | `picks` | `user_id`, `dish_id`, `tier` (`final`/`honorable`), `slot` (1–5, final only), `note` (≤280), `photo_path`, `original_dish_name` | unique (`user_id`, `dish_id`); unique (`user_id`, `slot`) where tier = final; a check makes slot required for final and null for honorable |
 | `tags` | `kind` (`food_type`/`dietary`/`personal`), `name`, `slug`, `owner_id` (personal only), `is_featured` | food_type/dietary are global and admin-managed; personal tags are visible only to their owner |
@@ -187,11 +187,12 @@ Decided by Josie on 2026-10-27.
 
 ## 6. Places pipeline
 
-- **Source:** Foursquare Open Source Places through Foursquare's Places portal (registration and token required) or the Hugging Face mirror.
-- **Import:** a script filters to food and drink categories, maps the fields (name, area/locality, region, country, coordinates, category IDs), and upserts by (`source`, `source_id`). It runs monthly in the cloud.
-- **Locally:** a regional extract (Metro Vancouver) keeps the database small.
-- **Attribution:** Foursquare's NOTICE text appears on the About screen and the web footer.
-- **Custom places** stay `source = custom`. A later admin tool can merge them into Foursquare places via `merged_into_id`.
+- **Source:** the Overture Maps Foundation's places theme. It is public and needs no account, token or contract. Foursquare's open data is no longer used: it is now handed out only to accounts under developer terms that treat the data as confidential and let Foursquare use our name in marketing, and Overture's licences do neither (Overture even carries Foursquare's open rows under Apache 2.0).
+- **Import:** a script keeps places in the `food_and_drink` taxonomy (restaurants, cafés, bakeries, bars, breweries, wineries and food trucks with a usual spot) that Overture is at least 50% sure exist (`confidence` of 0.5 or more). It maps the fields (name, city, region, country, coordinates, address, postcode, category IDs and readable labels) and upserts by (`source`, `source_id`), where `source_id` is Overture's stable GERS id. City names are tidied ("VANCOUVER" becomes "Vancouver") and the region loses its country prefix ("CA-BC" becomes "BC"). Places Overture marks permanently closed are imported with `closed_at` set to the release date, so search hides them. It runs monthly in the cloud (Overture keeps only the last two monthly releases online).
+- **Locally:** a regional extract (Metro Vancouver, about 11,700 places) keeps the database small.
+- **Attribution:** "Places data © Overture Maps Foundation" plus the licences of the source datasets (Apache 2.0, CDLA Permissive 2.0, CC0) appear on the About screen and the web footer. The notice text is `docs/third-party/overture-places-NOTICE.txt`.
+- **Custom places** stay `source = custom`. A later admin tool can merge them into Overture places via `merged_into_id`. Overture has some duplicate places of its own; merging those is a later job too.
+- **Food trucks:** Overture lists food trucks that have a usual spot, and they are imported like any other place. A truck with no usual spot stays a custom spot with "no fixed address".
 
 ## 7. Maps
 
@@ -258,7 +259,6 @@ Each phase gets its own implementation plan and ends with something Josie can tr
 |---|---|
 | Docker Desktop running when we start | 1 |
 | OK to install Android Studio + emulator | 3 (iOS-only until then) |
-| A Foursquare Places portal account (free) for the dataset token | 3 |
 | Answers to the open product questions below | before the phase that uses them |
 | A domain name | 6 (locally, links use `localhost`) |
 | Apple Developer + Google Play accounts; Supabase, Vercel, Expo and Sentry accounts | 8 |
@@ -270,5 +270,5 @@ Each has a default, so building isn't blocked.
 1. **Profile filter style.** Decided (Claude's call, 2026-10-27; may change): the chip row under the tabs, as on the canvas, shown only once someone has picks.
 2. **Private members.** Decided 2026-10-27 (see 5.5).
 3. **Ads.** Frequency and sales channel; after the MVP.
-4. **Link domain.** Josie will buy one later. Until then share links use the placeholder `finalmeal.example` (a reserved, never-real domain), set in one config value.
+4. **Link domain.** Josie bought **finalmeal.app** on 2026-12-05 (registered at Cloudflare). Until Phase 6 (sharing) merges, links use the placeholder `finalmeal.example`, set in one config value; Claude swaps in the real domain after that merge.
 5. **App icon and splash.** A placeholder ember skull on night for now; Josie will design the real ones later.

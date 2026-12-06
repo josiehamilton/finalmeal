@@ -8,7 +8,6 @@ A running list, newest needs added as they come up. Nothing here blocks today's 
 
 | # | What | Why | Needed by | How |
 |---|---|---|---|---|
-| 1 | **Restaurant data access** (Hugging Face read token, or possibly a free Foursquare portal account instead) | Download the free Foursquare restaurant data. It pulls real Vancouver spots once, then the global import for launch. | Phase 3 (until then the app uses the sample restaurants) | **Wait for Claude to confirm which one.** Foursquare's docs say the data now comes through their own portal, and the Hugging Face copy may be out of date. Claude will check the first time you're both on the Mac. If it's Hugging Face: create a free account at huggingface.co, accept the terms on huggingface.co/datasets/foursquare/fsq-os-places, then Settings → Access Tokens → create a **Read** token, and add `HF_TOKEN=<token>` to `~/Documents/FinalMeal/.env.local` (git ignores this file). |
 | 3 | **Apple Developer Program** ($99/year) | Sign in with Apple, TestFlight, App Store | Phase 8 | Enrol at developer.apple.com with your Apple ID. |
 | 4 | **Google Play Console** ($25 once) | Android testing and the Play Store | Phase 8 | Sign up at play.google.com/console. |
 | 5 | **Supabase account** (cloud) | The production backend (about $25–35/month on Pro) | Phase 8 | Sign up at supabase.com. Claude sets up the project with you. |
@@ -66,9 +65,11 @@ A running list, newest needs added as they come up. Nothing here blocks today's 
 | 36c | **First landing** (Phase 5 decision 15): `See the map` opens Discover; `Share these` stays hidden until Phase 6. | Any time | As described |
 | 36d | **New copy not on the canvas** (Phase 5 decision 15): `No picks here yet.` / `Move the map or zoom out to find more.`, `No picks match these filters.` / `Reset filters`, `Zoom in to see every pick.`, `Set your home city to start the map there.`, `The map didn’t load.`, `Search dishes, spots and people.`, `No matches for “<q>”.`, `No picks on the map yet.`, `Show 1 pick` / `No picks match`, `All picks`, and the Filters `More` chip. | Any time | As described |
 | 37 | **Distances after a Search focus**: after Search sends you to a place, distances are measured from the map centre before the jump (otherwise every distance reads 0 m). | Any time | As described |
+| 38 | **Restaurant data choices** (Overture Maps, plan `docs/superpowers/plans/2026-12-05-places-overture.md`): keep places Overture is at least 50% sure exist; food means restaurants, cafés, bakeries, bars, breweries, wineries and food trucks with a usual spot; city names are tidied ("VANCOUVER" becomes "Vancouver"); closed places are hidden from search. | Any time | As listed |
 
 ## Done
 
+- 2026-12-05: Restaurant data: switched from Foursquare to Overture Maps (no account or token needed). Foursquare's developer terms treated the data as confidential and let Foursquare use our name in marketing; Overture's licences don't.
 - 2026-12-05: Domain bought: **finalmeal.app** (registered at Cloudflare, which also runs its DNS). The code still uses the placeholder `finalmeal.example` until Phase 6 (sharing) merges; then Claude swaps it in one change. DNS records for the web pages, app links and sign-in email come in Phase 8, with Claude walking Josie through them in Cloudflare. `.app` names only work over HTTPS (browsers enforce it), which the hosting plan already assumes.
 - 2026-10-27: GitHub repo and sign-in (`gh auth login`).
 - 2026-10-27: Docker Desktop, Android Studio, the iPhone 17 simulator and the Pixel 10 emulator set up.

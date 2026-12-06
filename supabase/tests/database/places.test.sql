@@ -140,7 +140,7 @@ select is(
   'p_lim is capped at 50 rows');
 
 -- ---------------------------------------------------------------- real-world collisions
--- With a Foursquare extract loaded, the canvas places share names and words with real ones.
+-- With an Overture extract loaded, the canvas places share names and words with real ones.
 -- These rows are added after the checks above, so those checks ran on the canvas places alone.
 reset role;
 insert into public.places (source, source_id, name, city, region, country, location, address) values
@@ -160,7 +160,7 @@ set local role anon;
 
 select ok(
   'Marutama' in (select (place).name from public.search_places('maru', 49.28, -123.12) limit 3),
-  'the canvas Marutama stays in the top 3 for maru, beside Foursquare lookalikes');
+  'the canvas Marutama stays in the top 3 for maru, beside Overture lookalikes');
 select is(
   (select (place).name from public.search_places('maru', 49.2905, -123.1366) limit 1),
   'Marutama', 'and it is first when the point is next to it');
@@ -241,7 +241,7 @@ select is(
   'inner whitespace in the name is collapsed');
 select is(
   (select no_fixed_address from public.places where name = 'Café Zürich Test'), false,
-  'Foursquare places are not flagged');
+  'Overture places are not flagged');
 
 -- ---------------------------------------------------------------- what everyone can read
 -- Custom places are public businesses: the address is public. created_by is not.
@@ -259,7 +259,7 @@ select is(
   null::uuid, 'get_place never returns created_by');
 select is(
   (select (place).address from public.search_places('cafe zurich') limit 1),
-  '1 Test St', 'Foursquare addresses are visible');
+  '1 Test St', 'Overture addresses are visible');
 select throws_ok($$select created_by from public.places$$, '42501', null,
   'a signed-in person cannot select places.created_by directly');
 select throws_ok($$select * from public.places$$, '42501', null,
@@ -289,7 +289,7 @@ select throws_ok($$select created_by from public.places$$, '42501', null,
   'anon cannot select places.created_by directly');
 select is(
   (select (public.get_place((select (place).id from public.search_places('cafe zurich') limit 1))).address),
-  '1 Test St', 'anon can get a Foursquare place with its address');
+  '1 Test St', 'anon can get an Overture place with its address');
 select is(
   (select (public.get_place((select (place).id from public.search_places('cafe zurich') limit 1))).created_by),
   null::uuid, 'get_place never returns created_by to anon either');
