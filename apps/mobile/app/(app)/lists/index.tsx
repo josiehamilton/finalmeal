@@ -56,13 +56,18 @@ export default function MyLists() {
   const [picks, setPicks] = useState<Pick[] | null>(null);
   const [lists, setLists] = useState<OwnedList[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [linksError, setLinksError] = useState<string | null>(null);
   const [tries, setTries] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
     setError(null);
-    // Links are a bonus: if they cannot load, the automatic lists still work.
-    const links = getMyLists(getSupabase()).catch(() => [] as OwnedList[]);
+    setLinksError(null);
+    // Links are a bonus: if they cannot load, the automatic lists still work and the slot says so.
+    const links = getMyLists(getSupabase()).catch((e) => {
+      if (!cancelled) setLinksError(friendlyMessage(e));
+      return [] as OwnedList[];
+    });
     Promise.all([getMyPicks(getSupabase()), links])
       .then(([loadedPicks, loadedLists]) => {
         if (cancelled) return;
@@ -104,7 +109,7 @@ export default function MyLists() {
     [router],
   );
 
-  const empty = picks !== null && picks.length === 0 && lists.length === 0;
+  const empty = picks !== null && picks.length === 0 && lists.length === 0 && !linksError;
 
   return (
     <SafeAreaView edges={['top']} style={styles.screen}>
@@ -128,9 +133,17 @@ export default function MyLists() {
           <Text style={styles.empty}>Your lists fill in as you add dishes.</Text>
         ) : (
           <>
-            {lists.length > 0 ? (
+            {lists.length > 0 || linksError ? (
               <View style={styles.section}>
                 <Text style={styles.label}>Shared links</Text>
+                {linksError ? (
+                  <View style={styles.center}>
+                    <Text style={styles.problem} accessibilityRole="alert">
+                      {linksError}
+                    </Text>
+                    <PrimaryButton label="Try again" onPress={() => setTries((n) => n + 1)} />
+                  </View>
+                ) : null}
                 <View>
                   {lists.map((list) => (
                     <SharedLinkRow
@@ -187,5 +200,5 @@ const styles = StyleSheet.create({
     color: colors.dim,
   },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  cell: { width: '48%', flexGrow: 1 },
+  cell: { width: '48.5%' },
 });

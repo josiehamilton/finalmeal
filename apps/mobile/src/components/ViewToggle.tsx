@@ -43,21 +43,22 @@ export function ViewToggle({ value, onChange }: ViewToggleProps) {
 const styles = StyleSheet.create({
   pill: {
     flexDirection: 'row',
-    alignSelf: 'flex-start',
+    gap: 4,
     padding: 4,
-    borderRadius: radii.pill,
+    borderRadius: radii.input,
     backgroundColor: colors.ash,
     borderWidth: 1,
     borderColor: colors.line,
   },
   half: {
+    flex: 1,
     height: 38,
-    paddingHorizontal: 16,
-    borderRadius: radii.pill,
+    borderRadius: 10,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
+    justifyContent: 'center',
+    gap: 6,
   },
   selected: { backgroundColor: colors.ashRaised },
-  label: { fontFamily: fontFamily.uiBold, fontSize: 14 },
+  label: { fontFamily: fontFamily.uiBold, fontSize: 13 },
 });

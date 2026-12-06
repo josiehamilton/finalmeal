@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { friendlyMessage, getMyLists, updateSharedList } from '@finalmeal/api';
@@ -27,21 +27,24 @@ export default function EditList() {
   const [list, setList] = useState<OwnedList | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [tries, setTries] = useState(0);
+  const [missing, setMissing] = useState(false);
   const [title, setTitle] = useState('');
   const [note, setNote] = useState('');
   const [active, setActive] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const saving = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
     setLoadError(null);
+    setMissing(false);
     getMyLists(getSupabase())
       .then((lists) => {
         if (cancelled) return;
         const found = lists.find((l) => l.id === id) ?? null;
         if (!found) {
-          setLoadError('This list isn’t available.');
+          setMissing(true);
           return;
         }
         setList(found);
@@ -61,7 +64,7 @@ export default function EditList() {
   const trimmedNote = note.trim();
 
   async function save() {
-    if (!list || busy) return;
+    if (!list || saving.current) return;
     const patch: { title?: string; note?: string | null; isActive?: boolean } = {};
     if (trimmedTitle !== list.title) patch.title = trimmedTitle;
     if (trimmedNote !== (list.note ?? '')) patch.note = trimmedNote === '' ? null : trimmedNote;
@@ -70,6 +73,7 @@ export default function EditList() {
       router.back();
       return;
     }
+    saving.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -78,6 +82,7 @@ export default function EditList() {
     } catch (e) {
       setError(friendlyMessage(e));
       setBusy(false);
+      saving.current = false;
     }
   }
 
@@ -87,7 +92,14 @@ export default function EditList() {
       <KeyboardAvoider>
         {list === null ? (
           <View style={styles.center}>
-            {loadError ? (
+            {missing ? (
+              <>
+                <Text style={styles.problem} accessibilityRole="alert">
+                  This list isn’t available.
+                </Text>
+                <PrimaryButton label="Back" onPress={() => router.back()} />
+              </>
+            ) : loadError ? (
               <>
                 <Text style={styles.problem} accessibilityRole="alert">
                   {loadError}
@@ -113,6 +125,7 @@ export default function EditList() {
                   setError(null);
                 }}
                 maxLength={TITLE_MAX}
+                editable={!busy}
               />
               <TextField
                 label="Note"
@@ -124,6 +137,7 @@ export default function EditList() {
                 placeholder="Add a note (optional)"
                 multiline
                 maxLength={NOTE_MAX}
+                editable={!busy}
                 counter={note.length >= COUNTER_FROM ? `${note.length} / ${NOTE_MAX}` : undefined}
               />
               <ToggleRow
@@ -134,7 +148,10 @@ export default function EditList() {
                     : 'The link shows “This list isn’t available.”'
                 }
                 value={active}
-                onChange={setActive}
+                onChange={(next) => {
+                  setActive(next);
+                  setError(null);
+                }}
                 disabled={busy}
               />
               <LinkRow url={listUrl(appLinkOrigin(), list.slug)} live={active} />

@@ -32,14 +32,14 @@ import {
   toggleTagInDraft,
 } from '../../../src/state/share-list';
 
-const MAX_TAG_CHIPS = 3;
+const VIEW_TAG_CHIPS = 3;
 
 /** Your list (the MyList board): one of your automatic lists, as restaurants or on a map, with a way to share it. */
 export default function MyList() {
   const router = useRouter();
   const params = useLocalSearchParams<{ f?: string; title?: string }>();
   const base = useMemo(() => (params.f ? decodeListFilter(params.f) : null), [params.f]);
-  const [draft, setDraft] = useState(() => draftFromFilter(base ?? { scope: 'everything' }));
+  const [draft, setDraft] = useState(() => draftFromFilter(base ?? { scope: 'custom' }));
   const [view, setView] = useState<ListView>('list');
   const [mapTouched, setMapTouched] = useState(false);
   const [picks, setPicks] = useState<Pick[] | null>(null);
@@ -69,7 +69,7 @@ export default function MyList() {
   );
   const groups = useMemo(() => groupPicksByPlace(matching), [matching]);
   const tagChips = useMemo(
-    () => rankTagChips(all, draft, MAX_TAG_CHIPS),
+    () => rankTagChips(all, draft, VIEW_TAG_CHIPS),
     [all, draft],
   );
   const chosen = new Set([...draft.foodTypes, ...draft.dietary, ...draft.personal]);
@@ -98,7 +98,11 @@ export default function MyList() {
           </Pressable>
         }
       />
-      {picks === null ? (
+      {!base ? (
+        <View style={styles.center}>
+          <Text style={styles.problem}>This list isn’t available.</Text>
+        </View>
+      ) : picks === null ? (
         <View style={styles.center}>
           {error ? (
             <>

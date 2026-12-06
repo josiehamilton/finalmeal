@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { ApiError, getMyLists, getMyPicks, updateSharedList } from '@finalmeal/api';
+import { ApiError, friendlyMessage, getMyLists, getMyPicks, updateSharedList } from '@finalmeal/api';
 import type { OwnedList } from '@finalmeal/api';
 import { encodeListFilter } from '@finalmeal/core';
 import type { ListFilter } from '@finalmeal/core';
@@ -90,6 +90,7 @@ describe('Your lists', () => {
     expect(screen.getByText('3 picks · Vancouver')).toBeOnTheScreen();
     expect(screen.getByText('6 picks · 4 cities')).toBeOnTheScreen();
     expect(screen.getAllByText(/ · Your tag$/).length).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: 'Gluten-free' })).toBeOnTheScreen();
   });
 
   it('opens a card’s list and its Share', async () => {
@@ -121,6 +122,27 @@ describe('Your lists', () => {
     expect(await screen.findByRole('button', { name: 'Try again' })).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText('Cities')).toBeOnTheScreen();
+  });
+});
+
+describe('Your lists when links fail', () => {
+  it('keeps the automatic lists and offers Try again for the links', async () => {
+    const err = new ApiError('network', 'x');
+    mockGetLists.mockRejectedValueOnce(err);
+    await render(<MyLists />);
+    expect(await screen.findByText('Cities')).toBeOnTheScreen();
+    expect(screen.getByText('Shared links')).toBeOnTheScreen();
+    expect(screen.getByText(friendlyMessage(err))).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('8 picks · Live')).toBeOnTheScreen();
+  });
+
+  it('never says lists fill in when the links failed to load', async () => {
+    mockGetPicks.mockResolvedValue([]);
+    mockGetLists.mockRejectedValueOnce(new ApiError('network', 'x'));
+    await render(<MyLists />);
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeOnTheScreen();
+    expect(screen.queryByText('Your lists fill in as you add dishes.')).toBeNull();
   });
 });
 
@@ -171,6 +193,15 @@ describe('Your list', () => {
   });
 });
 
+describe('Your list with a bad link', () => {
+  it.each([[{}], [{ f: 'not json' }]])('shows the not-available state for %j', async (p) => {
+    mockParams = p as Record<string, string>;
+    await render(<MyList />);
+    expect(await screen.findByText('This list isn’t available.')).toBeOnTheScreen();
+    expect(screen.queryByTestId('restaurant-group')).toBeNull();
+  });
+});
+
 describe('Edit a link', () => {
   beforeEach(() => {
     mockParams = { id: 'l1' };
@@ -217,12 +248,42 @@ describe('Edit a link', () => {
   });
 
   it('stays open with friendly copy when saving fails', async () => {
-    mockUpdate.mockRejectedValue(new ApiError('network', 'x'));
+    const err = new ApiError('network', 'x');
+    mockUpdate.mockRejectedValue(err);
     await render(<EditList />);
     await fireEvent.changeText(await screen.findByLabelText('List name'), 'New');
     await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
-    expect(await screen.findByRole('alert')).toBeOnTheScreen();
+    expect(await screen.findByText(friendlyMessage(err))).toBeOnTheScreen();
     expect(mockRouter.back).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('switch', { name: 'Link on' }));
+    expect(screen.queryByText(friendlyMessage(err))).toBeNull();
+  });
+
+  it('sends one update for two quick presses', async () => {
+    mockUpdate.mockResolvedValue(ownedList());
+    await render(<EditList />);
+    await fireEvent.changeText(await screen.findByLabelText('List name'), 'New');
+    const save = screen.getByRole('button', { name: 'Save' });
+    await fireEvent.press(save);
+    await fireEvent.press(save);
+    await waitFor(() => expect(mockRouter.back).toHaveBeenCalledTimes(1));
+    expect(mockUpdate).toHaveBeenCalledTimes(1);
+  });
+
+  it('disables Save for a blank name', async () => {
+    await render(<EditList />);
+    await fireEvent.changeText(await screen.findByLabelText('List name'), '   ');
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    expect(mockUpdate).not.toHaveBeenCalled();
+  });
+
+  it('says the list is not available for an unknown id, with Back', async () => {
+    mockParams = { id: 'nope' };
+    await render(<EditList />);
+    expect(await screen.findByText('This list isn’t available.')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    await fireEvent.press(screen.getAllByRole('button', { name: 'Back' })[1]!);
+    expect(mockRouter.back).toHaveBeenCalled();
   });
 });
 
