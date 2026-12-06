@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(110);
+select plan(115);
 
 -- Reading shared lists: get_shared_list, get_shared_list_picks, search_shared_lists, save_list and
 -- the list slug on Activity. Runs on the dev seed (Josie ...0001 public with lists josies-vancouver
@@ -276,6 +276,16 @@ select throws_ok($$select public.save_list('josies-old-list')$$, 'P0001', 'list_
 select throws_ok($$select public.save_list('nope')$$, 'P0001', 'list_not_found', 'a missing list cannot be saved');
 select public.test_login('00000000-0000-4000-8000-000000000003');
 select throws_ok($$select public.save_list('josies-vancouver')$$, 'P0001', 'list_not_found', 'Ari (blocked) cannot save Josie''s list');
+
+-- via fields follow spec section 4: null when the pick was not visible to the saver at save time
+select public.test_login('00000000-0000-4000-8000-000000000006');
+select is(public.save_list('priyas-vancouver'), 2, 'Sam (only requested) saves Priya''s private list');
+select is((select count(*)::int from public.saves where user_id = '00000000-0000-4000-8000-000000000006'
+  and (via_pick_id is not null or via_user_id is not null)), 0, 'with no via fields, as the picks were not visible');
+select is(public.save_list('josies-vancouver'), 6, 'Sam saves Josie''s public list (one already saved)');
+select is((select count(*)::int from public.saves where user_id = '00000000-0000-4000-8000-000000000006'
+  and via_user_id = '00000000-0000-4000-8000-000000000001' and via_pick_id is not null), 6, 'a public owner''s list keeps both via fields');
+select is((select count(*)::int from public.saves where user_id = '00000000-0000-4000-8000-000000000006'), 8, 'eight saves in all');
 
 -- ---------------------------------------------------------------- Activity
 select public.test_login('00000000-0000-4000-8000-000000000001');
