@@ -109,7 +109,7 @@ describe('fixture import to a seed file', () => {
   test('labels are readable and deduplicated, primary first', () => {
     assert.match(
       sql,
-      /'Breakfast Barn'.*array\['breakfast_and_brunch_restaurant','restaurant'\]::text\[\], array\['Breakfast And Brunch Restaurant','Restaurant'\]::text\[\]/,
+      /'Breakfast Barn'.*array\['breakfast_and_brunch_restaurant','restaurant'\]::text\[\], array\['Breakfast and Brunch Restaurant','Restaurant'\]::text\[\]/,
     );
     assert.match(
       sql,
@@ -180,6 +180,46 @@ describe('DuckDB', () => {
     assert.match(r.stderr, /install\.duckdb\.org/);
     assert.match(r.stderr, /brew install duckdb/);
   });
+});
+
+describe('real runs with a fake DuckDB', () => {
+  function fakeDuck(envDump) {
+    const bin = mkdtempSync(join(tmp, 'fakebin-'));
+    const f = join(bin, 'duckdb');
+    writeFileSync(
+      f,
+      `#!/bin/sh
+if [ "$1" = "--version" ]; then echo fake; exit 0; fi
+env > '${envDump}'
+sql=$(cat)
+path=$(printf '%s' "$sql" | sed -n "s/.*TO '\\([^']*\\)'.*/\\1/p" | tail -1)
+echo 'id,name,lat,lng,address,locality,region,postcode,country,taxonomy_primary,taxonomy_alternates,confidence,operating_status,sources' > "$path"
+`,
+      { mode: 0o755 },
+    );
+    return bin;
+  }
+
+  for (const args of [
+    ['--bbox', 'vancouver'],
+    ['--upsert', '--all'],
+  ]) {
+    test(`an extract that keeps nothing stops before writing or upserting (${args.join(' ')})`, () => {
+      const dump = join(tmp, `env-${args.join('')}.txt`);
+      const out = join(tmp, `zero-${args.join('')}.sql`);
+      const r = run([...args, '--release', '2026-11-18.0', '--out', out], {
+        PATH: `${fakeDuck(dump)}:${process.env.PATH}`,
+        DATABASE_URL: 'postgresql://postgres:ZEROPW@127.0.0.1:1/postgres',
+        AI_AGENT: 'x',
+      });
+      assert.notEqual(r.status, 0);
+      assert.match(r.stderr, /no food_and_drink places/);
+      assert.ok(!r.all.includes('ZEROPW'));
+      assert.throws(() => readFileSync(out), /ENOENT/);
+      const env = readFileSync(dump, 'utf8');
+      assert.doesNotMatch(env, /^(DATABASE_URL|AI_AGENT|CLAUDECODE)=/m);
+    });
+  }
 });
 
 describe('arguments', () => {
@@ -380,6 +420,223 @@ describe('helpers', () => {
     assert.equal(t('Vancouver', 'BC').region, 'BC');
     assert.equal(t('Vancouver', '').region, null);
     assert.equal(t('Vancouver', 'BC').country, 'CA');
+  });
+
+  test('the extract has the exact food and confidence clauses', () => {
+    const q = mod.buildExtractSql({ release: '2099-01-01.0', bbox: null, csvPath: '/tmp/o.csv' });
+    assert.ok(q.includes("taxonomy.hierarchy[1] = 'food_and_drink'"));
+    assert.ok(q.includes("(confidence >= 0.5 OR operating_status = 'permanently_closed')"));
+  });
+
+  test('the extract SELECT behaves as intended in DuckDB (skipped when DuckDB is absent)', (t) => {
+    const duck = mod.findDuckDb();
+    if (!duck) return t.skip('no duckdb');
+    const q = mod
+      .buildExtractSql({
+        release: '2099-01-01.0',
+        bbox: mod.BBOXES.vancouver,
+        csvPath: join(tmp, 'duck.csv'),
+      })
+      .split('\n')
+      .filter((l) => !/^(INSTALL|CREATE SECRET)/.test(l))
+      .join('\n')
+      .replace(/read_parquet\('[^']*'\)/, 'places_t');
+    const row = (id, h, x, y, c, st) =>
+      `SELECT '${id}' id, {'primary': 'N'} names, ST_Point(${x}, ${y}) geometry, ` +
+      `[{'freeform': 'a', 'locality': 'V', 'region': 'BC', 'postcode': 'p', 'country': 'CA'}] addresses, ` +
+      `{'hierarchy': ['${h}', 'x'], 'primary': 'cafe', 'alternates': ['bar']} taxonomy, ` +
+      `${c}::DOUBLE confidence, '${st}' operating_status, ` +
+      `[{'dataset': 'meta', 'license': 'CDLA-Permissive-2.0'}] sources, ` +
+      `{'xmin': ${x}, 'ymin': ${y}} bbox`;
+    const rows = [
+      row('keep', 'food_and_drink', -123.1, 49.2, 0.9, 'open'),
+      row('floor', 'food_and_drink', -123.1, 49.2, 0.5, 'open'),
+      row('low', 'food_and_drink', -123.1, 49.2, 0.49, 'open'),
+      row('closed', 'food_and_drink', -123.1, 49.2, 0, 'permanently_closed'),
+      row('shop', 'shopping', -123.1, 49.2, 0.9, 'open'),
+      row('far', 'food_and_drink', -120, 50.5, 0.9, 'open'),
+    ].join(' UNION ALL ');
+    const env = { ...process.env };
+    delete env.AI_AGENT;
+    delete env.CLAUDECODE;
+    const r = spawnSync(duck, ['-bail'], {
+      input: `INSTALL spatial; LOAD spatial;\nCREATE TABLE places_t AS ${rows};\n${q}`,
+      encoding: 'utf8',
+      env,
+    });
+    assert.equal(r.status, 0, r.stderr + r.stdout);
+    const ids = readFileSync(join(tmp, 'duck.csv'), 'utf8')
+      .trim()
+      .split('\n')
+      .slice(1)
+      .map((l) => l.split(',')[0]);
+    assert.deepEqual(ids, ['closed', 'floor', 'keep']);
+  });
+
+  test('renderSeedSql quotes hostile values exactly', () => {
+    const base = {
+      lat: 49.2,
+      lng: -123.1,
+      region: null,
+      country: 'CA',
+      city: 'Vancouver',
+      address: null,
+      postcode: null,
+      category_ids: [],
+      category_labels: [],
+      closed_at: null,
+      sources: [],
+    };
+    const names = [
+      'back\\slash',
+      "a\\'b",
+      'line\nbreak',
+      "'); delete from places; --",
+      '$$x$$',
+      'nul\0byte',
+    ];
+    const sql = mod.renderSeedSql(
+      names.map((name, i) => ({ ...base, source_id: `s${i}`, name })),
+      { description: 'd', boxName: 'vancouver' },
+    );
+    assert.ok(sql.includes("'back\\slash'"));
+    assert.ok(sql.includes("'a\\''b'"));
+    assert.ok(sql.includes("'line\nbreak'"));
+    assert.ok(sql.includes("'''); delete from places; --'"));
+    assert.ok(sql.includes("'$$x$$'"));
+    assert.ok(sql.includes("'nulbyte'"));
+    assert.ok(!sql.includes('\0'));
+  });
+
+  test('header lines cannot carry data into live SQL', () => {
+    const row = {
+      source_id: 'a',
+      name: 'N',
+      city: 'V',
+      region: null,
+      country: 'CA',
+      lat: 1,
+      lng: 2,
+      address: null,
+      postcode: null,
+      category_ids: [],
+      category_labels: [],
+      closed_at: null,
+      sources: [{ dataset: 'evil\n; drop table places; --\0x', license: 'lic\nselect 1;' }],
+    };
+    const sql = mod.renderSeedSql([row], {
+      description: 'fixture\ndrop table places;',
+      boxName: 'vancouver',
+    });
+    const header = sql
+      .split('insert into')[0]
+      .split('\n')
+      .filter((l) => l !== '');
+    assert.ok(header.length > 5);
+    for (const l of header) assert.ok(l.startsWith('--'), `header line is live SQL: ${l}`);
+    assert.ok(!sql.split('insert into')[0].includes('\0'));
+  });
+
+  test('a dataset with several licences lists them sorted and joined', () => {
+    const mk = (id, license) => ({
+      source_id: id,
+      name: 'N',
+      city: 'V',
+      region: null,
+      country: 'CA',
+      lat: 1,
+      lng: 2,
+      address: null,
+      postcode: null,
+      category_ids: [],
+      category_labels: [],
+      closed_at: null,
+      sources: [{ dataset: 'meta', license }],
+    });
+    const sql = mod.renderSeedSql([mk('a', 'Z-1'), mk('b', 'A-1'), mk('c', null)], {
+      description: 'd',
+      boxName: 'vancouver',
+    });
+    assert.match(sql, /^--   meta \(A-1, Z-1\): 3 places$/m);
+  });
+
+  test('closed_at never moves forward on a refresh', () => {
+    const want =
+      'closed_at = case when excluded.closed_at is null then null else coalesce(public.places.closed_at, excluded.closed_at) end';
+    const one = mod.renderSeedSql(
+      [
+        {
+          source_id: 'a',
+          name: 'N',
+          city: 'V',
+          region: null,
+          country: 'CA',
+          lat: 1,
+          lng: 2,
+          address: null,
+          postcode: null,
+          category_ids: [],
+          category_labels: [],
+          closed_at: null,
+          sources: [],
+        },
+      ],
+      { description: 'd', boxName: 'vancouver' },
+    );
+    assert.ok(one.includes(want));
+    assert.ok(readFileSync(script, 'utf8').includes(want));
+  });
+
+  test('a city that cleans to nothing is unusable; lower case is title-cased', () => {
+    const opts = { releaseDate: '2026-11-18', minConfidence: 0.5 };
+    const base = {
+      id: 'x1',
+      name: 'N',
+      lat: '49.25',
+      lng: '-123.1',
+      country: 'CA',
+      taxonomy_primary: 'cafe',
+      confidence: '0.9',
+      region: 'BC',
+    };
+    assert.equal(mod.toPlace({ ...base, locality: ', BC' }, null, opts).skip, 'unusable');
+    assert.equal(mod.toPlace({ ...base, locality: 'vancouver' }, null, opts).row.city, 'Vancouver');
+    assert.equal(
+      mod.toPlace({ ...base, locality: 'new westminster' }, null, opts).row.city,
+      'New Westminster',
+    );
+  });
+
+  test('readable labels keep small joining words lower case except the first', () => {
+    const opts = { releaseDate: '2026-11-18', minConfidence: 0.5 };
+    const r = mod.toPlace(
+      {
+        id: 'x1',
+        name: 'N',
+        lat: '49.25',
+        lng: '-123.1',
+        country: 'CA',
+        locality: 'V',
+        confidence: '0.9',
+        taxonomy_primary: 'breakfast_and_brunch_restaurant',
+        taxonomy_alternates: '["and_bar","bar_or_pub"]',
+      },
+      null,
+      opts,
+    ).row;
+    assert.deepEqual(r.category_labels, [
+      'Breakfast and Brunch Restaurant',
+      'And Bar',
+      'Bar or Pub',
+    ]);
+  });
+
+  test('parseLatestRelease accepts a release id and nothing else', () => {
+    assert.equal(mod.parseLatestRelease({ latest: '2026-11-18.0' }), '2026-11-18.0');
+    assert.equal(mod.parseLatestRelease({ latest: ['2026-11-18.0'] }), null);
+    assert.equal(mod.parseLatestRelease({ latest: 'newest' }), null);
+    assert.equal(mod.parseLatestRelease({}), null);
+    assert.equal(mod.parseLatestRelease(null), null);
   });
 
   test('redact removes secrets from any text', () => {
