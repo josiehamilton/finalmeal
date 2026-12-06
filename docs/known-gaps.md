@@ -14,6 +14,12 @@ Things that are deliberately unfinished or must be revisited, with the phase tha
 
 - A profile load error leaves the session's `profile` null, so Discover shows "Set your home city to start the map there." to someone who has a home city. It needs a session error state (Phase 7 polish).
 
+## Phase 7: sharing and safety
+
+- Report this list (the web footer and the app).
+- A flagged owner's shared lists: decide whether they stay live.
+- Lists made while an account was public keep their guessable slug after it goes private.
+
 ## Phase 2 carry-forward
 
 Each item names the phase that closes it.
@@ -61,8 +67,18 @@ Each item names the phase that closes it.
 
 - **Later:** a dish page behind dish search (today a dish opens one pick of it, or the map).
 
+## Later: Phase 6 leftovers
+
+- One recolour rule set for the app's WebView map and the web map (today `apps/mobile/src/map/map-page.ts` and `apps/web/src/map/recolour.ts` repeat it, with matching tests).
+- Story-image sharing (ShareImage, ShareCard).
+- Share a pick or a profile by link.
+
 ## Phase 8: launch
 
+- Set `LINK_DOMAIN` (`packages/core/src/links.ts`) to the real domain, and `NEXT_PUBLIC_LINK_ORIGIN` on Vercel.
+- `Open in app` on the web opens the sign-up sheet; once the app is in the stores it should try the app first.
+- Show Apple / Google sign-in and the App Store / Google Play buttons in the web sign-up sheet.
+- Cache the preview image at the CDN if crawlers load it heavily.
 - Verify OG font files are traced into the deployed bundle (output file tracing): `apps/web/src/lib/og-fonts.ts` resolves the `@expo-google-fonts/*` TTFs at run time. If a deploy misses them, the preview image falls back to the default font instead of failing, but it would no longer match the brand.
 - Universal Links and App Links: set `ios.bundleIdentifier`, `ios.associatedDomains: ['applinks:<domain>']`, `android.package` and an `intentFilters` entry with `autoVerify` for `https://<domain>/l/*` in `app.config.ts`; put the real Team ID, bundle ID, package name and signing SHA-256 in the web's `.well-known` files; test on development builds.
 - A list link opened while signed out goes to Welcome; after sign-in, return to the list.

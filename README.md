@@ -69,6 +69,14 @@ Sign-in codes expire after 10 minutes, and you can ask for a new one every 30 se
 4. Maps also show on You › Map, on other people's profiles and on Saved › Map view; First landing's `See the map` opens Discover.
 5. Custom spots added by street address have no pin until `pnpm geocode` runs (it calls the `geocode-places` function once; on a local stack it uses the mock geocoder, so no key or network is needed). Pull Discover and the pin appears. Spots marked "No fixed address" never get a pin. Production geocoding waits for a provider (`docs/needs-from-josie.md`).
 
+**Sharing and the web (Phase 6)**
+
+1. Sign in as `josiehamilton@example.com`. The share icon in the You header (and `Share a list`) opens the Share hub: `Your five`, everything, each city, food type and tag. Tap one (for example `Vancouver`) to see its name, the groups and `Copy link` / `Send`. Links are made from the list name (`josies-vancouver`) and stay live: new picks that match join automatically.
+2. Open the list on the web: `http://localhost:3000/l/josies-vancouver`. It shows the list, a `Map` view, and a link preview image. Saving, following and `Join free` open a small web sign-up (email, code, name, handle) that finishes the save or follow.
+3. Open a link in the app: `xcrun simctl openurl booted "exp://127.0.0.1:8081/--/l/josies-vancouver"` on iOS, or `adb shell am start -W -a android.intent.action.VIEW -d "exp://10.0.2.2:8081/--/l/josies-vancouver" host.exp.exponent` on Android. The owner sees `Edit list` (rename, add a note, turn the link off and on); anyone else can save dishes one by one, `Save all`, or follow the owner.
+4. You › Your lists has a `Shared links` section at the top, then the city, food-type and tag cards. Discover › Search finds public lists under `Shared lists`.
+5. Outside a local stack, links say `finalmeal.example` until Josie picks a real domain. Opening a link straight into the installed app (Universal Links / App Links) comes in Phase 8.
+
 Seeded logins: `josiehamilton@example.com` (public, has followers and saves), `priyashah@example.com` (private, with pending follow requests from Josie and Sam). Others: `arimitchell`, `mikebrennan`, `allimercer`, `devpatel`, `samokafor` at `@example.com`.
 
 ### Device checklist (Phase 3, pending an idle Mac)
@@ -141,6 +149,28 @@ Extra checks on the maps inside scrolling screens (You, other profiles, Saved):
 12. Pick a chip on the Map tab: the map re-frames to those pins. Pick All: it frames them all again. Do the same on a public profile's Map tab and on Saved's Map view.
 13. Sheet-height shifts: each time the in-view sheet changes height (the "Zoom in to see every pick." note appears, or it switches between picks, empty and error), the map is re-padded and the view can shift by half the change. Confirm it is not jarring.
 14. Tap a pin near the bottom of the map: the selected-spot sheet is taller than the map's padding, so the pin can sit under it. Confirm it stays visible or decide how to lift it.
+
+Take a screenshot of every step and tell Claude about anything that looks wrong.
+
+### Device checklist (Phase 6, pending an idle Mac)
+
+Not yet run on a device: the Phase 6 build was checked by the unit, database, API and web tests only. Run `pnpm db:reset </dev/null && pnpm env:local` first, then `pnpm dev` (web on 3000, one Expo server), take a screenshot of every step, and sign in as `josiehamilton@example.com` (code from the local inbox).
+
+**iPhone 17**
+
+1. You: the header share icon and `Share a list` open the Share hub with `Your five`, `17 picks · 7 cities`, the city, food-type and tag chips.
+2. Tap `Vancouver`: Share a list shows `Josie’s Vancouver`, the three groups and the `+ Miku…` line; `Copy link` reads `Copied`; `Send` opens the share sheet.
+3. In the simulator's Safari, open `http://localhost:3000/l/josies-vancouver`: the list, the tag row, `Map` with pins on the dark map, `Save` opens the sign-up sheet.
+4. Open the list in the app: `xcrun simctl openurl booted "exp://127.0.0.1:8081/--/l/josies-vancouver"`. The owner view shows `Edit list` and `Share`. Edit: rename, add a note, turn the link off; reload Safari: `This list isn’t available.`; turn it back on.
+5. Your lists: `Shared links`, the city, food-type and tag cards, a card's Your list with List / Map.
+6. Discover → Search `ramen`: `Shared lists` shows `Ramen in Vancouver`; open it.
+7. Sign in as Mike (`mikebrennan@example.com`), open Josie's list, `Save all`, then as Josie, Activity shows the save and opens the list.
+8. In Safari, join from a list with a new email; then sign in with it in the app: onboarding resumes at Home city.
+9. With `Share these` on You → Map (Sushi chip), share a Sushi list.
+
+**Pixel 10**
+
+10. Repeat 1, 2, 3 (Chrome at `http://10.0.2.2:3000/l/josies-vancouver`), 4 (`adb shell am start -W -a android.intent.action.VIEW -d "exp://10.0.2.2:8081/--/l/josies-vancouver" host.exp.exponent`) and 6, and confirm `Copy link` works.
 
 Take a screenshot of every step and tell Claude about anything that looks wrong.
 

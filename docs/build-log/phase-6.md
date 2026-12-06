@@ -93,3 +93,31 @@ Task 7: review (opus) → Needs fixes: 1 Important (preview image reads the list
 - Ruling R22: the owner of a turned-off list gets the web 404 too (the web reads anonymously); they turn it back on in the app — cost if wrong: owner-only web view later.
 - Ruling R23: Task 8's signed-in browser re-read must treat a null result (blocked either way) as not-found and replace the page with the 404 state — otherwise a signed-in blocked viewer sees the list from the anonymous server render — cost if wrong: none.
 Session paused 2026-12-06 at Josie's request; handoff written.
+Session 2026-12-06 (new cloud session): ledger rebuilt; setup done (install, db:start, env:local; PW shim at /tmp/claude-0/s/325764636775/scratchpad/pw).
+Task 7: fix round 1 dispatched (fresh sonnet builder, original context gone; base d112bf3; findings in task-7-fix-round-1.md)
+Task 7: fix round 1 DONE_WITH_CONCERNS 8ca4b6b..a1075dc (web unit 45, e2e 26/26; findings 3/8/9 tests not RED-first; loadAdditionalAsset internal → imageText drops unsupported chars)
+Task 7: fix round 1 re-review dispatched (opus, d112bf3..a1075dc)
+Task 7: fix round 1/5 (7 addressed, 2 open — F2 allow-list admits ~324 code points the bundled fonts lack (→ Google fetch); F8 lineClamp ignored on display:flex in Satori; new minor: tile-error count never resets; commits d112bf3..a1075dc)
+- Ruling R24: font-load failure draws the applicable card (list card) in next/og's default font rather than always the brand card — reviewer checked Geist coverage ≈ bundled fonts, no new network exposure — cost if wrong: none.
+Task 7: fix round 2 dispatched (resume implementer: F2, F8, tile-error reset, plan overview mention)
+Task 7: fix round 2 DONE 8176d83 (web unit 48, e2e 26/26; RED 387 missing code points; tile reset RED first); re-review dispatched (opus, a1075dc..8176d83)
+Task 7: fix round 2/5 (4 addressed, 0 open; commits a1075dc..8176d83)
+Task 7: complete (commits b45195d..8176d83, review clean)
+Task 7: minor (deferred, fix before merge): og.ts allow-list keeps ƒ (U+0192) and ə (U+0259) whose uppercase forms (Ƒ, Ə) Manrope lacks — uppercased place/eyebrow text can still fetch a font; drop them or make the cmap test check toLocaleUpperCase in Manrope
+Task 7: minor (deferred, fix before merge): preview title uses display:flex with lineClamp 2 — clamp ignored by Satori (mitigated by TITLE_LIMIT 60)
+Task 7: minor (deferred): src/lib/cmap.ts is test-only but lives in src/lib; ListMap fitKey ignores canvas size so a phone rotation doesn't refit; tile-error reset covered by unit test only
+Task 8: dispatched (base 8176d83, sonnet) with R23
+Task 8: implementer DONE_WITH_CONCERNS 728622c (web unit 58, e2e 38/38; RED shown; R23 unit + e2e both directions)
+- Ruling R25: signed-in viewers don't see the join banner, join section or map-bar join prompt (they already have an account) — implementer call, accepted — cost if wrong: one condition.
+Task 8: review dispatched (opus, 8176d83..728622c)
+Task 8: review (opus) → spec ❌ (unpinned copy `Use 3 to 30 letters…`; no R18 test) + Important: suggest-username duplicated from mobile; focus never returns to Digit 1 after a wrong code
+- Ruling R26: the web join's invalid-handle message reuses the mobile copy `Letters, numbers and underscores, 3–30 characters.` — no new copy — cost if wrong: none.
+- Ruling R27: a failed pending save/follow after joining still lands with `You’re in.` (truthful; no new error copy) — listed for Josie as a possible later notice — cost if wrong: a person may not notice a save didn't happen.
+Task 8: minor (deferred): /join done card (unsafe next) ignores the action result and has no way onward; ListBody.tsx ~330 lines (could extract useListSession); log-in e2e waits 31 s for the local code limit
+Task 8: fix round 1 dispatched (resume implementer; S1 S2 I1 I2 + minors M1 M4–M9)
+Task 8: fix round 1 DONE 778a25f (core 174, mobile onboarding 96, web unit 58, e2e 42; RED 6/7 shown)
+Task 8: fix round 1 re-review dispatched (opus, 728622c..778a25f)
+Task 8: fix round 1/5 (11 addressed, 0 open; commits 728622c..778a25f)
+Task 8: complete (commits 8176d83..778a25f, review clean)
+Task 8: minor (deferred): owner's failed re-read falls back to the anonymous owner flag (owner sees Save/Follow on own list); I2 focus effect also steals focus after a failed Resend; no e2e for focus returning to the opener
+Task 9: dispatched (base 778a25f, sonnet)
