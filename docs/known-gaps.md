@@ -10,12 +10,11 @@ Things that are deliberately unfinished or must be revisited, with the phase tha
 
 ## Phase 7: Discover polish
 
-- Deleting an account frees its list slugs for reuse (`shared_lists.owner_id` cascades); keep a tombstone of used slugs before account deletion ships.
-
 - A profile load error leaves the session's `profile` null, so Discover shows "Set your home city to start the map there." to someone who has a home city. It needs a session error state (Phase 7 polish).
 
 ## Phase 7: sharing and safety
 
+- Deleting an account frees its list slugs for reuse (`shared_lists.owner_id` cascades); keep a tombstone of used slugs before account deletion ships.
 - Report this list (the web footer and the app).
 - A flagged owner's shared lists: decide whether they stay live.
 - Lists made while an account was public keep their guessable slug after it goes private.
@@ -72,9 +71,11 @@ Each item names the phase that closes it.
 - One recolour rule set for the app's WebView map and the web map (today `apps/mobile/src/map/map-page.ts` and `apps/web/src/map/recolour.ts` repeat it, with matching tests).
 - Story-image sharing (ShareImage, ShareCard).
 - Share a pick or a profile by link.
+- The `updated …` line on a list only follows picks still in it, so removing a pick doesn't move it and can make it look older (needs a per-owner 'picks changed' time).
 
 ## Phase 8: launch
 
+- List search scans every live list per query with no index or query-length cap; add a trigram index and a cap before launch.
 - Set `LINK_DOMAIN` (`packages/core/src/links.ts`) to the real domain, and `NEXT_PUBLIC_LINK_ORIGIN` on Vercel.
 - `Open in app` on the web opens the sign-up sheet; once the app is in the stores it should try the app first.
 - Show Apple / Google sign-in and the App Store / Google Play buttons in the web sign-up sheet.

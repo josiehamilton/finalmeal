@@ -93,7 +93,7 @@ Task 7: review (opus) → Needs fixes: 1 Important (preview image reads the list
 - Ruling R22: the owner of a turned-off list gets the web 404 too (the web reads anonymously); they turn it back on in the app — cost if wrong: owner-only web view later.
 - Ruling R23: Task 8's signed-in browser re-read must treat a null result (blocked either way) as not-found and replace the page with the 404 state — otherwise a signed-in blocked viewer sees the list from the anonymous server render — cost if wrong: none.
 Session paused 2026-12-06 at Josie's request; handoff written.
-Session 2026-12-06 (new cloud session): ledger rebuilt; setup done (install, db:start, env:local; PW shim at /tmp/claude-0/s/325764636775/scratchpad/pw).
+Session 2026-12-06 (new cloud session): ledger rebuilt; setup done (install, db:start, env:local; a Playwright browser shim in the session scratchpad).
 Task 7: fix round 1 dispatched (fresh sonnet builder, original context gone; base d112bf3; findings in task-7-fix-round-1.md)
 Task 7: fix round 1 DONE_WITH_CONCERNS 8ca4b6b..a1075dc (web unit 45, e2e 26/26; findings 3/8/9 tests not RED-first; loadAdditionalAsset internal → imageText drops unsupported chars)
 Task 7: fix round 1 re-review dispatched (opus, d112bf3..a1075dc)
