@@ -1,0 +1,90 @@
+# Phase 6 build log
+
+Copied from the gitignored ledger (`.superpowers/sdd/2026-11-26-phase-6-sharing/progress.md`) so a fresh session anywhere can see what was built and decided. Review packages and reports stay local and are not needed to continue.
+
+
+Spec: docs/superpowers/specs/2026-10-26-final-meal-mvp-design.md. Branch phase-6-sharing from phase-5-discover (cd5864b) + plan commit 58b1a8d. Cloud session.
+
+## Rulings
+- Ruling: Josie's "keepy building" (2026-12-02) = approval of the Phase 6 plan with all 18 Decisions at their defaults — it answered "Reply approved … and I'll start building" — cost if wrong: rework on any decision she later changes.
+- Ruling: device steps of Task 9 are pending an idle Mac (cloud session) — cost if wrong: none.
+- Ruling: tasks run sequentially (shared local DB; db:reset by one agent breaks another) — cost if wrong: slower wall-clock.
+
+## Progress
+Pre-flight: T1→T2 (core normal form/slug rules mirrored in SQL via shared case table — consistent); T2→T3 (_list_pick_ids/_list_counts consumed — consistent); T3→T4–6 (getSharedList/searchSharedLists/saveList/listSlug — consistent by interface); T6↔T7 (both render /l/[slug], app vs web — separate files); every task's own tests match its files. No conflicts found.
+Task 1: dispatched (base 58b1a8d, sonnet)
+Task 1: implementer DONE 3f5c3d6 (core 134; RED by removal, not a prior run)
+Task 1: review (opus) → Needs fixes: I1 shared case table misses SQL-divergence rows (slug cut boundaries, non-decomposing letters, NFKD compat forms, code-point sort, dup counting, uuid forms, cityKey bounds); I2 isCityKey counts UTF-16 units and accepts control chars/NUL; I3 filterForChip widens to everything when a tag is missing
+- Ruling R1: slugs fold ø→o, ß→ss, æ→ae, œ→oe, ł→l, đ→d, ð→d, þ→th, ı→i (both cases) before NFKD, in core and in Task 2's SQL (via translate/replace, not unaccent), so Smørrebrød → smorrebrod and Straße → strasse, and the two sides match exactly — plan said NFKD only, which gave sm-rrebr-d — cost if wrong: one small map on each side.
+- Ruling R2: ‘ (U+2018) and ʼ (U+02BC) are dropped like ' and ’ (Josie‘s → josies) — same intent as the plan's apostrophe rule — cost if wrong: none.
+- Ruling R3: filterForChip returns null when the tag isn't in the picks; callers hide Share — never widen a share silently — cost if wrong: none.
+- Ruling R4: defaultListTitle clamps to 80 characters (whole code points) so a default title is always valid — cost if wrong: none.
+Task 1: fix round 1 dispatched (resume implementer)
+Task 1: fix round 1 DONE 790448b (core 166; RED 13 failed shown)
+Task 1: fix round 1/5 (4 addressed, 1 new Important: lower-casing moved before NFKD drops NFKD-produced capitals e.g. Pizza™ → pizza; + NUL row not reproducible in SQL; trim/C1 parity) ; commits 3f5c3d6..790448b
+- Ruling R5: slug pipeline = fold (both cases in the map) → NFKD → strip U+0300–U+036F → ASCII lower-case → drop apostrophes → replace → trim/cut; only the U+0300–U+036F mark range is stripped (SQL can mirror a fixed range; \p{M} it can't) — cost if wrong: rare marks outside that range become '-'.
+- Ruling R6: cityKey checks use ASCII whitespace only for the blank-name test and refuse C0, DEL and C1 (U+0080–U+009F) controls; the NUL row becomes \u0001 — so SQL can mirror them exactly — cost if wrong: none.
+Task 1: fix round 2 dispatched (resume implementer)
+Task 1: fix round 2 DONE 4efbb55 (core 172; RED 4 failed shown)
+Task 1: fix round 2/5 (4 addressed, 0 open; reviewer reproduced the whole case table in SQL); commits 790448b..4efbb55
+Task 1: complete (commits 58b1a8d..4efbb55, review clean)
+Task 1: minor (deferred): core NFKD (ICU) vs Postgres normalize() could differ on newer Unicode characters
+- Ruling R7: Task 2's `_list_slug_base` uses the R5 pipeline in SQL (translate/replace fold, normalize NFKD, strip U+0300–U+036F, ASCII lower, drop ' ‘ ’ ʼ, runs → '-', btrim, 50/51 cut, <3 → list), NOT extensions.unaccent as the plan's Task 2 text says — unaccent diverges from core — cost if wrong: none.
+Task 2: dispatched (base 4efbb55, sonnet)
+Task 2: implementer DONE 3232193 (pgTAP 22 files, shared_lists 140; api unit 257; integration all)
+Task 2: review (opus) spec ✅ quality Approved; 8 Minor (helper privilege pins; constraint name in test; no-op writes bump updated_at; note trim ASCII-only; unreachable fallback error/comment; private slug 16-bit guessable; spec §5.3 wording incomplete; unit tests not RED-first)
+- Ruling R8: private owners' slug endings become 8 hex from extensions.gen_random_bytes (32 bits), not 4 from random() — Decision 1 promises "can't be guessed" and 16 bits is enumerable — cost if wrong: longer private links (e.g. priyas-vancouver-3f9a1c2e).
+- Ruling R9: minors 1–5 and 7 plus R8 go in one minor-only fix round as a NEW migration (Task 2's is pushed); controller verifies via the RED/GREEN evidence (Phase 4 precedent) — cost if wrong: a missed minor regression caught by the final review.
+- Ruling R10: account deletion frees slugs (owner_id on delete cascade) → known-gaps under Phase 7 — cost if wrong: none now.
+Task 2: complete (commits 4efbb55..3232193, review clean); minor fix round dispatched (resume implementer)
+Task 2: minor fix round DONE 4a32eae (pgTAP 1406 / shared_lists 149; RED 5/149 shown) — controller-verified via evidence (R9); pushed
+Task 3: dispatched (base 4a32eae, sonnet)
+Task 3: implementer DONE_WITH_CONCERNS 50a0cc5 (shared_list_reads 101, api unit 262, integration 69; pgTAP not RED-first)
+Task 3: review (opus) → Needs fixes: I1 mask_place test vacuous (seed places have created_by null); I2 block "either way" only tests viewer-is-blocked
+- Ruling R11: search_shared_lists excludes flagged owners except for the owner themself — matches Phase 5 Discover (flagged hidden even from followers) — cost if wrong: followers of a flagged account can't find its lists by search (links still work).
+Task 3: minor (deferred): search_shared_lists scans every active list per query, no index, no query-length cap (fine at MVP scale)
+Task 3: fix round 1 dispatched (resume implementer)
+Task 3: fix round 1 DONE fc316bd (shared_list_reads 110; RED shown for R11)
+Task 3: fix round 1/5 (4 addressed, 0 open); commits 50a0cc5..fc316bd
+Task 3: complete (commits 4a32eae..fc316bd, review clean)
+Task 3: minor (deferred): masked-place test covers 4 of 6 mask_place fields
+- Ruling R12: a flagged owner's active list still opens by link for anyone (flagging hides from search, Discover and counts, not from people the owner sent a link to) — "anyone with the link" — cost if wrong: one predicate in _visible_list.
+Task 4: dispatched (base fc316bd, sonnet)
+Task 4: implementer DONE_WITH_CONCERNS 44a5ff5 (mobile 1203; only You tests RED-first; /lists arrives in T5)
+Task 4: review (opus) → spec ❌ (weight 800 rendered as 700 in 3 places; no-location scan misses new files) + Important: RestaurantGroup can't express per-row openability (Task 6 needs can_open) 
+- Ruling R13: before the first share the link preview shows no Live pill (it is a preview; the server may add -2 or a private ending); after sharing it shows the real link with Live — Review Focus 3 "preview matches server" can't hold for clashes/private owners — cost if wrong: small visual change.
+- Ruling R14: Copy/Send stay disabled until the owner's lists have loaded (a failed load counts as loaded with none), so a re-share never silently renames an existing list to a default title — cost if wrong: a brief disabled state.
+Task 4: fix round 1 dispatched (resume implementer; folds minors 1,3,4,5,6,8)
+Task 4: fix round 1 DONE b4a9eb6 (mobile 1236; RED 18 shown)
+Task 4: fix round 1/5 (11 addressed, 0 open); commits 44a5ff5..b4a9eb6
+Task 4: complete (commits fc316bd..b4a9eb6, review clean)
+Task 4: minor (deferred): you.test.tsx pull-to-refresh emits 9 act() warnings (pre-Phase 6, you.tsx:80-90)
+Task 5: dispatched (base b4a9eb6, sonnet)
+Task 5: interrupted by usage limit + container restart (tree clean); resumed same implementer 2026-12-06
+Phase 5 merged to main by fast-forward (59fe618..cd5864b) on Josie's OK 2026-12-06 ("continue on and merge phase 5"); phase-6-sharing already contains main, so no rebase needed.
+- Ruling R15: update CLAUDE.md "Current status" (Phase 5 merged 2026-12-06) on phase-6-sharing after Task 5 commits, not on main directly — avoids a second push to main and a working-tree clash with the running builder — cost if wrong: main's CLAUDE.md says "not merged" until Phase 6 merges.
+Task 5: implementer DONE be1a571 (mobile 1256; RED missing module); CLAUDE.md status commit 6d8dfb9
+Task 5: review (opus) → Needs fixes: ViewToggle doesn't match MyList board (shared with T6); edit Save double-submit (state-only guard); getMyLists failure swallowed (links vanish, wrong empty state)
+- Ruling R16: new copy `No picks match yet.` (Your list empty) and reusing `This list isn’t available.` for an unknown id on the edit screen (with Back, not Try again) — added to Decisions for Josie in Task 9 — cost if wrong: copy tweak.
+Task 5: fix round 1 dispatched (resume implementer; folds minors)
+Task 5: fix round 1 DONE 4f18ae2 (mobile 1263; RED 7 shown)
+Task 5: fix round 1/5 (8 addressed, 1 open: double-submit test doesn't exercise the ref; new: 48.5% grid cell wraps under ~374 pt [Important], header Share active on bad link [Minor]); commits 6d8dfb9..4f18ae2
+- Ruling R17: the double-submit test must call the captured onPress twice inside one act with a deferred update promise (fails without the ref) — a test that can't fail proves nothing — cost if wrong: one test file.
+Task 5: fix round 2 dispatched (resume implementer)
+Task 5: fix round 2 DONE cf49e13 (mobile 1264; grid + double-submit tests RED first)
+Task 5: fix round 2/5 (3 addressed, 0 open); commits 4f18ae2..cf49e13
+Task 5: complete (commits b4a9eb6..cf49e13 excl. controller 6d8dfb9, review clean)
+Task 6: dispatched (base cf49e13, sonnet)
+Task 6: implementer DONE_WITH_CONCERNS cf49392 (mobile 1299; RED missing module)
+Task 6: review (opus) → Needs fixes: slug not validated before the request (%00 → error state); Back dead on a cold link open; owner view stale after Edit list
+- Ruling R18: the owner's own list shows no save bookmark on their own dishes (saving your own pick is meaningless) — cost if wrong: one condition.
+- Ruling R19: Map view on a shared list shows only the toggle and the map (no header/note) so the map fills the screen — implementer call, accepted — listed for Josie — cost if wrong: layout tweak.
+- Ruling R20: directions failure reuses the friendly `unknown` copy (no new string) — cost if wrong: none.
+Task 6: fix round 1 dispatched (resume implementer; folds minors)
+Task 6: fix round 1 DONE b45195d (mobile 1307; RED by stash, 8 failing)
+Task 6: fix round 1/5 (9 addressed, 0 open); commits cf49392..b45195d
+Task 6: complete (commits cf49e13..b45195d, review clean)
+Task 6: minor (deferred, fix before merge): SharedListHeader by-line→title gap 6 vs board 14 (wrap title+meta in a gap-6 view); meta row gap 10 vs 8; note text colour bone vs board #E6DFD5 (token honorable?); Turn link on ghost vs "outline"
+Task 6: minor (deferred): failed reload on focus is silent (stale list stays); reload also fires returning from pick/profile; pins not re-framed after edit (fitKey = slug)
+Task 7: dispatched (base b45195d, sonnet)
+Task 7: implementer DONE_WITH_CONCERNS d17d42d (web unit 38, e2e 24/24; RED shown). CTAs inert until Task 8 (expected)
