@@ -121,3 +121,22 @@ Task 8: fix round 1/5 (11 addressed, 0 open; commits 728622c..778a25f)
 Task 8: complete (commits 8176d83..778a25f, review clean)
 Task 8: minor (deferred): owner's failed re-read falls back to the anonymous owner flag (owner sees Save/Follow on own list); I2 focus effect also steals focus after a failed Resend; no e2e for focus returning to the opener
 Task 9: dispatched (base 778a25f, sonnet)
+Task 9: implementer DONE eb643f4 (all local checks green: db:test 1517, core 174, api 262, web 58, mobile 1305, integration 69, e2e 42; device steps pending an idle Mac)
+Task 9: review (opus) spec ✅ quality Approved; 0 Critical/Important
+Task 9: complete (commits 778a25f..eb643f4, review clean)
+Task 9: minor (deferred, fix before merge): needs-from-josie row 38 (Decision 1) drops "its rows don't open picks for people it hasn't approved"; row 40 drops "Mixed case works"; row 62 (R22) says "the web doesn't know who you are" (now: page loads as a visitor); row 58 duplicates row 54's string; row 54 says "Phase 6" twice; row 36c (`Share these` hidden until Phase 6) is out of date; known-gaps R10 slug item belongs in the new "Phase 7: sharing and safety" section; build log carries a scratchpad path
+Final review: dispatched (opus, cd5864b..eb643f4)
+CI green at eb643f4 (checks, backend). Final review interrupted by usage limit; container restarted; resuming reviewer 2026-12-06 17:10 UTC
+Final review (opus): Ready with fixes; 0 Critical/Important; 4 Minor (save_list via fields vs spec §4; owner can share a turned-off link in the app; "updated" line ignores removals; AASA pattern covers /preview). Triage: fix before merge L85 (except outline), L104, L105, L126; can wait L29, L43 (→known-gaps), L48, L59, L86, L106, L114, L120.
+- Ruling R28: Save all stores the via pick/owner only when the saver can see the owner (new migration), following spec §4 rather than amending the spec — cost if wrong: one migration.
+- Ruling R29: "Turn link on" stays on the ghost button — no board for it and no outline variant exists — cost if wrong: a style tweak.
+- Ruling R30: the final fix wave folds all four final-review Minors (Minor 3 as a known-gaps line only) plus the fix-before-merge deferred items — cost if wrong: none.
+Final fix wave: dispatched (sonnet, base eb643f4; final-fix-wave.md)
+Final fix wave DONE 708da4c..16624d2 (db:test 1522, web 59, mobile 1305, e2e 42; title fix no RED, PNG checked); re-review dispatched (opus)
+Final fix wave re-review (opus): A–F all addressed, 0 Critical/Important; 4 new Minor
+- Parked — SharedListHeader note keeps marginTop 8 under head gap 14 (title→note 22 vs board 14) — Ruling: real, cosmetic, one line; no second fix wave per process; listed for Josie as a pre-merge touch-up — cost if wrong: 8 pt extra space above a list note.
+- Parked — needs-from-josie row 58 points at row 54 for strings that are in rows 46/54 — Ruling: real docs wording; flagged in the final report so Josie isn't misled — cost if wrong: a confusing row.
+- Parked — needs-from-josie row 36c says `Share these` opens the Share hub on First landing (it opens Share a list with the chip's filter, on You and the profile map) — Ruling: same as above — cost if wrong: a confusing row.
+- Parked — spec §5.3 reads as if Android App Links also exclude /preview (only the Apple file does) — Ruling: wording only; image fetches aren't navigations — cost if wrong: none.
+Final review: out-of-scope (deferred): spec §4 saves row still says "only through save_dish / unsave_dish" (save_list writes saves since Task 3); ops runbook's first save_list bullet still states the old via rule (amended by the next bullet)
+Phase 6 finished 2026-12-06: whole-branch review and its fix wave done, branch pushed. Waiting on Josie's OK to merge into main. Device checks pending an idle Mac.
