@@ -13,7 +13,14 @@ export function appleAppSiteAssociation() {
   return {
     applinks: {
       details: [
-        { appIDs: [APPLE_APP_ID], components: [{ '/': '/l/*', comment: 'Shared lists' }] },
+        {
+          appIDs: [APPLE_APP_ID],
+          components: [
+            // `*` also matches slashes, so keep the preview image (/l/<slug>/preview) on the web.
+            { '/': '/l/*/*', exclude: true, comment: 'The preview image stays on the web' },
+            { '/': '/l/*', comment: 'Shared lists' },
+          ],
+        },
       ],
     },
   };

@@ -14,11 +14,17 @@ describe('app links', () => {
     expect(ANDROID_CERT_SHA256).toBe(Array(32).fill('00').join(':'));
   });
 
-  it('serves the Apple association for /l/*', () => {
+  it('serves the Apple association for /l/* but not the preview image', () => {
     expect(appleAppSiteAssociation()).toEqual({
       applinks: {
         details: [
-          { appIDs: [APPLE_APP_ID], components: [{ '/': '/l/*', comment: 'Shared lists' }] },
+          {
+            appIDs: [APPLE_APP_ID],
+            components: [
+              { '/': '/l/*/*', exclude: true, comment: 'The preview image stays on the web' },
+              { '/': '/l/*', comment: 'Shared lists' },
+            ],
+          },
         ],
       },
     });

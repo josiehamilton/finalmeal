@@ -187,7 +187,12 @@ test.describe('app-link files', () => {
     const response = await request.get('/.well-known/apple-app-site-association', { maxRedirects: 0 });
     expect(response.status()).toBe(200);
     expect(response.headers()['content-type']).toContain('application/json');
-    expect(JSON.stringify(await response.json())).toContain('/l/*');
+    const body = JSON.stringify(await response.json());
+    expect(body).toContain('/l/*');
+    // The preview image (/l/<slug>/preview) is excluded, and the exclusion comes first.
+    expect(body.indexOf('"/l/*/*"')).toBeGreaterThan(-1);
+    expect(body.indexOf('"/l/*/*"')).toBeLessThan(body.indexOf('"/l/*"'));
+    expect(body).toContain('"exclude":true');
   });
 
   test('serves the Android asset links', async ({ request }) => {
