@@ -18,7 +18,7 @@ import { preparePickPhoto } from '../../../../../src/lib/prepare-pick-photo';
 import { getSupabase } from '../../../../../src/lib/supabase';
 import { useBlockBack, useBlockSwipeBack } from '../../../../../src/lib/use-block-back';
 import type { AddDishDraft } from '../../../../../src/state/add-dish';
-import { personalKey, useAddDish } from '../../../../../src/state/add-dish';
+import { chosenTagNames, personalKey, useAddDish } from '../../../../../src/state/add-dish';
 import { announcePicksChanged } from '../../../../../src/state/pick-changes';
 
 /** Whether the draft differs from the saved pick in its note, photo or tags. */
@@ -41,6 +41,7 @@ export default function EditPick() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { draft, dispatch } = useAddDish();
+  const chosenTags = chosenTagNames(draft);
   const [pick, setPick] = useState<Pick | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [missing, setMissing] = useState(false);
@@ -178,14 +179,20 @@ export default function EditPick() {
           ) : (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Add tags"
+              accessibilityLabel={
+                chosenTags.length > 0 ? `Add tags, chosen: ${chosenTags.join(', ')}` : 'Add tags'
+              }
               onPress={() => setTagsOpen(true)}
               style={styles.addTags}
             >
               <Icon name="tag" size={20} color={colors.emberGlow} />
               <View style={styles.addTagsText}>
                 <Text style={styles.addTagsTitle}>Add tags</Text>
-                <Text style={styles.addTagsSub}>Optional · food type, dietary, your own</Text>
+                <Text style={styles.addTagsSub} numberOfLines={1}>
+                  {chosenTags.length > 0
+                    ? chosenTags.join(' · ')
+                    : 'Optional · food type, dietary, your own'}
+                </Text>
               </View>
               <Icon name="plus" size={18} color={colors.smoke} />
             </Pressable>

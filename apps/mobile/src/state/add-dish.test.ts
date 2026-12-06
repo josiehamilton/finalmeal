@@ -221,6 +221,11 @@ describe('chosenTagNames', () => {
     expect(chosenTagNames(draft)).toEqual(['Ramen', 'Noodles', 'Vegan', 'Halal', 'Rainy day', 'Date night']);
   });
 
+  it('never drops a global tag that is not food type, whatever its kind', () => {
+    const draft: AddDishDraft = { ...initialDraft, tags: [tag('personal', 'Odd')] };
+    expect(chosenTagNames(draft)).toEqual(['Odd']);
+  });
+
   it('is harmless with duplicates', () => {
     const draft: AddDishDraft = { ...initialDraft, tags: [tag('food_type', 'Ramen')], personalTags: ['Ramen'] };
     expect(chosenTagNames(draft)).toEqual(['Ramen', 'Ramen']);

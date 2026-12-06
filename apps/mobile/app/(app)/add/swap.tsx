@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ApiError, friendlyMessage, getMyPicks, getPick, promotePick } from '@finalmeal/api';
@@ -31,7 +31,11 @@ interface Incoming {
  */
 export default function Swap() {
   const router = useRouter();
-  const { promote, from, replace: replaceParam } = useLocalSearchParams<{ promote?: string; from?: string; replace?: string }>();
+  const {
+    promote,
+    from,
+    replace: replaceParam,
+  } = useLocalSearchParams<{ promote?: string; from?: string; replace?: string }>();
   const { draft } = useAddDish();
   const { busy: saving, save } = useSavePick();
   const [promoting, setPromoting] = useState(false);
@@ -70,18 +74,29 @@ export default function Swap() {
       : null;
   const chosen = finals.find((p) => p.slot === slot) ?? null;
 
+  /** True while the replace question is open, so a second tap does not open a second alert. */
+  const asking = useRef(false);
+  async function ask(pick: Pick) {
+    asking.current = true;
+    try {
+      return await askReplaceOnPromote(pick, draft);
+    } finally {
+      asking.current = false;
+    }
+  }
+
   async function replace() {
-    if (!chosen || busy || slot === null) return;
-    setError(null);
-    setPromotable(null);
+    if (!chosen || busy || slot === null || asking.current) return;
     if (promote) {
       // Add may already have asked (replace=1|0); otherwise ask here, once, before promoting.
       let answer: { replace: boolean; asked: boolean } | null = {
         replace: replaceParam === '1',
         asked: replaceParam !== undefined,
       };
-      if (promoted && replaceParam === undefined) answer = await askReplaceOnPromote(promoted, draft);
+      if (promoted && replaceParam === undefined) answer = await ask(promoted);
       if (answer === null) return;
+      setError(null);
+      setPromotable(null);
       setPromoting(true);
       try {
         // Reached from pick detail (an empty draft: the merge does nothing) or from Add's
@@ -97,6 +112,8 @@ export default function Swap() {
       }
       return;
     }
+    setError(null);
+    setPromotable(null);
     const outcome = await save(draft, slot);
     if (!outcome) return;
     if (outcome.status === 'saved') {
@@ -118,8 +135,8 @@ export default function Swap() {
 
   /** The dish is already an honorable pick: make that one the Final Meal pick in the chosen slot. */
   async function promoteExisting() {
-    if (!promotable || slot === null || busy) return;
-    const answer = await askReplaceOnPromote(promotable, draft);
+    if (!promotable || slot === null || busy || asking.current) return;
+    const answer = await ask(promotable);
     if (answer === null) return;
     setError(null);
     setPromoting(true);

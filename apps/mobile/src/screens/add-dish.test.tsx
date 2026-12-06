@@ -482,7 +482,16 @@ describe('Add a dish form', () => {
           expect(alertSpy.mock.calls[0]![0]).toBe('Use your new photo?');
           expect(
             (alertSpy.mock.calls[0]![2] as { text: string }[]).map((b) => b.text),
-          ).toEqual(['Keep the old one', 'Use the new one', 'Cancel']);
+          ).toEqual(['Cancel', 'Keep the old one', 'Use the new one']);
+        });
+
+        it('ignores a second press while the question is open', async () => {
+          await pressPromote(withOld());
+          await fireEvent.press(
+            screen.getByRole('button', { name: 'Make it a Final Meal instead' }),
+          );
+          await settle();
+          expect(alertSpy).toHaveBeenCalledTimes(1);
         });
 
         it('does not ask when nothing conflicts', async () => {

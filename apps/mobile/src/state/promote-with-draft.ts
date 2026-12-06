@@ -60,9 +60,10 @@ export function askReplaceOnPromote(
       copy.title,
       copy.message,
       [
+        // Cancel first, so on Android it is not the main (rightmost) button.
+        { text: copy.cancel, style: 'cancel', onPress: () => resolve(null) },
         { text: copy.keep, onPress: () => resolve({ replace: false, asked: true }) },
         { text: copy.use, onPress: () => resolve({ replace: true, asked: true }) },
-        { text: copy.cancel, style: 'cancel', onPress: () => resolve(null) },
       ],
       { cancelable: true, onDismiss: () => resolve(null) },
     );

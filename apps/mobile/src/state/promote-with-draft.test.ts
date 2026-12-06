@@ -1,3 +1,4 @@
+import { Alert } from 'react-native';
 import { ApiError, promotePick, updatePick } from '@finalmeal/api';
 import type { Tag } from '@finalmeal/api';
 import { preparePickPhoto } from '../lib/prepare-pick-photo';
@@ -5,7 +6,12 @@ import { PLACE, RAMEN, VEGAN } from '../test-support/add-dish';
 import { makePick } from '../test-support/picks';
 import { initialDraft } from './add-dish';
 import type { AddDishDraft } from './add-dish';
-import { promoteAlertCopy, promoteConflict, promoteWithDraft } from './promote-with-draft';
+import {
+  askReplaceOnPromote,
+  promoteAlertCopy,
+  promoteConflict,
+  promoteWithDraft,
+} from './promote-with-draft';
 
 jest.mock('@finalmeal/api', () => ({
   ...jest.requireActual('@finalmeal/api'),
@@ -225,5 +231,38 @@ describe('promoteWithDraft with replace', () => {
       'h9',
       expect.objectContaining({ note: 'New words', photo: BYTES }),
     );
+  });
+});
+
+describe('promoteWithDraft with replace and a photo that cannot be prepared', () => {
+  it('still replaces the note, reports photoFailed and sends no photo', async () => {
+    jest.resetAllMocks();
+    mockPromote.mockResolvedValue(makePick());
+    mockUpdate.mockResolvedValue(makePick());
+    mockPrepare.mockRejectedValue(new Error('resize failed'));
+    const result = await promoteWithDraft(
+      existing({ note: 'Mine', photoUrl: 'https://x/old.jpg' }),
+      draft({ note: 'New words', photoUri: 'file:///new.jpg' }),
+      undefined,
+      { replace: true },
+    );
+    expect(result).toEqual({ photoFailed: true });
+    expect(mockUpdate).toHaveBeenCalledTimes(1);
+    const patch = mockUpdate.mock.calls[0]![2];
+    expect(patch).toEqual({ tagIds: [], personalTags: [], note: 'New words' });
+    expect(patch).not.toHaveProperty('photo');
+  });
+});
+
+describe('promoteAlertButtons', () => {
+  it('puts Cancel first so it is not the main button on Android', async () => {
+    const spy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    void askReplaceOnPromote(
+      existing({ note: 'Mine', photoUrl: 'https://x/old.jpg' }),
+      draft({ note: 'New', photoUri: 'file:///n.jpg' }),
+    );
+    const buttons = spy.mock.calls[0]![2] as { text: string }[];
+    expect(buttons.map((b) => b.text)).toEqual(['Cancel', 'Keep the old ones', 'Use the new ones']);
+    spy.mockRestore();
   });
 });

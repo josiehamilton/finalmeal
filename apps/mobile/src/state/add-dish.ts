@@ -112,11 +112,15 @@ export function addDishReducer(state: AddDishDraft, action: AddDishAction): AddD
   }
 }
 
-/** The chosen tags' names for the folded "Add tags" row: food type, then dietary, then personal, each in the order chosen. */
+/**
+ * The chosen tags' names for the folded "Add tags" row: food type, then the other global tags
+ * (dietary), then personal, each in the order chosen. `tags` holds the global tags; personal ones
+ * are in `personalTags`.
+ */
 export function chosenTagNames(draft: AddDishDraft): string[] {
   return [
     ...draft.tags.filter((t) => t.kind === 'food_type').map((t) => t.name),
-    ...draft.tags.filter((t) => t.kind === 'dietary').map((t) => t.name),
+    ...draft.tags.filter((t) => t.kind !== 'food_type').map((t) => t.name),
     ...draft.personalTags,
   ];
 }

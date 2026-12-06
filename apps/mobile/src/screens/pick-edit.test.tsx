@@ -146,6 +146,25 @@ describe('Edit pick', () => {
     });
   });
 
+  describe('the folded Add tags row', () => {
+    it('lists the chosen tags once the section is hidden', async () => {
+      await show();
+      await fireEvent.press(screen.getByRole('button', { name: 'Hide' }));
+      expect(screen.getByText('Ramen · Rainy day')).toBeOnTheScreen();
+      expect(screen.getByText('Ramen · Rainy day').props.numberOfLines).toBe(1);
+      expect(
+        screen.getByRole('button', { name: 'Add tags, chosen: Ramen, Rainy day' }),
+      ).toBeOnTheScreen();
+    });
+
+    it('keeps the hint when the pick has no tags', async () => {
+      jest.mocked(getMyPicks).mockResolvedValue([makePick({ note: 'Great broth.' })]);
+      await show();
+      expect(screen.getByText('Optional · food type, dietary, your own')).toBeOnTheScreen();
+      expect(screen.getByRole('button', { name: 'Add tags' })).toBeOnTheScreen();
+    });
+  });
+
   describe('Save', () => {
     it('is off until something changes', async () => {
       await show();

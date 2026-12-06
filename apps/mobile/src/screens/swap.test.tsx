@@ -343,6 +343,13 @@ describe('Swap', () => {
         expect(mockPromote).not.toHaveBeenCalled();
       });
 
+      it('ignores a second press while the question is open', async () => {
+        await pressPromote();
+        await fireEvent.press(screen.getByRole('button', { name: 'Make it a Final Meal instead' }));
+        await settle();
+        expect(alertSpy).toHaveBeenCalledTimes(1);
+      });
+
       it('promotes nothing on Cancel', async () => {
         await pressPromote();
         await choose('Cancel');
@@ -580,6 +587,44 @@ describe('Swap', () => {
           'h1',
           expect.objectContaining({ note: 'New', photo: expect.any(ArrayBuffer) }),
         );
+      });
+
+      it('promotes nothing on Cancel', async () => {
+        await render(withDraft(<Swap />, entered));
+        await settle();
+        await replaceDish2();
+        const buttons = alertSpy.mock.calls[0]![2] as { text: string; onPress?: () => void }[];
+        await act(async () => buttons.find((b) => b.text === 'Cancel')!.onPress?.());
+        await settle();
+        expect(mockPromote).not.toHaveBeenCalled();
+        expect(mockUpdate).not.toHaveBeenCalled();
+        expect(mockRouter.dismissTo).not.toHaveBeenCalled();
+      });
+
+      it('leaves a showing error as it was after Cancel', async () => {
+        mockPromote.mockRejectedValueOnce(new ApiError('gone', 'pick_not_found'));
+        await render(withDraft(<Swap />, entered));
+        await settle();
+        await replaceDish2();
+        const first = alertSpy.mock.calls[0]![2] as { text: string; onPress?: () => void }[];
+        await act(async () => first.find((b) => b.text === 'Keep the old ones')!.onPress?.());
+        await settle();
+        expect(screen.getByText('That pick isn’t there any more.')).toBeOnTheScreen();
+        await fireEvent.press(screen.getByRole('button', { name: 'Replace Dish 2' }));
+        await settle();
+        const second = alertSpy.mock.calls[1]![2] as { text: string; onPress?: () => void }[];
+        await act(async () => second.find((b) => b.text === 'Cancel')!.onPress?.());
+        await settle();
+        expect(screen.getByText('That pick isn’t there any more.')).toBeOnTheScreen();
+      });
+
+      it('ignores a second press of Replace while the question is open', async () => {
+        await render(withDraft(<Swap />, entered));
+        await settle();
+        await replaceDish2();
+        await fireEvent.press(screen.getByRole('button', { name: 'Replace Dish 2' }));
+        await settle();
+        expect(alertSpy).toHaveBeenCalledTimes(1);
       });
 
       it('does not ask again when Add already asked (replace param)', async () => {

@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ApiError, friendlyMessage, getMyPicks, getPick } from '@finalmeal/api';
@@ -111,10 +111,19 @@ export default function AddDish() {
     }
   }
 
+  /** True while the replace question is open, so a second tap does not open a second alert. */
+  const asking = useRef(false);
+
   async function promote() {
-    if (!promotable || busy) return;
+    if (!promotable || busy || asking.current) return;
     // Ask before anything happens when the new photo or note would land on top of the old ones.
-    const answer = await askReplaceOnPromote(promotable, draft);
+    asking.current = true;
+    let answer: Awaited<ReturnType<typeof askReplaceOnPromote>>;
+    try {
+      answer = await askReplaceOnPromote(promotable, draft);
+    } finally {
+      asking.current = false;
+    }
     if (answer === null) return;
     setPromoting(true);
     setError(null);
