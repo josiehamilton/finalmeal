@@ -438,8 +438,8 @@ def vis_cards(sel):
         on = key == sel
         dot = '<span style="width: 10px; height: 10px; border-radius: 50%; background: ' + EMBER_T + '"></span>' if on else ''
         bullets = ''.join(f'<li style="display: flex; gap: 8px; font-size: 13px; line-height: 1.45; color: {MUTED}">{icon("check", 15, EMBER_T if on else DIM, 2.25)}<span>{l}</span></li>' for l in lines)
-        return f'<label style="display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 18px; border: {"1.5px solid " + EMBER_T if on else "1px solid " + LINE2}; background: {"rgba(192,75,40,0.14)" if on else SURF}; cursor: pointer"><input class="sr" type="radio" name="vis" {"checked" if on else ""}><span style="display: flex; align-items: center; gap: 10px"><span style="width: 36px; height: 36px; border-radius: 50%; background: {SURF2}; display: flex; align-items: center; justify-content: center; color: {TEXT}">{icon(ic, 18)}</span><span style="flex: 1; font-size: 17px; font-weight: 700">{title}</span><span aria-hidden="true" style="width: 22px; height: 22px; border-radius: 50%; border: 2px solid {EMBER_T if on else LINE2}; display: flex; align-items: center; justify-content: center">{dot}</span></span><ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px">{bullets}</ul></label>'
-    return '<div role="radiogroup" aria-label="Profile visibility" style="display: flex; flex-direction: column; gap: 12px">' + card('pub', 'users', 'Public', ['Your name shows on your picks on Discover and nearby lists', 'Anyone can open your profile and follow you']) + card('priv', 'lock', 'Private', ['Your picks still help the map, but show without your name', 'Nobody can open your profile from Discover', 'Lists you share by link still show you']) + '</div>'
+        return f'<label style="display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: 18px; border: {"1.5px solid " + EMBER_T if on else "1px solid " + LINE2}; background: {"rgba(192,75,40,0.14)" if on else SURF}; cursor: pointer"><input class="sr" type="radio" name="vis" {"checked" if on else ""}><span style="display: flex; align-items: center; gap: 10px"><span style="width: 36px; height: 36px; border-radius: 50%; background: {SURF2}; display: flex; align-items: center; justify-content: center; color: {TEXT}">{icon(ic, 18)}</span><span style="flex: 1; font-size: 17px; font-weight: 700">{title}</span><span aria-hidden="true" style="width: 22px; height: 22px; border-radius: 50%; border: 2px solid {EMBER_T if on else LINE2}; display: flex; align-items: center; justify-content: center">{dot}</span></span><ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 5px">{bullets}</ul></label>'
+    return '<div role="radiogroup" aria-label="Profile visibility" style="display: flex; flex-direction: column; gap: 10px">' + card('pub', 'users', 'Public', ['Anyone can see your profile, picks and lists', 'People can follow you straight away']) + card('priv', 'lock', 'Private', ['People can still find you by name', 'Your picks, lists and home city are only for followers you approve', 'Your picks still help the map, without your name', 'Lists you share by link still show you']) + '</div>'
 
 
 out('OnbPhoto.dc.html', onb('Profile photo', 6, 'OnbLocation.dc.html', 'OnbFirstPick.dc.html', 'Put a face to the plate.', 'Optional, but people follow faces.',
@@ -1137,9 +1137,9 @@ out('NotificationSettings.dc.html', screen('Notification settings', topbar('Noti
 </div></div>'''))
 
 out('Privacy.dc.html', screen('Privacy and safety', topbar('Privacy & safety', 'Settings.dc.html') + f'''
-<div style="flex: 1; display: flex; flex-direction: column; gap: 16px; padding: 4px 20px 0">
+<div style="flex: 1; display: flex; flex-direction: column; gap: 12px; padding: 4px 20px 0">
 <div style="display: flex; flex-direction: column; gap: 10px">{label("Profile visibility")}{vis_cards("pub")}<p style="margin: 0; font-size: 13px; color: {DIM}">Everyone starts public.</p></div>
-<div>{toggle("Show my home city", "", True)}</div>
+<div>{toggle("Show my home city", "Shown on your profile.", True)}</div>
 {sgroup("Safety", srow("users", "Blocked accounts", HASH, "0") + srow("eye", "Muted words"))}
 {sgroup("Your data", srow("download", "Download my data") + srow("trash", "Delete account", HASH, danger=True))}
 </div>'''))

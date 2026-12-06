@@ -22,7 +22,6 @@ A running list, newest needs added as they come up. Nothing here blocks today's 
 | # | What | Needed by |
 |---|---|---|
 | 10 | **Final app icon and splash image.** The app uses a placeholder ember skull for now. Give Claude the source art and it re-runs `pnpm brand:assets`. | Phase 8 |
-| 11 | **Canvas update for the Privacy screen.** Josie said yes on 2026-12-05; Claude is updating the board. | Any time |
 
 ## Decisions
 
@@ -35,6 +34,7 @@ A running list, newest needs added as they come up. Nothing here blocks today's 
 
 ## Done
 
+- 2026-12-05: Canvas Privacy board (11) updated to the newer privacy rule, matching the app: Public "Anyone can see your profile, picks and lists" / "People can follow you straight away"; Private "People can still find you by name", "Your picks, lists and home city are only for followers you approve", "Your picks still help the map, without your name", "Lists you share by link still show you"; the home city switch says "Shown on your profile."
 - 2026-12-05: Decisions reviewed with Josie, one by one. Kept as built: 14 (cloud sessions install the project themselves), 15 ("All five seats taken"), 18 (daily spot-limit copy), 19 (You tab filters; More filters, per-row Promote and the group chevron wait until after launch), 20 (Phase 4 feed and privacy rules), 21 and 24 (Saved tab; saves from removed or private picks stay, without the photo), 22, 23, 25 and 26 (Follow buttons ember everywhere and the new empty-state copy), 27a–27f and 33a–33b (how Discover works), 28–31 and 37 (Discover details, including the × close button), 34a and 35a (search taps; pin counts are everyone trusted, not just the filter), 34b ("Suggested for you" reasons wait until after launch), 35b and 36a–36d (List view, profile and Saved maps, new copy), and 38 (Overture data choices). Food trucks from Overture that have a usual spot get a map pin; trucks added by hand still never do. Geocoding provider (32): Geoapify. Changing: 16 and 17 (see above). Still open on purpose: 12 (ads) and 13 (remove-ads pricing), after the MVP.
 - 2026-12-05: Restaurant data: switched from Foursquare to Overture Maps (no account or token needed). Foursquare's developer terms treated the data as confidential and let Foursquare use our name in marketing; Overture's licences don't.
 - 2026-12-05: Domain bought: **finalmeal.app** (registered at Cloudflare, which also runs its DNS). The code still uses the placeholder `finalmeal.example` until Phase 6 (sharing) merges; then Claude swaps it in one change. DNS records for the web pages, app links and sign-in email come in Phase 8, with Claude walking Josie through them in Cloudflare. `.app` names only work over HTTPS (browsers enforce it), which the hosting plan already assumes.
