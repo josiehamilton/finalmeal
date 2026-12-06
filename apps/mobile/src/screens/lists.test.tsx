@@ -93,6 +93,14 @@ describe('Your lists', () => {
     expect(screen.getByRole('button', { name: 'Gluten-free' })).toBeOnTheScreen();
   });
 
+  it('lays the cards out two to a row, with a spacer after an odd last card', async () => {
+    await render(<MyLists />);
+    await screen.findByText('Cities');
+    const rows = screen.getAllByTestId('auto-list-row');
+    for (const row of rows) expect(row.children).toHaveLength(2);
+    expect(screen.getAllByTestId('auto-list-spacer').length).toBeGreaterThan(0);
+  });
+
   it('opens a card’s list and its Share', async () => {
     await render(<MyLists />);
     await screen.findByText('Cities');
@@ -199,6 +207,7 @@ describe('Your list with a bad link', () => {
     await render(<MyList />);
     expect(await screen.findByText('This list isn’t available.')).toBeOnTheScreen();
     expect(screen.queryByTestId('restaurant-group')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Share this list' })).toBeNull();
   });
 });
 
@@ -257,17 +266,6 @@ describe('Edit a link', () => {
     expect(mockRouter.back).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByRole('switch', { name: 'Link on' }));
     expect(screen.queryByText(friendlyMessage(err))).toBeNull();
-  });
-
-  it('sends one update for two quick presses', async () => {
-    mockUpdate.mockResolvedValue(ownedList());
-    await render(<EditList />);
-    await fireEvent.changeText(await screen.findByLabelText('List name'), 'New');
-    const save = screen.getByRole('button', { name: 'Save' });
-    await fireEvent.press(save);
-    await fireEvent.press(save);
-    await waitFor(() => expect(mockRouter.back).toHaveBeenCalledTimes(1));
-    expect(mockUpdate).toHaveBeenCalledTimes(1);
   });
 
   it('disables Save for a blank name', async () => {

@@ -68,18 +68,15 @@ export default function MyList() {
     [all, filter],
   );
   const groups = useMemo(() => groupPicksByPlace(matching), [matching]);
-  const tagChips = useMemo(
-    () => rankTagChips(all, draft, VIEW_TAG_CHIPS),
-    [all, draft],
-  );
+  const tagChips = useMemo(() => rankTagChips(all, draft, VIEW_TAG_CHIPS), [all, draft]);
   const chosen = new Set([...draft.foodTypes, ...draft.dietary, ...draft.personal]);
   const finals = matching.filter((p) => p.tier === 'final').length;
   const title = params.title ?? 'Your list';
 
   const share = useCallback(() => {
-    if (!filter) return;
+    if (!base || !filter) return;
     router.push({ pathname: '/share/list', params: { f: encodeListFilter(filter) } });
-  }, [filter, router]);
+  }, [base, filter, router]);
 
   return (
     <SafeAreaView edges={['top']} style={styles.screen}>
@@ -87,15 +84,17 @@ export default function MyList() {
         title=""
         onBack={() => router.back()}
         right={
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Share this list"
-            onPress={share}
-            hitSlop={8}
-            disabled={!filter}
-          >
-            <Icon name="share" size={21} color={colors.bone} />
-          </Pressable>
+          base ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Share this list"
+              onPress={share}
+              hitSlop={8}
+              disabled={!filter}
+            >
+              <Icon name="share" size={21} color={colors.bone} />
+            </Pressable>
+          ) : undefined
         }
       />
       {!base ? (
@@ -193,7 +192,13 @@ export default function MyList() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.night },
-  center: { flex: 1, alignItems: 'stretch', justifyContent: 'center', gap: 20, paddingHorizontal: 32 },
+  center: {
+    flex: 1,
+    alignItems: 'stretch',
+    justifyContent: 'center',
+    gap: 20,
+    paddingHorizontal: 32,
+  },
   problem: { fontFamily: fontFamily.uiMedium, fontSize: 15, color: colors.bone },
   content: { gap: 16, paddingHorizontal: 20, paddingBottom: 24 },
   head: { gap: 4 },
@@ -204,7 +209,12 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     color: colors.dim,
   },
-  title: { fontFamily: fontFamily.display, fontSize: 40, lineHeight: 40 * 1.05, color: colors.bone },
+  title: {
+    fontFamily: fontFamily.display,
+    fontSize: 40,
+    lineHeight: 40 * 1.05,
+    color: colors.bone,
+  },
   counts: { fontFamily: fontFamily.ui, fontSize: 13, color: colors.smoke },
   chips: { flexDirection: 'row', gap: 8, paddingRight: 20 },
   empty: { fontFamily: fontFamily.ui, fontSize: 15, color: colors.smoke },

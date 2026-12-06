@@ -4,7 +4,13 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-nat
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { friendlyMessage, getMyLists, getMyPicks } from '@finalmeal/api';
 import type { OwnedList, Pick } from '@finalmeal/api';
-import { chipOptions, cityKey, encodeListFilter, filterForChip, matchesListFilter } from '@finalmeal/core';
+import {
+  chipOptions,
+  cityKey,
+  encodeListFilter,
+  filterForChip,
+  matchesListFilter,
+} from '@finalmeal/core';
 import type { ChipOption } from '@finalmeal/core';
 import { colors } from '@finalmeal/ui-tokens';
 import { AutoListCard } from '../../../src/components/AutoListCard';
@@ -35,10 +41,7 @@ function buildCard(option: ChipOption, all: readonly Pick[]): Card | null {
     sub = 'Your tag';
   } else {
     const cities = [...new Set(picks.map((p) => cityKey(p.place)))];
-    sub =
-      cities.length === 1
-        ? cityNameFromKey(cities[0]!)
-        : `${cities.length} cities`;
+    sub = cities.length === 1 ? cityNameFromKey(cities[0]!) : `${cities.length} cities`;
   }
   const count = `${picks.length} ${picks.length === 1 ? 'pick' : 'picks'}`;
   return {
@@ -48,6 +51,12 @@ function buildCard(option: ChipOption, all: readonly Pick[]): Card | null {
     sub: `${count} · ${sub}`,
     filterParam: encodeListFilter(filter),
   };
+}
+
+function pairs<T>(items: readonly T[]): [T, ...T[]][] {
+  const out: [T, ...T[]][] = [];
+  for (let i = 0; i < items.length; i += 2) out.push(items.slice(i, i + 2) as [T, ...T[]]);
+  return out;
 }
 
 /** Your lists (the MyLists board): your shared links, then the lists your picks and tags make on their own. */
@@ -161,17 +170,27 @@ export default function MyLists() {
               <View key={section.title} style={styles.section}>
                 <Text style={styles.label}>{section.title}</Text>
                 <View style={styles.grid}>
-                  {section.cards.map((card) => (
-                    <View key={card.key} style={styles.cell}>
-                      <AutoListCard
-                        name={card.option.label}
-                        photos={card.picks.slice(0, 3).map((p) => p.photoUrl)}
-                        sub={card.sub}
-                        onOpen={() => openView(card)}
-                        onShare={() =>
-                          router.push({ pathname: '/share/list', params: { f: card.filterParam } })
-                        }
-                      />
+                  {pairs(section.cards).map((pair) => (
+                    <View key={pair[0].key} style={styles.row} testID="auto-list-row">
+                      {pair.map((card) => (
+                        <View key={card.key} style={styles.cell}>
+                          <AutoListCard
+                            name={card.option.label}
+                            photos={card.picks.slice(0, 3).map((p) => p.photoUrl)}
+                            sub={card.sub}
+                            onOpen={() => openView(card)}
+                            onShare={() =>
+                              router.push({
+                                pathname: '/share/list',
+                                params: { f: card.filterParam },
+                              })
+                            }
+                          />
+                        </View>
+                      ))}
+                      {pair.length === 1 ? (
+                        <View style={styles.cell} testID="auto-list-spacer" />
+                      ) : null}
                     </View>
                   ))}
                 </View>
@@ -199,6 +218,7 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     color: colors.dim,
   },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  cell: { width: '48.5%' },
+  grid: { gap: 10 },
+  row: { flexDirection: 'row', gap: 10 },
+  cell: { flex: 1 },
 });
