@@ -9,7 +9,6 @@ A running list, newest needs added as they come up. Nothing here blocks today's 
 | # | What | Why | Needed by | How |
 |---|---|---|---|---|
 | 1 | **Restaurant data access** (Hugging Face read token, or possibly a free Foursquare portal account instead) | Download the free Foursquare restaurant data. It pulls real Vancouver spots once, then the global import for launch. | Phase 3 (until then the app uses the sample restaurants) | **Wait for Claude to confirm which one.** Foursquare's docs say the data now comes through their own portal, and the Hugging Face copy may be out of date. Claude will check the first time you're both on the Mac. If it's Hugging Face: create a free account at huggingface.co, accept the terms on huggingface.co/datasets/foursquare/fsq-os-places, then Settings → Access Tokens → create a **Read** token, and add `HF_TOKEN=<token>` to `~/Documents/FinalMeal/.env.local` (git ignores this file). |
-| 2 | **A domain name** | Share links (`yourdomain/l/josies-vancouver`), web pages, app links, and the sign-in email sender | Phase 6 (placeholder `finalmeal.example` until then) | Buy one (about $15/year) and tell Claude the name. DNS setup comes later, with Claude's help. |
 | 3 | **Apple Developer Program** ($99/year) | Sign in with Apple, TestFlight, App Store | Phase 8 | Enrol at developer.apple.com with your Apple ID. |
 | 4 | **Google Play Console** ($25 once) | Android testing and the Play Store | Phase 8 | Sign up at play.google.com/console. |
 | 5 | **Supabase account** (cloud) | The production backend (about $25–35/month on Pro) | Phase 8 | Sign up at supabase.com. Claude sets up the project with you. |
@@ -70,6 +69,7 @@ A running list, newest needs added as they come up. Nothing here blocks today's 
 
 ## Done
 
+- 2026-12-05: Domain bought: **finalmeal.app** (registered at Cloudflare, which also runs its DNS). The code still uses the placeholder `finalmeal.example` until Phase 6 (sharing) merges; then Claude swaps it in one change. DNS records for the web pages, app links and sign-in email come in Phase 8, with Claude walking Josie through them in Cloudflare. `.app` names only work over HTTPS (browsers enforce it), which the hosting plan already assumes.
 - 2026-10-27: GitHub repo and sign-in (`gh auth login`).
 - 2026-10-27: Docker Desktop, Android Studio, the iPhone 17 simulator and the Pixel 10 emulator set up.
 - 2026-10-27: Cloud environment set up with the image pre-pull setup script.
