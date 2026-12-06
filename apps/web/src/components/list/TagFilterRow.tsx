@@ -2,15 +2,16 @@ import { CheckIcon } from './icons';
 import styles from './TagFilterRow.module.css';
 
 export interface FilterTag {
-  slug: string;
+  /** `${kind}:${slug}`: slugs are only unique within a kind. */
+  key: string;
   name: string;
 }
 
 interface TagFilterRowProps {
   tags: readonly FilterTag[];
-  /** The chosen tag's slug; null is `All`. */
+  /** The chosen tag's key; null is `All`. */
   selected: string | null;
-  onSelect: (slug: string | null) => void;
+  onSelect: (key: string | null) => void;
 }
 
 /** `All` and up to four tags of the list's dishes: one at a time, filtering the rows on the page. */
@@ -21,10 +22,10 @@ export function TagFilterRow({ tags, selected, onSelect }: TagFilterRowProps) {
       <Chip label="All" active={selected === null} onClick={() => onSelect(null)} />
       {tags.map((tag) => (
         <Chip
-          key={tag.slug}
+          key={tag.key}
           label={tag.name}
-          active={selected === tag.slug}
-          onClick={() => onSelect(selected === tag.slug ? null : tag.slug)}
+          active={selected === tag.key}
+          onClick={() => onSelect(selected === tag.key ? null : tag.key)}
         />
       ))}
     </div>

@@ -75,11 +75,11 @@ export function ListBody({
       chipOptions(picks)
         .filter((chip) => chip.kind === 'tag' && chip.tagKind !== 'personal')
         .slice(0, MAX_TAGS)
-        .map((chip) => ({ slug: chip.value, name: chip.label })),
+        .map((chip) => ({ key: `${chip.tagKind}:${chip.value}`, name: chip.label })),
     [picks],
   );
   const shown = useMemo(
-    () => (tag ? picks.filter((p) => p.tags.some((t) => t.slug === tag)) : picks),
+    () => (tag ? picks.filter((p) => p.tags.some((t) => `${t.kind}:${t.slug}` === tag)) : picks),
     [picks, tag],
   );
   const groups = useMemo(() => groupPicksByPlace(shown), [shown]);

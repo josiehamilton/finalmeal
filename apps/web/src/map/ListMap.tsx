@@ -5,6 +5,8 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import { useEffect, useRef, useState } from 'react';
 import { OPENFREEMAP_STYLE_URL } from '@finalmeal/ui-tokens';
 import { markerElement } from './markers';
+import { failureWatch } from './failures';
+import { fitPadding } from './fit';
 import { recolour } from './recolour';
 import styles from './ListMap.module.css';
 
@@ -27,7 +29,6 @@ interface ListMapProps {
 
 /** How long the map may take to load before it counts as failed. */
 const LOAD_TIMEOUT_MS = 20_000;
-const FIT_PADDING = 48;
 const FIT_MAX_ZOOM = 14;
 
 /**
@@ -113,16 +114,16 @@ function MapCanvas({
     const timer = window.setTimeout(() => {
       if (!styleLoaded) giveUp();
     }, LOAD_TIMEOUT_MS);
+    const watch = failureWatch(giveUp);
     map.on('style.load', () => {
       styleLoaded = true;
+      watch.styleLoaded();
       window.clearTimeout(timer);
       recolour(map);
       setReady(true);
     });
-    // Tile errors after the style is in are the tile server's business; before it, the style failed.
-    map.on('error', () => {
-      if (!styleLoaded) giveUp();
-    });
+    // An error before the style is in means the style failed; a few tile errors after it mean the tile server is down.
+    map.on('error', () => watch.error());
     map.on('webglcontextlost', giveUp);
     map.on('click', () => select.current(null));
     return () => {
@@ -161,12 +162,7 @@ function MapCanvas({
     const bounds = new maplibregl.LngLatBounds();
     pins.forEach((pin) => bounds.extend([pin.lng, pin.lat]));
     map.fitBounds(bounds, {
-      padding: {
-        top: FIT_PADDING + (insets?.top ?? 0),
-        bottom: FIT_PADDING + (insets?.bottom ?? 0),
-        left: FIT_PADDING,
-        right: FIT_PADDING,
-      },
+      padding: fitPadding(map.getContainer().clientHeight, insets),
       maxZoom: FIT_MAX_ZOOM,
       duration: 0,
     });
