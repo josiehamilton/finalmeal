@@ -1,0 +1,98 @@
+.header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 60px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--fm-line);
+  flex-shrink: 0;
+}
+
+.brand {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.skull svg {
+  display: block;
+  height: 18px;
+  width: auto;
+}
+
+.wordmark {
+  font-family: var(--fm-font-wordmark), Georgia, serif;
+  font-size: 21px;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  color: var(--fm-bone);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.header button {
+  font-family: inherit;
+  cursor: pointer;
+  border: 0;
+}
+
+.openInApp {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: var(--fm-radius-pill);
+  background: var(--fm-ember);
+  color: var(--fm-white);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.login,
+.create {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .header {
+    height: auto;
+    gap: 16px;
+    flex-wrap: wrap;
+    padding: 16px clamp(16px, 4vw, 40px);
+  }
+
+  .brand {
+    gap: 10px;
+  }
+
+  .skull svg {
+    height: 22px;
+  }
+
+  .wordmark {
+    font-size: 25px;
+  }
+
+  .openInApp {
+    display: none;
+  }
+
+  .login {
+    display: block;
+    background: transparent;
+    color: var(--fm-bone);
+    font-size: 14px;
+    font-weight: 700;
+  }
+
+  .create {
+    display: flex;
+    align-items: center;
+    height: 40px;
+    padding: 0 18px;
+    border-radius: var(--fm-radius-pill);
+    background: var(--fm-ember);
+    color: var(--fm-white);
+    font-size: 14px;
+    font-weight: 700;
+  }
+}

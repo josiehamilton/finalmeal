@@ -1,0 +1,29 @@
+.toggle {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--fm-ash);
+  border: 1px solid var(--fm-line);
+  flex-shrink: 0;
+}
+
+.option {
+  flex: 1;
+  height: 38px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  background: transparent;
+  color: var(--fm-smoke);
+  text-decoration: none;
+}
+
+.option[aria-current='page'] {
+  background: var(--fm-ash-raised);
+  color: var(--fm-bone);
+}

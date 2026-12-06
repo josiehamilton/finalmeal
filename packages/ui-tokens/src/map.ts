@@ -12,3 +12,6 @@ export const map = Object.freeze({
   /** The halo that keeps a label legible over a road (the same as `colors.night`). */
   labelHalo: '#0B0A09',
 });
+
+/** The OpenFreeMap style both the app map and the web map load (then recolour to the tones above). */
+export const OPENFREEMAP_STYLE_URL = 'https://tiles.openfreemap.org/styles/dark';

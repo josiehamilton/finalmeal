@@ -1,0 +1,38 @@
+.row {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  flex-shrink: 0;
+  scrollbar-width: none;
+}
+
+.row::-webkit-scrollbar {
+  display: none;
+}
+
+.chip {
+  height: 36px;
+  padding: 0 13px;
+  border-radius: var(--fm-radius-pill);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  background: transparent;
+  color: var(--fm-bone);
+  border: 1px solid var(--fm-line-strong);
+}
+
+.active {
+  background: var(--fm-ember-wash);
+  border: 1.5px solid var(--fm-ember-glow);
+}
+
+.active svg {
+  color: var(--fm-ember-glow);
+  stroke-width: 2.5;
+}

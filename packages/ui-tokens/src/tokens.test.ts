@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { colors, contrastRatio, cssVariables, map, skull } from './index';
+import { OPENFREEMAP_STYLE_URL, colors, contrastRatio, cssVariables, map, skull } from './index';
 
 const ALLOWED_HEX = [
   '#0B0A09',
@@ -119,6 +119,12 @@ describe('map', () => {
   it('has the map’s label tones from the palette, not new colours', () => {
     expect(map.label).toBe(colors.dim);
     expect(map.labelHalo).toBe(colors.night);
+  });
+});
+
+describe('map style', () => {
+  it('names the OpenFreeMap dark style both maps load', () => {
+    expect(OPENFREEMAP_STYLE_URL).toBe('https://tiles.openfreemap.org/styles/dark');
   });
 });
 

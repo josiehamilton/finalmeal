@@ -10,7 +10,16 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   reporter: [['list']],
   use: { baseURL: MAIN_URL },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: [
+    {
+      name: 'chromium',
+      use: {
+        ...devices['Desktop Chrome'],
+        // The shared-list map needs WebGL, which a headless browser only has through SwiftShader.
+        launchOptions: { args: ['--enable-unsafe-swiftshader', '--use-gl=swiftshader'] },
+      },
+    },
+  ],
   webServer: [
     {
       // Uses apps/web/.env.local (pnpm env:local) for the real local Supabase.

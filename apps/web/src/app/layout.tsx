@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { Instrument_Serif, Manrope, Newsreader } from 'next/font/google';
+import { linkOrigin } from '@finalmeal/core';
 import { WORDMARK_TEXT, cssVariables } from '@finalmeal/ui-tokens';
 import './globals.css';
 
@@ -23,6 +24,8 @@ const ui = Manrope({
 });
 
 export const metadata: Metadata = {
+  // Absolute URLs for link previews: the link domain, or the local override `pnpm env:local` sets.
+  metadataBase: new URL(linkOrigin(process.env.NEXT_PUBLIC_LINK_ORIGIN)),
   title: WORDMARK_TEXT,
   description: 'Five dishes. That’s it. Choose.',
 };

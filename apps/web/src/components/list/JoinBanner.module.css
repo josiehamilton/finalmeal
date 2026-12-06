@@ -1,0 +1,106 @@
+.banner {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: 16px;
+  z-index: 4;
+  padding: 16px;
+  border-radius: var(--fm-radius-card);
+  background: var(--fm-ash-raised);
+  border: 1px solid var(--fm-line-strong);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.title {
+  font-family: var(--fm-font-display), Georgia, serif;
+  font-style: italic;
+  font-weight: 300;
+  font-size: 24px;
+  line-height: 1.15;
+}
+
+.body {
+  font-size: 13px;
+  color: var(--fm-smoke);
+  line-height: 1.45;
+}
+
+.cta,
+.sectionCta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 0;
+  border-radius: 14px;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  background: var(--fm-ember);
+  color: var(--fm-white);
+  cursor: pointer;
+}
+
+.cta {
+  height: 48px;
+}
+
+.cta svg {
+  height: 16px;
+  width: auto;
+}
+
+.section {
+  display: none;
+  border-top: 1px solid var(--fm-line);
+  background: var(--fm-ash);
+}
+
+.sectionInner {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 40px clamp(16px, 4vw, 40px);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 24px;
+}
+
+.sectionText {
+  flex: 1 1 360px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sectionTitle {
+  margin: 0;
+  font-family: var(--fm-font-display), Georgia, serif;
+  font-style: italic;
+  font-weight: 300;
+  font-size: 36px;
+}
+
+.sectionBody {
+  margin: 0;
+  font-size: 15px;
+  color: var(--fm-smoke);
+}
+
+.sectionCta {
+  height: 54px;
+  padding: 0 24px;
+}
+
+@media (min-width: 1024px) {
+  .banner {
+    display: none;
+  }
+
+  .section {
+    display: block;
+  }
+}

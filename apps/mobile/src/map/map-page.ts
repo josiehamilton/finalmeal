@@ -1,4 +1,4 @@
-import { colors, map as mapTokens, skull } from '@finalmeal/ui-tokens';
+import { OPENFREEMAP_STYLE_URL, colors, map as mapTokens, skull } from '@finalmeal/ui-tokens';
 import type { MapCamera } from './bridge';
 
 /** The maplibre-gl build the page loads from jsDelivr. Bump it with its two hashes below. */
@@ -11,7 +11,7 @@ export const MAPLIBRE_GL_JS_SRI =
 export const MAPLIBRE_GL_CSS_SRI =
   'sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK';
 
-export const OPENFREEMAP_STYLE_URL = 'https://tiles.openfreemap.org/styles/dark';
+export { OPENFREEMAP_STYLE_URL };
 
 /** How long the page waits for the map's first `load` before it reports `error`/`load`. */
 export const MAP_LOAD_TIMEOUT_MS = 20_000;

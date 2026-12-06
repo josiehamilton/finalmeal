@@ -1,0 +1,18 @@
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 20px 20px 32px;
+  font-size: 13px;
+  color: var(--fm-dim);
+}
+
+@media (min-width: 1024px) {
+  .footer {
+    padding: 20px clamp(16px, 4vw, 40px) 32px;
+    justify-content: space-between;
+  }
+}

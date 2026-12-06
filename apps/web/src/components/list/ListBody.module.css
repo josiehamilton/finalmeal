@@ -1,0 +1,233 @@
+/*
+ * One page, two layouts. A phone (under 1024 px) shows the List view or the Map view, chosen by
+ * `?view=`; a wide screen shows the list and the map side by side. Everything for both is in the
+ * page, and these rules choose what a screen shows.
+ */
+.page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--fm-night);
+}
+
+.topbar {
+  flex-shrink: 0;
+}
+
+.mapTop,
+.cardSlot,
+.barSlot {
+  display: none;
+}
+
+.main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 0 20px 220px;
+}
+
+.listSection {
+  flex: 1 1 380px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 16px;
+}
+
+.head {
+  display: contents;
+}
+
+.toggleWrap {
+  display: block;
+}
+
+.groups {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 24px 0;
+}
+
+.emptyTitle {
+  margin: 0;
+  font-family: var(--fm-font-display), Georgia, serif;
+  font-style: italic;
+  font-weight: 300;
+  font-size: 26px;
+}
+
+.emptyBody {
+  margin: 0;
+  font-size: 15px;
+  color: var(--fm-smoke);
+}
+
+/* The map is only on screen in the phone's Map view and on wide screens. */
+.mapSection {
+  display: none;
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--fm-night);
+}
+
+.legend {
+  position: absolute;
+  left: 16px;
+  bottom: 16px;
+  z-index: 2;
+  display: none;
+  gap: 14px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--fm-glass);
+  font-size: 13px;
+  color: var(--fm-smoke);
+}
+
+.legendItem {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.dotFinal {
+  background: var(--fm-ember);
+}
+
+.dotHonorable {
+  background: var(--fm-honorable);
+}
+
+.bannerSlot {
+  display: block;
+}
+
+.footerSlot {
+  display: block;
+}
+
+/* Phone, Map view: the map fills the screen under a glass top block, with a card and a bottom bar over it. */
+@media (max-width: 1023.98px) {
+  .page[data-view='map'] .topbar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 5;
+    background: color-mix(in srgb, var(--fm-night) 94%, transparent);
+  }
+
+  .page[data-view='map'] .mapTop {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px 16px 14px;
+  }
+
+  .mapTitleRow {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .mapTitle {
+    margin: 0;
+    font-family: var(--fm-font-display), Georgia, serif;
+    font-style: italic;
+    font-weight: 300;
+    font-size: 26px;
+    overflow-wrap: anywhere;
+  }
+
+  .page[data-view='map'] .main {
+    padding: 0;
+  }
+
+  .page[data-view='map'] .listSection,
+  .page[data-view='map'] .bannerSlot,
+  .page[data-view='map'] .footerSlot {
+    display: none;
+  }
+
+  .page[data-view='map'] .mapSection {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+  }
+
+  .page[data-view='map'] .mapSection :global(.maplibregl-ctrl-bottom-right) {
+    bottom: 96px;
+  }
+
+  .page[data-view='map'][data-card='true'] .mapSection :global(.maplibregl-ctrl-bottom-right) {
+    bottom: 208px;
+  }
+
+  .page[data-view='map'] .cardSlot,
+  .page[data-view='map'] .barSlot {
+    display: block;
+  }
+}
+
+/* Phone, List view: the floating invitation stays clear of the last rows. */
+@media (max-width: 1023.98px) {
+  .page[data-view='list'] .toggleWrap {
+    display: block;
+  }
+}
+
+@media (min-width: 1024px) {
+  .page[data-view] .mapTop,
+  .cardSlot,
+  .barSlot,
+  .bannerSlot,
+  .toggleWrap {
+    display: none;
+  }
+
+  .main {
+    width: 100%;
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 32px clamp(16px, 4vw, 40px);
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 32px;
+    flex: 0 0 auto;
+  }
+
+  .listSection {
+    gap: 18px;
+    padding-top: 0;
+  }
+
+  .mapSection {
+    display: block;
+    flex: 999 1 520px;
+    height: 640px;
+    border-radius: 24px;
+    border: 1px solid var(--fm-line);
+  }
+
+  .legend {
+    display: flex;
+  }
+}

@@ -1,0 +1,56 @@
+.map {
+  position: absolute;
+  inset: 0;
+  background: var(--fm-night);
+}
+
+.map :global(.maplibregl-canvas) {
+  outline: none;
+}
+
+.map :global(.maplibregl-ctrl-attrib),
+.map :global(.maplibregl-ctrl-attrib.maplibregl-compact) {
+  background: var(--fm-glass);
+  color: var(--fm-smoke);
+}
+
+.map :global(.maplibregl-ctrl-attrib a) {
+  color: var(--fm-smoke);
+}
+
+.map :global(.maplibregl-ctrl-attrib-button) {
+  background-color: transparent;
+  filter: invert(1);
+}
+
+.message {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  text-align: center;
+  font-size: 14px;
+  color: var(--fm-smoke);
+}
+
+.message p {
+  margin: 0;
+}
+
+.retry {
+  height: 44px;
+  padding: 0 18px;
+  border-radius: 14px;
+  border: 1px solid var(--fm-line-strong);
+  background: transparent;
+  color: var(--fm-bone);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}

@@ -64,7 +64,7 @@ Feed ads + paid ad removal (pricing decided after the cost model), story-image s
 | Path | Purpose |
 |---|---|
 | `apps/mobile` | Expo app (Expo Router), iOS + Android |
-| `apps/web` | Next.js: `/l/[slug]` shared-list pages (list + map), sign-up, `/.well-known/` link files for the app, link-preview images |
+| `apps/web` | Next.js: `/l/[slug]` shared-list pages (list + map, rendered per request; `?view=map` picks the phone's Map view), its not-found page and generated preview image (`/l/[slug]/opengraph-image/list`), sign-up, `/.well-known/apple-app-site-association` and `/.well-known/assetlinks.json` (served as JSON with no redirect, placeholder app IDs until Phase 8) |
 | `packages/core` | Shared rules and types: slot limits, tag lists, dish-name normalisation, restaurant grouping, list-filter evaluation types |
 | `packages/api` | Typed client used by both apps: every read and write goes through it |
 | `packages/ui-tokens` | Colours, type scale, spacing, radii, fonts from the canvas |
@@ -196,7 +196,7 @@ Decided by Josie on 2026-10-27.
 
 ## 7. Maps
 
-- MapLibre with a dark style tuned to the canvas palette. The MVP app runs `maplibre-gl` inside a `react-native-webview` (so it works in Expo Go, behind a typed bridge for pins, selection and bounds); native `@maplibre/maplibre-react-native` arrives with development builds (Phase 8). The web uses `maplibre-gl` directly.
+- MapLibre with a dark style tuned to the canvas palette. The MVP app runs `maplibre-gl` inside a `react-native-webview` (so it works in Expo Go, behind a typed bridge for pins, selection and bounds); native `@maplibre/maplibre-react-native` arrives with development builds (Phase 8). The web uses `maplibre-gl` 5.24.0 directly, with the same OpenFreeMap dark style recoloured to the same tokens (`OPENFREEMAP_STYLE_URL` and the `map` tones in `@finalmeal/ui-tokens`) and the same pins; it never reads the viewer's position. If WebGL or the tiles fail, the list still works and the map says `The map didn’t load.` with `Try again`.
 - Tiles come from OpenFreeMap during development and the MVP; self-hosted Protomaps on object storage is the fallback if usage or terms require it.
 - Pins are custom markers: a skull for Final Meal, a bone dot for Honorable, and a ring for the selected state.
 

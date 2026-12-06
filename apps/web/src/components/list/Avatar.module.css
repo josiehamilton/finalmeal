@@ -1,0 +1,16 @@
+.avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border-radius: 50%;
+  overflow: hidden;
+  object-fit: cover;
+  background: var(--fm-ash-raised);
+}
+
+.initials {
+  color: var(--fm-bone);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
