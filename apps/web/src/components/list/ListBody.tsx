@@ -1,9 +1,16 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { useEffect, useMemo, useState } from 'react';
-import type { SharedListPick, SharedListView } from '@finalmeal/api';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { followUser, friendlyMessage, saveDish, unsaveDish } from '@finalmeal/api';
+import type { FollowState, SharedListPick, SharedListView } from '@finalmeal/api';
 import { chipOptions, firstName, groupPicksByPlace } from '@finalmeal/core';
+import ListNotFound from '@/app/l/[slug]/not-found';
+import { browserClient } from '@/lib/browser-client';
+import type { PendingAction, PendingResult } from '@/lib/pending-action';
+import { rereadList } from '@/lib/reread';
+import type { Reread } from '@/lib/reread';
+import { useWebSession } from '@/lib/use-web-session';
 import type { MapPin } from '@/map/ListMap';
 import { JoinBanner, JoinSection } from './JoinBanner';
 import { ListFooter } from './ListFooter';
@@ -11,6 +18,7 @@ import { ListHeader } from './ListHeader';
 import { LivePill } from './LivePill';
 import { MapBar } from './MapBar';
 import { PinCard } from './PinCard';
+import { SignupSheet } from './SignupSheet';
 import { TagFilterRow } from './TagFilterRow';
 import { ViewToggle } from './ViewToggle';
 import { WebHeader } from './WebHeader';
@@ -31,15 +39,18 @@ interface ListBodyProps {
   view: 'list' | 'map';
   /** `updated 2 days ago`, worked out on the server for this request. */
   updated: string;
-  /** Save a dish. Wired to the sign-up sheet in Task 8; does nothing until then. */
-  onSave?: (pick: SharedListPick) => void;
-  /** Join Final Meal (Open in app, Log in, Create your list/Final Meal, Join free). */
-  onJoin?: () => void;
-  /** Follow the list's owner. */
-  onFollow?: () => void;
+  /** `?joined=` from /join: what finishing sign-up did, shown once as a notice. */
+  joined?: PendingResult | null;
 }
 
-const nothing = () => {};
+const KEEP: Reread = { status: 'keep' };
+
+const NOTICE: Record<PendingResult, (first: string) => string> = {
+  saved: () => 'Saved to your list.',
+  followed: (first) => `You’re following ${first}.`,
+  requested: (first) => `Request sent to ${first}.`,
+  none: () => 'You’re in.',
+};
 
 function useWide(): boolean {
   const [wide, setWide] = useState(false);
@@ -55,16 +66,110 @@ function useWide(): boolean {
 
 /** The whole shared-list page: both layouts at once, with CSS choosing which one a screen shows. */
 export function ListBody({
-  list,
-  picks,
+  list: serverList,
+  picks: serverPicks,
   view,
   updated,
-  onSave = nothing,
-  onJoin = nothing,
+  joined = null,
 }: ListBodyProps) {
+  const session = useWebSession();
+  const signedIn = session.status === 'signed_in';
+  const [signedInReread, setReread] = useState<Reread>(KEEP);
+  const [sheet, setSheet] = useState<PendingAction | null>(null);
+  const [savedOverride, setSavedOverride] = useState<Record<string, boolean>>({});
+  const [followed, setFollowed] = useState<FollowState | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [notice] = useState(joined);
   const [tag, setTag] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const wide = useWide();
+
+  // The server render is anonymous. A signed-in browser reads again with its own session, for
+  // what it has saved, who it follows, and (a block either way, or a turned-off link) whether the
+  // list is there for it at all.
+  useEffect(() => {
+    if (!signedIn) return;
+    let alive = true;
+    void rereadList(browserClient(), serverList.slug).then((result) => {
+      if (alive) setReread(result);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [signedIn, serverList.slug]);
+
+  // `?joined=` is a one-time message: show it, then take it out of the address.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has('joined')) return;
+    url.searchParams.delete('joined');
+    window.history.replaceState(
+      window.history.state,
+      '',
+      `${url.pathname}${url.search}${url.hash}`,
+    );
+  }, []);
+
+  const reread = signedIn ? signedInReread : KEEP;
+  const list = reread.status === 'ok' ? reread.list : serverList;
+  const picks = reread.status === 'ok' ? reread.picks : serverPicks;
+  const isOwner = signedIn && list.viewerIsOwner;
+  const isSaved = useCallback(
+    (pick: SharedListPick) => savedOverride[pick.id] ?? pick.saved,
+    [savedOverride],
+  );
+
+  const onJoin = useCallback(() => setSheet({ kind: 'join' }), []);
+
+  const onSave = useCallback(
+    async (pick: SharedListPick) => {
+      if (!signedIn) {
+        setSheet({ kind: 'save', dishId: pick.dish.id, pickId: pick.id });
+        return;
+      }
+      const wasSaved = savedOverride[pick.id] ?? pick.saved;
+      setProblem(null);
+      setSavedOverride((m) => ({ ...m, [pick.id]: !wasSaved }));
+      try {
+        if (wasSaved) await unsaveDish(browserClient(), pick.dish.id);
+        else await saveDish(browserClient(), pick.dish.id, pick.id);
+      } catch (e) {
+        setSavedOverride((m) => ({ ...m, [pick.id]: wasSaved }));
+        setProblem(friendlyMessage(e));
+      }
+    },
+    [signedIn, savedOverride],
+  );
+
+  const onFollow = useCallback(async () => {
+    if (!signedIn) {
+      setSheet({ kind: 'follow', userId: list.owner.id });
+      return;
+    }
+    setProblem(null);
+    try {
+      setFollowed(await followUser(browserClient(), list.owner.id));
+    } catch (e) {
+      setProblem(friendlyMessage(e));
+    }
+  }, [signedIn, list.owner.id]);
+
+  const onLogout = useCallback(async () => {
+    await session.signOut();
+    window.location.reload();
+  }, [session]);
+
+  // Follow sits after `shared a list`: never on your own list, and not once you already follow.
+  const followControl = (): {
+    label: 'Follow' | 'Following' | 'Requested';
+    onFollow?: () => void;
+  } | null => {
+    if (isOwner) return null;
+    const state = signedIn ? (followed ?? list.followState ?? 'none') : 'none';
+    if (state === 'active') return followed === 'active' ? { label: 'Following' } : null;
+    if (state === 'requested') return { label: 'Requested' };
+    return { label: 'Follow', onFollow };
+  };
 
   const empty = picks.length === 0;
   const activeView = empty ? 'list' : view;
@@ -89,7 +194,9 @@ export function ListBody({
         .filter((g) => g.place.onMap)
         .map((g) => ({
           id: g.place.id,
-          tier: g.picks.some((p) => p.tier === 'final') ? ('final' as const) : ('honorable' as const),
+          tier: g.picks.some((p) => p.tier === 'final')
+            ? ('final' as const)
+            : ('honorable' as const),
           label: g.place.name,
           lat: g.place.lat,
           lng: g.place.lng,
@@ -99,10 +206,28 @@ export function ListBody({
   const selected = groups.find((g) => g.place.id === selectedId) ?? null;
   const mountMap = !empty && (wide || activeView === 'map');
 
+  // Blocked either way, or turned off: the same page an unknown link gets.
+  if (reread.status === 'missing') return <ListNotFound />;
+
+  const follow = followControl();
+
   return (
     <div className={styles.page} data-view={activeView} data-card={selected ? 'true' : 'false'}>
       <div className={styles.topbar}>
-        <WebHeader onJoin={onJoin} />
+        <WebHeader onJoin={onJoin} onLogout={signedIn ? onLogout : undefined} />
+        {notice ? (
+          <div className={styles.notice} role="status">
+            <span className={styles.noticeTitle}>{NOTICE[notice](first)}</span>
+            <span className={styles.noticeBody}>
+              Open Final Meal on your phone to choose your five.
+            </span>
+          </div>
+        ) : null}
+        {problem ? (
+          <div className={styles.notice} role="alert">
+            <span className={styles.noticeTitle}>{problem}</span>
+          </div>
+        ) : null}
         {empty ? null : (
           <div className={styles.mapTop}>
             <div className={styles.mapTitleRow}>
@@ -117,7 +242,7 @@ export function ListBody({
       <main className={styles.main}>
         <section className={styles.listSection}>
           <div className={styles.head}>
-            <ListHeader list={list} updated={updated} />
+            <ListHeader list={list} updated={updated} follow={follow} />
           </div>
           {empty ? (
             <div className={styles.empty}>
@@ -137,6 +262,8 @@ export function ListBody({
                     place={group.place}
                     picks={group.picks}
                     onSave={onSave}
+                    canSave={!isOwner}
+                    isSaved={isSaved}
                   />
                 ))}
               </ul>
@@ -170,21 +297,34 @@ export function ListBody({
 
       {selected ? (
         <div className={styles.cardSlot}>
-          <PinCard place={selected.place} picks={selected.picks} onSave={onSave} />
+          <PinCard
+            place={selected.place}
+            picks={selected.picks}
+            onSave={onSave}
+            canSave={!isOwner}
+            isSaved={isSaved}
+          />
         </div>
       ) : null}
-      {empty ? null : (
+      {empty || signedIn ? null : (
         <div className={styles.barSlot}>
           <MapBar onJoin={onJoin} />
         </div>
       )}
-      <div className={styles.bannerSlot}>
-        <JoinBanner first={first} onJoin={onJoin} />
-      </div>
-      <JoinSection first={first} onJoin={onJoin} />
+      {signedIn ? null : (
+        <>
+          <div className={styles.bannerSlot}>
+            <JoinBanner first={first} onJoin={onJoin} />
+          </div>
+          <JoinSection first={first} onJoin={onJoin} />
+        </>
+      )}
       <div className={styles.footerSlot}>
         <ListFooter />
       </div>
+      {sheet && !signedIn ? (
+        <SignupSheet first={first} slug={list.slug} action={sheet} onClose={() => setSheet(null)} />
+      ) : null}
     </div>
   );
 }

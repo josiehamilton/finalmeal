@@ -52,6 +52,14 @@
   display: none;
 }
 
+.logout {
+  background: transparent;
+  color: var(--fm-bone);
+  font-size: 14px;
+  font-weight: 700;
+  padding: 8px 4px;
+}
+
 @media (min-width: 1024px) {
   .header {
     height: auto;

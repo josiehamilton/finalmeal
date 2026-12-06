@@ -9,10 +9,19 @@ interface WebRestaurantGroupProps {
   place: SharedListPick['place'];
   picks: SharedListPick[];
   onSave: (pick: SharedListPick) => void;
+  /** Whether a pick shows a bookmark at all (not on your own list). */
+  canSave?: boolean;
+  isSaved?: (pick: SharedListPick) => boolean;
 }
 
 /** A restaurant and the dishes on the list there. Rows never open a pick: there is no web pick page. */
-export function WebRestaurantGroup({ place, picks, onSave }: WebRestaurantGroupProps) {
+export function WebRestaurantGroup({
+  place,
+  picks,
+  onSave,
+  canSave = true,
+  isSaved = () => false,
+}: WebRestaurantGroupProps) {
   return (
     <li className={styles.group}>
       <div className={styles.head}>
@@ -72,14 +81,17 @@ export function WebRestaurantGroup({ place, picks, onSave }: WebRestaurantGroupP
                 </span>
               ) : null}
             </span>
-            <button
-              type="button"
-              className={styles.round}
-              aria-label={`Save ${pick.dish.name}`}
-              onClick={() => onSave(pick)}
-            >
-              <BookmarkIcon size={15} />
-            </button>
+            {canSave ? (
+              <button
+                type="button"
+                className={styles.round}
+                aria-label={`Save ${pick.dish.name}`}
+                aria-pressed={isSaved(pick)}
+                onClick={() => onSave(pick)}
+              >
+                <BookmarkIcon size={15} />
+              </button>
+            ) : null}
           </li>
         ))}
       </ul>

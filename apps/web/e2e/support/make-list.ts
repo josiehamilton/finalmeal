@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import {
   addPick,
   createCustomPlace,
@@ -12,18 +10,7 @@ import {
   verifyEmailCode,
 } from '../../../../packages/api/src/index';
 import { readLatestCode } from '../../../../packages/api/src/test-support/mailpit';
-
-/** The URL and publishable key `pnpm env:local` wrote for the web app. */
-function localEnv(): { url: string; key: string } {
-  const values: Record<string, string> = {};
-  for (const line of readFileSync(join(__dirname, '../../.env.local'), 'utf8').split('\n')) {
-    const match = /^([A-Z0-9_]+)=(.*)$/.exec(line.trim());
-    if (match?.[1]) values[match[1]] = match[2] ?? '';
-  }
-  return { url: values.NEXT_PUBLIC_SUPABASE_URL ?? '', key: values.NEXT_PUBLIC_SUPABASE_KEY ?? '' };
-}
-
-const suffix = () => Math.random().toString(16).slice(2, 12);
+import { localEnv, suffix } from './accounts';
 
 /** Signs up a fresh person through the real email-code flow and shares an "everything" list with the given text. */
 export async function shareHostileList(input: {

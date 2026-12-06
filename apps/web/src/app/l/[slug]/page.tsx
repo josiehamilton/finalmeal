@@ -4,12 +4,14 @@ import { linkOrigin, listCountsLabel, listUrl, updatedAgo } from '@finalmeal/cor
 import { ListBody } from '@/components/list/ListBody';
 import { ListFooter } from '@/components/list/ListFooter';
 import { WebHeader } from '@/components/list/WebHeader';
+import type { PendingResult } from '@/lib/pending-action';
 import { loadSharedListForRequest as load } from '@/lib/shared-list-request';
 import styles from './page.module.css';
 
 // Every view is live: the list is read from the database on each request, never cached.
 export const dynamic = 'force-dynamic';
 
+const JOINED = ['saved', 'followed', 'requested', 'none'];
 const UNREACHABLE = 'Can’t reach the kitchen right now.';
 
 export async function generateMetadata({ params }: PageProps<'/l/[slug]'>): Promise<Metadata> {
@@ -54,11 +56,13 @@ export default async function SharedListPage({ params, searchParams }: PageProps
   }
   const query = await searchParams;
   const view = query.view === 'map' ? 'map' : 'list';
+  const joined = JOINED.includes(String(query.joined)) ? (query.joined as PendingResult) : null;
   return (
     <ListBody
       list={result.list}
       picks={result.picks}
       view={view}
+      joined={joined}
       updated={updatedAgo(result.list.updatedAt, new Date())}
     />
   );

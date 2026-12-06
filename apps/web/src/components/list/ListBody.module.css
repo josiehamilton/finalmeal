@@ -231,3 +231,25 @@
     display: flex;
   }
 }
+
+.notice {
+  margin: 12px 16px 0;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--fm-ash);
+  border: 1px solid var(--fm-line);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.noticeTitle {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--fm-bone);
+}
+
+.noticeBody {
+  font-size: 13px;
+  color: var(--fm-smoke);
+}

@@ -1,0 +1,277 @@
+.screen {
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  background: var(--fm-night);
+  color: var(--fm-bone);
+}
+
+.form {
+  width: 100%;
+  max-width: 480px;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 56px;
+  padding: 0 20px 0 6px;
+  flex-shrink: 0;
+}
+
+.back {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--fm-bone);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.progress {
+  flex: 1;
+  display: flex;
+  gap: 6px;
+}
+
+.segment,
+.segmentOn {
+  flex: 1;
+  height: 3px;
+  border-radius: 2px;
+}
+
+.segment {
+  background: var(--fm-line-strong);
+}
+
+.segmentOn {
+  background: var(--fm-ember);
+}
+
+.barSpacer {
+  width: 44px;
+}
+
+.body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  padding: 20px 24px 0;
+  min-height: 0;
+}
+
+.titles {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.step {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--fm-dim);
+}
+
+.title {
+  margin: 0;
+  font-family: var(--fm-font-display), Georgia, serif;
+  font-style: italic;
+  font-weight: 300;
+  font-size: 36px;
+  line-height: 1.12;
+  letter-spacing: -0.01em;
+}
+
+.sub {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--fm-smoke);
+  overflow-wrap: anywhere;
+}
+
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--fm-dim);
+}
+
+.input {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 56px;
+  padding: 0 16px;
+  border-radius: var(--fm-radius-input);
+  background: var(--fm-ash);
+  border: 1px solid var(--fm-line-strong);
+}
+
+.input:focus-within {
+  border-color: var(--fm-ember-glow);
+}
+
+.inputError {
+  border-color: var(--fm-danger);
+}
+
+.input input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  background: transparent;
+  border: 0;
+  outline: none;
+  color: var(--fm-bone);
+  font-family: inherit;
+  font-size: 17px;
+  font-weight: 500;
+}
+
+.input input::placeholder {
+  color: var(--fm-dim);
+}
+
+.prefix {
+  color: var(--fm-smoke);
+  font-size: 17px;
+  font-weight: 500;
+}
+
+.available {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--fm-honorable);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.helper {
+  margin: -18px 0 0;
+  font-size: 13px;
+  color: var(--fm-dim);
+}
+
+.digits {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.digit {
+  width: 48px;
+  height: 60px;
+  min-width: 0;
+  box-sizing: border-box;
+  border-radius: var(--fm-radius-input);
+  background: var(--fm-ash);
+  border: 1px solid var(--fm-line-strong);
+  color: var(--fm-bone);
+  text-align: center;
+  font-family: inherit;
+  font-size: 24px;
+  font-weight: 700;
+  outline: none;
+}
+
+.digit:focus {
+  border-color: var(--fm-ember-glow);
+}
+
+.digitError {
+  border-color: var(--fm-danger);
+}
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.countdown {
+  font-size: 14px;
+  color: var(--fm-dim);
+}
+
+.link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--fm-ember-glow);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.footer {
+  padding: 16px 24px 34px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.cta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 54px;
+  border: 0;
+  border-radius: var(--fm-radius-input);
+  background: var(--fm-ember);
+  color: var(--fm-white);
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+}
+
+.cta:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.note {
+  margin: 0;
+  text-align: center;
+  font-size: 12px;
+  color: var(--fm-dim);
+}
+
+.error {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fm-danger);
+}

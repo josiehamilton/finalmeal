@@ -68,3 +68,22 @@ export const ImageIcon = (p: IconProps) => (
     <path d="m21 15-5-5L5 21" />
   </Stroke>
 );
+
+export const CloseIcon = (p: IconProps) => (
+  <Stroke {...p}>
+    <path d="M18 6 6 18M6 6l12 12" />
+  </Stroke>
+);
+
+export const MailIcon = (p: IconProps) => (
+  <Stroke {...p}>
+    <rect x="2" y="4" width="20" height="16" rx="2" />
+    <path d="m22 6-10 7L2 6" />
+  </Stroke>
+);
+
+export const ArrowLeftIcon = (p: IconProps) => (
+  <Stroke {...p}>
+    <path d="M19 12H5M12 19l-7-7 7-7" />
+  </Stroke>
+);

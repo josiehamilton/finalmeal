@@ -8,10 +8,18 @@ interface PinCardProps {
   /** The place's picks on the list, Final Meal first. */
   picks: SharedListPick[];
   onSave: (pick: SharedListPick) => void;
+  canSave?: boolean;
+  isSaved?: (pick: SharedListPick) => boolean;
 }
 
 /** The card above the bottom bar when a pin is selected: the place's first dish, no distance. */
-export function PinCard({ place, picks, onSave }: PinCardProps) {
+export function PinCard({
+  place,
+  picks,
+  onSave,
+  canSave = true,
+  isSaved = () => false,
+}: PinCardProps) {
   const pick = picks[0];
   if (!pick) return null;
   const where = placeWhere(place);
@@ -42,14 +50,17 @@ export function PinCard({ place, picks, onSave }: PinCardProps) {
           </span>
         ) : null}
       </span>
-      <button
-        type="button"
-        className={styles.save}
-        aria-label={`Save ${pick.dish.name}`}
-        onClick={() => onSave(pick)}
-      >
-        <BookmarkIcon size={18} />
-      </button>
+      {canSave ? (
+        <button
+          type="button"
+          className={styles.save}
+          aria-label={`Save ${pick.dish.name}`}
+          aria-pressed={isSaved(pick)}
+          onClick={() => onSave(pick)}
+        >
+          <BookmarkIcon size={18} />
+        </button>
+      ) : null}
     </div>
   );
 }

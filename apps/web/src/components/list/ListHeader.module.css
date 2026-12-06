@@ -18,6 +18,20 @@
   font-weight: 700;
 }
 
+.follow {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--fm-ember-glow);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+button.follow {
+  cursor: pointer;
+}
+
 .byWide,
 .metaWide {
   display: none;

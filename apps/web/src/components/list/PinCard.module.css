@@ -83,3 +83,12 @@
   flex-shrink: 0;
   cursor: pointer;
 }
+
+.save[aria-pressed='true'] {
+  color: var(--fm-ember-glow);
+  border-color: var(--fm-ember-glow);
+}
+
+.save[aria-pressed='true'] svg {
+  fill: currentColor;
+}

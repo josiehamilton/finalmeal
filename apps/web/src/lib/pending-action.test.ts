@@ -1,0 +1,83 @@
+import { describe, expect, it, vi } from 'vitest';
+import type { FinalMealClient } from '@finalmeal/api';
+import { encodeAction, parseAction, runPendingAction, safeNext } from './pending-action';
+
+const DISH = '0b6f1a52-3c1e-4d2a-9a43-1d6f0c9a7e11';
+const PICK = '5c1d3e7a-8b2f-4c60-b1d4-2e9a7f3c6b05';
+const USER = 'a3f7c2d1-6e48-4b9a-8c15-7d2e0b4f9a63';
+
+describe('parseAction / encodeAction', () => {
+  it('round-trips each kind', () => {
+    for (const a of [
+      { kind: 'save', dishId: DISH, pickId: PICK },
+      { kind: 'follow', userId: USER },
+      { kind: 'join' },
+    ] as const) {
+      expect(parseAction(encodeAction(a))).toEqual(a);
+    }
+    expect(encodeAction({ kind: 'save', dishId: DISH, pickId: PICK })).toBe(`save.${DISH}.${PICK}`);
+    expect(encodeAction({ kind: 'follow', userId: USER })).toBe(`follow.${USER}`);
+    expect(encodeAction({ kind: 'join' })).toBe('join');
+  });
+
+  it('turns anything malformed into join', () => {
+    for (const bad of [
+      null,
+      '',
+      'save.x.y',
+      `save.${DISH}`,
+      `save.${DISH}.${PICK}.extra`,
+      'follow.',
+      'follow.not-a-uuid',
+      'drop.table',
+      `follow.${USER}.x`,
+      'JOIN',
+    ]) {
+      expect(parseAction(bad)).toEqual({ kind: 'join' });
+    }
+  });
+});
+
+describe('safeNext', () => {
+  it('keeps a list path and nothing else', () => {
+    expect(safeNext('/l/josies-vancouver')).toBe('/l/josies-vancouver');
+    expect(safeNext('https://evil.example/l/x')).toBe('/');
+    expect(safeNext('//evil.example')).toBe('/');
+    expect(safeNext('/l/../admin')).toBe('/');
+    expect(safeNext('/l/josies-vancouver?x=1')).toBe('/');
+    expect(safeNext(null)).toBe('/');
+    expect(safeNext('')).toBe('/');
+  });
+});
+
+describe('runPendingAction', () => {
+  const clientWith = (data: unknown, error: { message: string; code: string } | null = null) => {
+    const rpc = vi.fn().mockResolvedValue({ data, error });
+    return { client: { rpc } as unknown as FinalMealClient, rpc };
+  };
+
+  it('saves the dish through the pick', async () => {
+    const { client, rpc } = clientWith(null);
+    expect(await runPendingAction(client, { kind: 'save', dishId: DISH, pickId: PICK })).toBe(
+      'saved',
+    );
+    expect(rpc).toHaveBeenCalledWith('save_dish', { p_dish_id: DISH, p_via_pick_id: PICK });
+  });
+
+  it('follows a public account', async () => {
+    const { client, rpc } = clientWith('active');
+    expect(await runPendingAction(client, { kind: 'follow', userId: USER })).toBe('followed');
+    expect(rpc).toHaveBeenCalledWith('follow_user', { p_user_id: USER });
+  });
+
+  it('reports a request to a private account', async () => {
+    const { client } = clientWith('requested');
+    expect(await runPendingAction(client, { kind: 'follow', userId: USER })).toBe('requested');
+  });
+
+  it('does nothing for join', async () => {
+    const { client, rpc } = clientWith(null);
+    expect(await runPendingAction(client, { kind: 'join' })).toBe('none');
+    expect(rpc).not.toHaveBeenCalled();
+  });
+});

@@ -8,10 +8,12 @@ interface WebHeaderProps {
    * is the wordmark alone (the not-found and can't-reach pages have nothing to join).
    */
   onJoin?: () => void;
+  /** Set for a signed-in viewer: the right side is `Log out` instead of the sign-up buttons. */
+  onLogout?: () => void;
 }
 
 /** The page header: skull and wordmark, with `Open in app` on a phone and `Log in` / `Create your list` on a wide screen. */
-export function WebHeader({ onJoin }: WebHeaderProps) {
+export function WebHeader({ onJoin, onLogout }: WebHeaderProps) {
   return (
     <header className={styles.header}>
       <span className={styles.brand}>
@@ -20,7 +22,11 @@ export function WebHeader({ onJoin }: WebHeaderProps) {
         </span>
         <span className={styles.wordmark}>{WORDMARK_TEXT}</span>
       </span>
-      {onJoin ? (
+      {onLogout ? (
+        <button type="button" className={styles.logout} onClick={onLogout}>
+          Log out
+        </button>
+      ) : onJoin ? (
         <>
           <button type="button" className={styles.openInApp} onClick={onJoin}>
             Open in app
