@@ -37,7 +37,7 @@ insert into public.places (source, name, city, region, country, location, closed
 insert into public.places (source, name, city, region, country, location, merged_into_id)
 select 'custom', 'Maru Merged Test', 'Vancouver', 'BC', 'CA',
   extensions.st_setsrid(extensions.st_makepoint(-123.12, 49.28), 4326)::extensions.geography, id
-from public.places where name = 'Marutama';
+from public.places where name = 'Marutama' and source = 'custom';
 -- Five Vancouver places and one Tokyo place that all start with "Zed".
 insert into public.places (source, name, city, region, country, location)
 select 'custom', 'Zed Cafe ' || g, 'Vancouver', 'BC', 'CA',

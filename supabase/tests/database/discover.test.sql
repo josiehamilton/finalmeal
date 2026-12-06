@@ -28,9 +28,9 @@ select
   (select id from public.tags where kind = 'dietary' and slug = 'vegan' and owner_id is null) as vegan,
   (select id from public.tags where kind = 'personal' and slug = 'spicy'
      and owner_id = '00000000-0000-4000-8000-000000000001') as personal_spicy,
-  (select id from public.places where name = 'Kin Kao') as kin_kao,
-  (select id from public.places where name = 'Lotus Noodle Bar') as lotus,
-  (select id from public.places where name = 'J. Grill') as j_grill;
+  (select id from public.places where name = 'Kin Kao' and source = 'custom') as kin_kao,
+  (select id from public.places where name = 'Lotus Noodle Bar' and source = 'custom') as lotus,
+  (select id from public.places where name = 'J. Grill' and source = 'custom') as j_grill;
 grant select on ids to anon, authenticated;
 
 -- ---------------------------------------------------------------- structure
@@ -464,7 +464,7 @@ select is(
   (select pick_count from public.picks_in_view(-123.3, 49.1, -122.9, 49.4) where name = 'Hearth Bakery'),
   3, 'once accepted, the private new account''s pick appears');
 select is(
-  (select count(*)::int from public.dishes_in_view(p_place_id => (select id from public.places where name = 'Hearth Bakery')) d
+  (select count(*)::int from public.dishes_in_view(p_place_id => (select id from public.places where name = 'Hearth Bakery' and source = 'custom')) d
    where d.people::text ~* 'quill'),
   0, 'but it is not named');
 
@@ -498,7 +498,7 @@ insert into public.dishes (id, place_id, name, merged_into_id) values
   ('d0000000-0000-4000-8000-0000000000c2', 'c0000000-0000-4000-8000-0000000000c2', 'Merged Place Dish', null);
 insert into public.dishes (id, place_id, name, merged_into_id)
 select 'd0000000-0000-4000-8000-0000000000c3', p.id, 'Merged Dish Copy', d.id
-from public.places p, public.dishes d where p.name = 'Skewers' and d.name = 'Pork Gyro';
+from public.places p, public.dishes d where p.name = 'Skewers' and p.source = 'custom' and d.name = 'Pork Gyro';
 insert into public.picks (user_id, dish_id, tier, original_dish_name)
 select '00000000-0000-4000-8000-000000000001', d.id, 'honorable', d.name
 from public.dishes d where d.id in ('d0000000-0000-4000-8000-0000000000c1', 'd0000000-0000-4000-8000-0000000000c2',
