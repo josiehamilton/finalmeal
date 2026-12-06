@@ -63,6 +63,16 @@ describe('ogContent', () => {
     expect(ogContent(view('Josie’s 🍜 picks'), [], 'https://x.test').title).toBe('Josie’s picks');
     expect(ogContent(view('🍜🍣'), [], 'https://x.test').title).toBe('A shared list');
     expect(imageText('Crème brûlée')).toBe('Crème brûlée');
+    expect(imageText('Pad\nThai\t Bar')).toBe('Pad Thai Bar');
+  });
+
+  it('leaves out letters the bundled fonts lack, so next/og never fetches a font for them', () => {
+    expect(imageText('Ramen 拉麺 Bar')).toBe('Ramen Bar');
+    expect(imageText('ส้มตำ Thai')).toBe('Thai');
+    expect(imageText('שלום Cafe')).toBe('Cafe');
+    expect(imageText('Pho — Hà Nội “best” …')).toBe('Pho — Hà Nội “best” …');
+    expect(imageText('★ Pizza → Naples')).toBe('Pizza Naples');
+    expect(ogContent(view('拉麺'), [], 'https://x.test').title).toBe('A shared list');
   });
 
   it('keeps markup in a title as plain text', () => {

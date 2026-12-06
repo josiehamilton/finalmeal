@@ -22,7 +22,7 @@ describe('colours', () => {
     for (const expected of [
       'app/globals.css',
       'app/l/[slug]/page.tsx',
-      'app/l/[slug]/opengraph-image.tsx',
+      'app/l/[slug]/preview/route.tsx',
       'components/list/ListBody.tsx',
       'map/recolour.ts',
       'map/markers.ts',

@@ -64,7 +64,7 @@ Feed ads + paid ad removal (pricing decided after the cost model), story-image s
 | Path | Purpose |
 |---|---|
 | `apps/mobile` | Expo app (Expo Router), iOS + Android |
-| `apps/web` | Next.js: `/l/[slug]` shared-list pages (list + map, rendered per request; `?view=map` picks the phone's Map view), its not-found page and generated preview image (`/l/[slug]/opengraph-image/list`), sign-up, `/.well-known/apple-app-site-association` and `/.well-known/assetlinks.json` (served as JSON with no redirect, placeholder app IDs until Phase 8) |
+| `apps/web` | Next.js: `/l/[slug]` shared-list pages (list + map, rendered per request; `?view=map` picks the phone's Map view), its not-found page and generated preview image (`/l/[slug]/preview`, a plain route handler: one list read per image request, never cached), sign-up, `/.well-known/apple-app-site-association` and `/.well-known/assetlinks.json` (served as JSON with no redirect, placeholder app IDs until Phase 8) |
 | `packages/core` | Shared rules and types: slot limits, tag lists, dish-name normalisation, restaurant grouping, list-filter evaluation types |
 | `packages/api` | Typed client used by both apps: every read and write goes through it |
 | `packages/ui-tokens` | Colours, type scale, spacing, radii, fonts from the canvas |

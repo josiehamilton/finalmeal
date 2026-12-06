@@ -4,11 +4,14 @@ import { displayLink, listCountsLabel, listUrl } from '@finalmeal/core';
 const TITLE_LIMIT = 60;
 
 /**
- * Text for the preview image. Satori would fetch a picture for every emoji from a CDN while it
- * draws, so emoji are left out of the image (the page itself still shows them).
+ * Text for the preview image. The bundled fonts cover Latin letters and common punctuation. For any
+ * other character Satori would go to the network while it draws (a picture for each emoji from a
+ * CDN, a font for each other script from Google Fonts, with no timeout, sending the list's text
+ * along), so those are left out of the image; the page itself still shows them.
  */
+const UNDRAWABLE = /[^\u0020-\u007E\u00A0-\u024F\u1E00-\u1EFF\u2010-\u2027\u2030-\u203A\u20AC]/gu;
 export function imageText(text: string): string {
-  return text.replace(/\p{Extended_Pictographic}|\u200d|\ufe0f/gu, '').replace(/\s+/g, ' ').trim();
+  return text.replace(/\s+/g, ' ').replace(UNDRAWABLE, '').replace(/ {2,}/g, ' ').trim();
 }
 const ROW_LIMIT = 5;
 

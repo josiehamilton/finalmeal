@@ -63,6 +63,7 @@ Each item names the phase that closes it.
 
 ## Phase 8: launch
 
+- Verify OG font files are traced into the deployed bundle (output file tracing): `apps/web/src/lib/og-fonts.ts` resolves the `@expo-google-fonts/*` TTFs at run time. If a deploy misses them, the preview image falls back to the default font instead of failing, but it would no longer match the brand.
 - Universal Links and App Links: set `ios.bundleIdentifier`, `ios.associatedDomains: ['applinks:<domain>']`, `android.package` and an `intentFilters` entry with `autoVerify` for `https://<domain>/l/*` in `app.config.ts`; put the real Team ID, bundle ID, package name and signing SHA-256 in the web's `.well-known` files; test on development builds.
 - A list link opened while signed out goes to Welcome; after sign-in, return to the list.
 - Schedule `geocode-places` with `push-dispatch` (cron or a database webhook on new custom places); until then run `pnpm geocode`.

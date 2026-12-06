@@ -20,11 +20,18 @@ export async function generateMetadata({ params }: PageProps<'/l/[slug]'>): Prom
   const { list } = result;
   const description = `${listCountsLabel(list.pickCount, list.placeCount)}, shared by @${list.owner.username} on Final Meal.`;
   const url = listUrl(linkOrigin(process.env.NEXT_PUBLIC_LINK_ORIGIN), list.slug);
+  // Path-relative: `metadataBase` (the link origin) makes it absolute. The image route reads the list itself.
+  const image = {
+    url: `/l/${list.slug}/preview`,
+    width: 1200,
+    height: 630,
+    alt: `${list.title} on Final Meal`,
+  };
   return {
     title: list.title,
     description,
-    openGraph: { title: list.title, description, type: 'website', url },
-    twitter: { card: 'summary_large_image' },
+    openGraph: { title: list.title, description, type: 'website', url, images: [image] },
+    twitter: { card: 'summary_large_image', images: [image] },
     // A private person's list opens for anyone with the link, but search engines should not collect it.
     ...(list.owner.isPrivate ? { robots: { index: false } } : {}),
   };

@@ -5,13 +5,12 @@ import { ogContent } from '@/lib/og';
 import type { OgContent } from '@/lib/og';
 import { loadOgFonts } from '@/lib/og-fonts';
 import { loadSharedList } from '@/lib/shared-list';
-import { loadSharedListForRequest } from '@/lib/shared-list-request';
 import { serverClient } from '@/lib/supabase-server';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-export const size = { width: 1200, height: 630 };
-export const contentType = 'image/png';
+
+const size = { width: 1200, height: 630 };
 
 const TAGLINE = 'Five dishes. That’s it. Choose.';
 // A live list is read on every request; no cache holds an older picture of it.
@@ -161,7 +160,16 @@ function ListCard({ content }: { content: OgContent }) {
               {row.mark ?? ''}
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
-              <div style={{ display: 'flex', fontFamily: 'Newsreader', fontSize: 34, lineHeight: 1.1 }}>
+              <div
+                style={{
+                  display: 'flex',
+                  fontFamily: 'Newsreader',
+                  fontSize: 34,
+                  lineHeight: 1.1,
+                  lineClamp: 1,
+                  maxWidth: 420,
+                }}
+              >
                 {row.dish}
               </div>
               <div
@@ -172,6 +180,8 @@ function ListCard({ content }: { content: OgContent }) {
                   letterSpacing: '0.08em',
                   textTransform: 'uppercase',
                   color: colors.dim,
+                  lineClamp: 1,
+                  maxWidth: 420,
                 }}
               >
                 {row.place}
@@ -184,24 +194,15 @@ function ListCard({ content }: { content: OgContent }) {
   );
 }
 
-/** One image per list; the id only gives the alt text a place to be worked out from the list's title. */
-export async function generateImageMetadata({ params }: { params: Promise<{ slug: string }> }) {
-  const { slug } = await params;
-  const result = await loadSharedListForRequest(slug);
-  return [
-    {
-      id: 'list',
-      size,
-      contentType,
-      alt: result.status === 'ok' ? `${result.list.title} on Final Meal` : 'Final Meal',
-    },
-  ];
-}
-
-export default async function Image({ params }: { params: Promise<{ slug: string }> }) {
+/**
+ * The list's link-preview picture (the page's `og:image`). One read of the list per request. When
+ * the list is missing or the backend is down it is the brand card; when the fonts cannot be read it
+ * is drawn in the default font rather than failing.
+ */
+export async function GET(_request: Request, { params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const [fonts, result] = await Promise.all([
-    loadOgFonts(),
+    loadOgFonts().catch(() => undefined),
     loadSharedList(slug, serverClient()),
   ]);
   const element =
@@ -212,5 +213,5 @@ export default async function Image({ params }: { params: Promise<{ slug: string
     ) : (
       <BrandCard />
     );
-  return new ImageResponse(element, { ...size, fonts, headers: HEADERS });
+  return new ImageResponse(element, { ...size, ...(fonts ? { fonts } : {}), headers: HEADERS });
 }
