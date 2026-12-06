@@ -303,13 +303,15 @@ export default function SharedList() {
               onPress={() => router.push(`/lists/${list.id}/edit`)}
             />
           </View>
-          <View style={styles.saveSlot}>
-            <PrimaryButton
-              label="Share"
-              icon={<Icon name="share" size={18} color={colors.white} />}
-              onPress={share}
-            />
-          </View>
+          {list.isActive ? (
+            <View style={styles.saveSlot}>
+              <PrimaryButton
+                label="Share"
+                icon={<Icon name="share" size={18} color={colors.white} />}
+                onPress={share}
+              />
+            </View>
+          ) : null}
         </View>
       </View>
     ) : (
@@ -394,7 +396,7 @@ export default function SharedList() {
         title=""
         onBack={goBack}
         right={
-          list ? (
+          list && !(list.viewerIsOwner && !list.isActive) ? (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Share this list"

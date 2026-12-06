@@ -273,11 +273,16 @@ describe('your own list', () => {
     await show();
     expect(screen.getByText('This link is off. Only you can see this list.')).toBeOnTheScreen();
     expect(screen.queryByText('Live')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Share this list' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Share' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Edit list' })).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Turn link on' }));
     expect(mockUpdate).toHaveBeenCalledWith(client, 'l1', { isActive: true });
     await act(async () => {});
     expect(screen.queryByText('This link is off. Only you can see this list.')).toBeNull();
     expect(screen.getByText('Live')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Share this list' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Share' })).toBeOnTheScreen();
   });
 
   it('shows friendly copy when turning the link on fails', async () => {

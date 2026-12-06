@@ -28,16 +28,18 @@ export function SharedListHeader({ list, now, onOpenOwner }: SharedListHeaderPro
           >{`@${owner.username}`}</Text>
         </Text>
       </View>
-      <Text style={styles.title} accessibilityRole="header">
-        {list.title}
-      </Text>
-      <View style={styles.meta}>
-        {list.isActive ? <LivePill /> : null}
-        <Text style={styles.counts}>
-          {[listCountsLabel(list.pickCount, list.placeCount), updatedAgo(list.updatedAt, now)]
-            .filter(Boolean)
-            .join(' · ')}
+      <View style={styles.titleBlock}>
+        <Text style={styles.title} accessibilityRole="header">
+          {list.title}
         </Text>
+        <View style={styles.meta}>
+          {list.isActive ? <LivePill /> : null}
+          <Text style={styles.counts}>
+            {[listCountsLabel(list.pickCount, list.placeCount), updatedAgo(list.updatedAt, now)]
+              .filter(Boolean)
+              .join(' · ')}
+          </Text>
+        </View>
       </View>
       {list.note ? (
         <View style={styles.note} testID="list-note">
@@ -49,7 +51,8 @@ export function SharedListHeader({ list, now, onOpenOwner }: SharedListHeaderPro
 }
 
 const styles = StyleSheet.create({
-  head: { gap: 6 },
+  head: { gap: 14 },
+  titleBlock: { gap: 6 },
   by: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   byText: { fontFamily: fontFamily.ui, fontSize: 13, color: colors.smoke },
   handle: { fontFamily: fontFamily.uiBold, color: colors.bone },
@@ -59,7 +62,7 @@ const styles = StyleSheet.create({
     lineHeight: 38 * 1.05,
     color: colors.bone,
   },
-  meta: { flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' },
+  meta: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   counts: { fontFamily: fontFamily.ui, fontSize: 13, color: colors.smoke },
   note: {
     marginTop: 8,
@@ -74,6 +77,6 @@ const styles = StyleSheet.create({
     fontFamily: fontFamily.serifItalic,
     fontSize: 17,
     lineHeight: 17 * 1.35,
-    color: colors.bone,
+    color: colors.honorable,
   },
 });
