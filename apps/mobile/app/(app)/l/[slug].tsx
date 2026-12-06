@@ -1,4 +1,4 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -13,7 +13,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { friendlyMessage, getSharedList, saveList, updateSharedList } from '@finalmeal/api';
 import type { Pick, SharedListPick, SharedListView } from '@finalmeal/api';
-import { firstName, groupPicksByPlace, listUrl } from '@finalmeal/core';
+import { firstName, groupPicksByPlace, listUrl, slugFromPath } from '@finalmeal/core';
 import { colors } from '@finalmeal/ui-tokens';
 import { Icon } from '../../../src/components/Icon';
 import { PrimaryButton } from '../../../src/components/PrimaryButton';
@@ -27,10 +27,7 @@ import { openDirections } from '../../../src/lib/directions';
 import { fontFamily } from '../../../src/lib/fonts';
 import { appLinkOrigin } from '../../../src/lib/link-origin';
 import { getSupabase } from '../../../src/lib/supabase';
-import type { MapPin } from '../../../src/map/bridge';
-import { HOME_ZOOM, WORLD_CAMERA } from '../../../src/map/camera';
 import { pinsForPicks } from '../../../src/map/pins';
-import { PicksMap } from '../../../src/map/PicksMap';
 import { useFollow } from '../../../src/state/follow';
 import {
   announceSavesChanged,
@@ -62,28 +59,10 @@ function DishSave({ pick }: { pick: SharedListPick }) {
       <Icon
         name="bookmark"
         size={20}
-        color={saved ? colors.emberGlow : colors.smoke}
+        color={saved ? colors.emberGlow : colors.bone}
         fill={saved ? colors.emberGlow : 'none'}
       />
     </Pressable>
-  );
-}
-
-/** The 110-point map in the List view: it only shows the pins (no pan, no zoom). */
-function MiniMap({ pins }: { pins: MapPin[] }) {
-  // The map opens once at the first pin and frames the rest itself.
-  const initialCamera = useRef(
-    pins[0] ? { lat: pins[0].lat, lng: pins[0].lng, zoom: HOME_ZOOM } : WORLD_CAMERA,
-  ).current;
-  return (
-    <PicksMap
-      initialCamera={initialCamera}
-      pins={pins}
-      selectedId={null}
-      insets={MINI_INSETS}
-      interactive={false}
-      fitOnFirstPins
-    />
   );
 }
 
@@ -176,8 +155,16 @@ export default function SharedList() {
   const [tapped, setTapped] = useState<string | null>(null);
   const [turnOnError, setTurnOnError] = useState<string | null>(null);
   const turningOn = useRef(false);
+  const [turnOnBusy, setTurnOnBusy] = useState(false);
+
+  const validSlug = slugFromPath(`/l/${slug}`) !== null;
 
   useEffect(() => {
+    if (!validSlug) {
+      // Never ask the server about something that cannot be a list address.
+      setLoaded(null);
+      return;
+    }
     let cancelled = false;
     setError(null);
     getSharedList(getSupabase(), slug).then(
@@ -191,7 +178,24 @@ export default function SharedList() {
     return () => {
       cancelled = true;
     };
-  }, [slug, tries]);
+  }, [slug, tries, validSlug]);
+
+  // Coming back (from Edit list) shows the list as it is now; the first focus is the load above.
+  const focusedOnce = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (!focusedOnce.current) {
+        focusedOnce.current = true;
+        return;
+      }
+      setTries((n) => n + 1);
+    }, []),
+  );
+
+  const goBack = useCallback(() => {
+    if (router.canGoBack()) router.back();
+    else router.replace('/');
+  }, [router]);
 
   const list = loaded?.list ?? null;
   const picks = useMemo(() => loaded?.picks ?? [], [loaded]);
@@ -208,6 +212,7 @@ export default function SharedList() {
     if (!list || turningOn.current) return;
     turningOn.current = true;
     setTurnOnError(null);
+    setTurnOnBusy(true);
     try {
       await updateSharedList(getSupabase(), list.id, { isActive: true });
       setLoaded((prev) => (prev ? { ...prev, list: { ...prev.list, isActive: true } } : prev));
@@ -215,6 +220,7 @@ export default function SharedList() {
       setTurnOnError(friendlyMessage(e));
     } finally {
       turningOn.current = false;
+      setTurnOnBusy(false);
     }
   }
 
@@ -226,9 +232,9 @@ export default function SharedList() {
       mode="save"
       canOpen={(pick) => pick.canOpen}
       onOpenPick={(pick) => router.push(`/pick/${pick.id}`)}
-      renderSave={(pick) => <DishSave pick={pick} />}
+      renderSave={list?.viewerIsOwner ? undefined : (pick) => <DishSave pick={pick} />}
       onDirections={() => {
-        openDirections(group.place).catch(() => Alert.alert('Couldn’t open your maps app.'));
+        openDirections(group.place).catch(() => Alert.alert(friendlyMessage(null)));
       }}
     />
   );
@@ -256,7 +262,7 @@ export default function SharedList() {
       <View style={styles.center}>
         <Text style={styles.unavailable}>This list isn’t available.</Text>
         <Text style={styles.unavailableHint}>The link may have been turned off.</Text>
-        <PrimaryButton label="Back" variant="ghost" onPress={() => router.back()} />
+        <PrimaryButton label="Back" variant="ghost" onPress={goBack} />
       </View>
     );
   } else {
@@ -272,7 +278,13 @@ export default function SharedList() {
         <View style={styles.off}>
           <Text style={styles.offText}>This link is off. Only you can see this list.</Text>
           <View style={styles.offButton}>
-            <PrimaryButton label="Turn link on" variant="ghost" size="compact" onPress={turnOn} />
+            <PrimaryButton
+              label="Turn link on"
+              variant="ghost"
+              size="compact"
+              busy={turnOnBusy}
+              onPress={turnOn}
+            />
           </View>
           {turnOnError ? (
             <Text style={styles.problem} accessibilityRole="alert">
@@ -320,7 +332,18 @@ export default function SharedList() {
                 testID="shared-list-mini-map"
               >
                 <View pointerEvents="none" style={styles.fill}>
-                  <MiniMap pins={pins} />
+                  <PinMapCard
+                    pins={pins}
+                    selectedId={null}
+                    height={MINI_MAP_HEIGHT}
+                    fitKey={list.slug}
+                    interactive={false}
+                    insets={MINI_INSETS}
+                    flat
+                    overlay={null}
+                    onPinPress={() => {}}
+                    onMapPress={() => {}}
+                  />
                 </View>
               </Pressable>
             ) : null}
@@ -369,7 +392,7 @@ export default function SharedList() {
     <SafeAreaView edges={['top']} style={styles.screen}>
       <ScreenHeader
         title=""
-        onBack={() => router.back()}
+        onBack={goBack}
         right={
           list ? (
             <Pressable
@@ -411,15 +434,9 @@ const styles = StyleSheet.create({
     color: colors.smoke,
     textAlign: 'center',
   },
-  content: { gap: 16, paddingHorizontal: 20, paddingBottom: 24 },
+  content: { gap: 14, paddingHorizontal: 20, paddingBottom: 24 },
   fill: { flex: 1 },
-  mini: {
-    height: MINI_MAP_HEIGHT,
-    borderRadius: 16,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: colors.line,
-  },
+  mini: { height: MINI_MAP_HEIGHT },
   mapScreen: { flex: 1, gap: 12 },
   mapToggle: { paddingHorizontal: 20, gap: 12 },
   noMap: {
@@ -447,7 +464,15 @@ const styles = StyleSheet.create({
   empty: { alignItems: 'center', gap: 6, paddingVertical: 32 },
   emptyTitle: { fontFamily: fontFamily.serifItalic, fontSize: 22, color: colors.bone },
   emptyHint: { fontFamily: fontFamily.ui, fontSize: 15, color: colors.smoke },
-  bookmark: { padding: 6 },
+  bookmark: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: colors.lineStrong,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   footer: {
     gap: 10,
     paddingTop: 12,

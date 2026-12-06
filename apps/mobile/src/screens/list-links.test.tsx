@@ -18,7 +18,7 @@ const mockGet = jest.mocked(getSharedList);
 function routes() {
   return {
     index: () => <Text>Home</Text>,
-    'l/[slug]': SharedList,
+    '(app)/l/[slug]': SharedList,
   };
 }
 

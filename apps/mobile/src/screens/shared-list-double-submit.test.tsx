@@ -9,6 +9,7 @@ const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), navig
 jest.mock('expo-router', () => ({
   useRouter: () => mockRouter,
   useLocalSearchParams: () => ({ slug: 'josies-vancouver' }),
+  useFocusEffect: () => {},
 }));
 jest.mock('@finalmeal/api', () => ({
   ...jest.requireActual('@finalmeal/api'),

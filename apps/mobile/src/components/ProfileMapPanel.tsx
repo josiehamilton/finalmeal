@@ -29,6 +29,12 @@ interface PinMapCardProps {
   /** Told true while a finger is on the map: the page behind must not scroll then. */
   onScrollLock?: (locked: boolean) => void;
   testID?: string;
+  /** Off for a map that only shows (no pan, no zoom). */
+  interactive?: boolean;
+  /** Pad the pins and the fit by this much instead of leaving room for a footer. */
+  insets?: { top: number; bottom: number };
+  /** Drop the card's side and vertical margins (it sits in a padded screen already). */
+  flat?: boolean;
 }
 
 /** The map card of the ProfileMap and Saved boards: a rounded, bordered map that only shows pins. */
@@ -42,19 +48,25 @@ export function PinMapCard({
   fitKey,
   onScrollLock,
   testID,
+  interactive,
+  insets,
+  flat = false,
 }: PinMapCardProps) {
   // The map opens at the first pin's place, or the world; the first set of pins then frames itself.
   const initialCamera = useRef(
     pins[0] ? { lat: pins[0].lat, lng: pins[0].lng, zoom: HOME_ZOOM } : WORLD_CAMERA,
   ).current;
   return (
-    <View style={[styles.card, height === undefined ? styles.fill : { height }]}>
+    <View
+      style={[styles.card, flat && styles.flat, height === undefined ? styles.fill : { height }]}
+    >
       <PicksMap
         testID={testID}
         initialCamera={initialCamera}
         pins={pins}
         selectedId={selectedId}
-        insets={MAP_INSETS}
+        insets={insets ?? MAP_INSETS}
+        interactive={interactive}
         fitOnFirstPins
         fitKey={fitKey}
         embedded
@@ -197,6 +209,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.line,
   },
+  flat: { marginVertical: 0, marginHorizontal: 0, borderRadius: 16 },
   fill: { flex: 1 },
   footer: {
     position: 'absolute',

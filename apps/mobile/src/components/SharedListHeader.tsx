@@ -49,7 +49,7 @@ export function SharedListHeader({ list, now, onOpenOwner }: SharedListHeaderPro
 }
 
 const styles = StyleSheet.create({
-  head: { gap: 10 },
+  head: { gap: 6 },
   by: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   byText: { fontFamily: fontFamily.ui, fontSize: 13, color: colors.smoke },
   handle: { fontFamily: fontFamily.uiBold, color: colors.bone },
@@ -62,7 +62,9 @@ const styles = StyleSheet.create({
   meta: { flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' },
   counts: { fontFamily: fontFamily.ui, fontSize: 13, color: colors.smoke },
   note: {
-    padding: 14,
+    marginTop: 8,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
     borderRadius: 14,
     borderWidth: 1,
     borderColor: colors.line,

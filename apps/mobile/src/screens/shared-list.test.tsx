@@ -1,8 +1,9 @@
-import { Share } from 'react-native';
+import { Alert, Share } from 'react-native';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import {
   ApiError,
   followUser,
+  friendlyMessage,
   getSharedList,
   saveDish,
   saveList,
@@ -16,11 +17,22 @@ import { clearSaveStates } from '../state/save';
 import { emitMapEvent, resetMapMock, sentCommands, currentWebView } from '../test-support/map';
 import { NOW, makeSharedListPicks, makeSharedListView } from '../test-support/shared-list';
 
-const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), navigate: jest.fn() };
+const mockRouter = {
+  push: jest.fn(),
+  replace: jest.fn(),
+  back: jest.fn(),
+  navigate: jest.fn(),
+  canGoBack: jest.fn(() => true),
+};
 let mockParams: Record<string, string> = {};
+let mockFocus: (() => void) | undefined;
 jest.mock('expo-router', () => ({
   useRouter: () => mockRouter,
   useLocalSearchParams: () => mockParams,
+  useFocusEffect: (cb: () => void) => {
+    mockFocus = cb;
+    jest.requireActual<typeof import('react')>('react').useEffect(cb, [cb]);
+  },
 }));
 jest.mock('@finalmeal/api', () => ({
   ...jest.requireActual('@finalmeal/api'),
@@ -59,6 +71,8 @@ beforeEach(() => {
   clearFollowStates();
   clearSaveStates();
   mockParams = { slug: 'josies-vancouver' };
+  mockRouter.canGoBack.mockReturnValue(true);
+  mockFocus = undefined;
   mockGet.mockResolvedValue({ list: makeSharedListView(), picks: makeSharedListPicks() });
   mockSaveList.mockResolvedValue(7);
   mockSaveDish.mockResolvedValue(undefined);
@@ -122,7 +136,7 @@ describe('a shared list (someone else’s)', () => {
   it('toggles a dish’s bookmark through the save API', async () => {
     await show();
     await fireEvent.press(screen.getByRole('button', { name: 'Save Tonkotsu Ramen' }));
-    expect(mockSaveDish).toHaveBeenCalledWith(client, expect.any(String), 'h1');
+    expect(mockSaveDish).toHaveBeenCalledWith(client, makeSharedListPicks()[1]!.dish.id, 'h1');
     expect(await screen.findByRole('button', { name: 'Unsave Tonkotsu Ramen' })).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Save all 6' })).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Unsave Pork Gyro' }));
@@ -305,5 +319,72 @@ describe('other states', () => {
     expect(screen.getByText('No picks here yet.')).toBeOnTheScreen();
     expect(screen.getByText('New picks join automatically.')).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: /^Save all/ })).toBeNull();
+  });
+});
+
+describe('fix round 1', () => {
+  it.each([['a'.repeat(61)], ['../x'], ['%00'], ['ab']])(
+    'never asks the server about the slug %p',
+    async (slug) => {
+      mockParams = { slug };
+      await show();
+      expect(mockGet).not.toHaveBeenCalled();
+      expect(screen.getByText('This list isn’t available.')).toBeOnTheScreen();
+    },
+  );
+
+  it('goes back when it can, and to the root on a cold open', async () => {
+    mockGet.mockResolvedValue(null);
+    await show();
+    await fireEvent.press(screen.getAllByRole('button', { name: 'Back' })[1]!);
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+    mockRouter.canGoBack.mockReturnValue(false);
+    await fireEvent.press(screen.getAllByRole('button', { name: 'Back' })[1]!);
+    await fireEvent.press(screen.getAllByRole('button', { name: 'Back' })[0]!);
+    expect(mockRouter.replace).toHaveBeenCalledTimes(2);
+    expect(mockRouter.replace).toHaveBeenCalledWith('/');
+  });
+
+  it('shows the list as it is now when you come back from Edit list', async () => {
+    mockGet.mockResolvedValue({
+      list: makeSharedListView({ viewerIsOwner: true, followState: null }),
+      picks: makeSharedListPicks(),
+    });
+    await show();
+    expect(screen.getByText('Josie’s Vancouver')).toBeOnTheScreen();
+    expect(mockGet).toHaveBeenCalledTimes(1);
+    mockGet.mockResolvedValue({
+      list: makeSharedListView({
+        viewerIsOwner: true,
+        followState: null,
+        title: 'Renamed',
+        isActive: false,
+      }),
+      picks: makeSharedListPicks(),
+    });
+    await act(async () => {
+      mockFocus!();
+    });
+    expect(mockGet).toHaveBeenCalledTimes(2);
+    expect(screen.getByText('Renamed')).toBeOnTheScreen();
+    expect(screen.getByText('This link is off. Only you can see this list.')).toBeOnTheScreen();
+  });
+
+  it('shows no save bookmark on your own dishes', async () => {
+    mockGet.mockResolvedValue({
+      list: makeSharedListView({ viewerIsOwner: true, followState: null }),
+      picks: makeSharedListPicks(),
+    });
+    await show();
+    expect(screen.queryByRole('button', { name: /^(Save|Unsave) / })).toBeNull();
+  });
+
+  it('shows friendly copy when directions cannot open', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    mockDirections.mockRejectedValue(new Error('no app'));
+    await show();
+    await fireEvent.press(screen.getByRole('button', { name: 'Directions to Marutama' }));
+    await act(async () => {});
+    expect(alert).toHaveBeenCalledWith(friendlyMessage(null));
   });
 });
