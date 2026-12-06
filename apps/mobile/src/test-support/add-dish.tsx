@@ -12,7 +12,7 @@ export const PLACE: Place = {
   city: 'Vancouver',
   region: 'BC',
   country: 'CA',
-  source: 'fsq',
+  source: 'overture',
   lat: 49.29,
   lng: -123.13,
   label: 'Bidwell St · Vancouver',

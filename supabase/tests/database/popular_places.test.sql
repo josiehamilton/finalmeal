@@ -7,8 +7,8 @@ select plan(16);
 -- Seed picks per place (trusted accounts): Kin Kao 5, Marutama 4, then Skewers, Hearth Bakery and
 -- Lotus Noodle Bar 2 each (the nearest to the city's point, Hearth Bakery, ranks third), Miku 1;
 -- Tokyo has Sushi Itto 3 and Sushi Dai 2. A real Foursquare extract (0 picks) may also
--- be loaded, so the fixtures below are rolled back with the transaction and fsq rows are cleared.
-delete from public.places where source = 'fsq';
+-- be loaded, so the fixtures below are rolled back with the transaction and overture rows are cleared.
+delete from public.places where source = 'overture';
 
 select has_function('public', 'popular_places', array['uuid', 'integer'], 'popular_places exists');
 

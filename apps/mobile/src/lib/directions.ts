@@ -21,12 +21,12 @@ function customQuery(place: Place): string {
 }
 
 /**
- * The map link for a spot. Foursquare spots use their coordinates and name; custom spots use
+ * The map link for a spot. Overture spots use their coordinates and name; custom spots use
  * text (see customQuery). iOS opens Apple Maps; Android opens its map app (Google Maps) through
  * a `geo:` link, which carries a label for the pin. Never uses the person's own location.
  */
 export function directionsUrl(place: Place, os: 'ios' | 'android'): string {
-  if (place.source === 'fsq') {
+  if (place.source === 'overture') {
     const point = `${place.lat},${place.lng}`;
     return os === 'android'
       ? `geo:${point}?q=${point}(${enc(geoLabel(place.name))})`

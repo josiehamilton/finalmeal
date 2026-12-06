@@ -19,13 +19,13 @@ const CUSTOM = {
 const TRUCK = { ...CUSTOM, address: null };
 
 describe('directionsUrl', () => {
-  it('uses the coordinates and name of a Foursquare spot on iOS (Apple Maps)', () => {
+  it('uses the coordinates and name of an Overture spot on iOS (Apple Maps)', () => {
     expect(directionsUrl(PLACE, 'ios')).toBe(
       'https://maps.apple.com/?ll=49.29,-123.13&q=Marutama%20Ramen',
     );
   });
 
-  it('uses the coordinates and name of a Foursquare spot on Android (Google Maps)', () => {
+  it('uses the coordinates and name of an Overture spot on Android (Google Maps)', () => {
     expect(directionsUrl(PLACE, 'android')).toBe(
       'geo:49.29,-123.13?q=49.29,-123.13(Marutama%20Ramen)',
     );
