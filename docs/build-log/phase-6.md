@@ -88,3 +88,8 @@ Task 6: minor (deferred, fix before merge): SharedListHeader by-line→title gap
 Task 6: minor (deferred): failed reload on focus is silent (stale list stays); reload also fires returning from pick/profile; pins not re-framed after edit (fitKey = slug)
 Task 7: dispatched (base b45195d, sonnet)
 Task 7: implementer DONE_WITH_CONCERNS d17d42d (web unit 38, e2e 24/24; RED shown). CTAs inert until Task 8 (expected)
+Task 7: review (opus) → Needs fixes: 1 Important (preview image reads the list twice, sequentially, via generateImageMetadata) + 10 Minor. Fix round 1 NOT started — handed off to the next session (docs/handoff/2026-12-06-phase-6-handoff.md).
+- Ruling R21: web note and map-bar text use the `honorable` token (#E6DFD5) as the WebList/WebMap/WebDesktop boards do, not `bone` as the Task 7 brief said — the canvas is the visual source of truth — cost if wrong: one token.
+- Ruling R22: the owner of a turned-off list gets the web 404 too (the web reads anonymously); they turn it back on in the app — cost if wrong: owner-only web view later.
+- Ruling R23: Task 8's signed-in browser re-read must treat a null result (blocked either way) as not-found and replace the page with the 404 state — otherwise a signed-in blocked viewer sees the list from the anonymous server render — cost if wrong: none.
+Session paused 2026-12-06 at Josie's request; handoff written.
