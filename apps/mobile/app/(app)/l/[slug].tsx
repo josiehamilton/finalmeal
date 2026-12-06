@@ -1,0 +1,464 @@
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  Pressable,
+  ScrollView,
+  Share,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { friendlyMessage, getSharedList, saveList, updateSharedList } from '@finalmeal/api';
+import type { Pick, SharedListPick, SharedListView } from '@finalmeal/api';
+import { firstName, groupPicksByPlace, listUrl } from '@finalmeal/core';
+import { colors } from '@finalmeal/ui-tokens';
+import { Icon } from '../../../src/components/Icon';
+import { PrimaryButton } from '../../../src/components/PrimaryButton';
+import { RestaurantGroup } from '../../../src/components/RestaurantGroup';
+import { ScreenHeader } from '../../../src/components/ScreenHeader';
+import { SharedListHeader } from '../../../src/components/SharedListHeader';
+import { PinMapCard } from '../../../src/components/ProfileMapPanel';
+import { ViewToggle } from '../../../src/components/ViewToggle';
+import type { ListView } from '../../../src/components/ViewToggle';
+import { openDirections } from '../../../src/lib/directions';
+import { fontFamily } from '../../../src/lib/fonts';
+import { appLinkOrigin } from '../../../src/lib/link-origin';
+import { getSupabase } from '../../../src/lib/supabase';
+import type { MapPin } from '../../../src/map/bridge';
+import { HOME_ZOOM, WORLD_CAMERA } from '../../../src/map/camera';
+import { pinsForPicks } from '../../../src/map/pins';
+import { PicksMap } from '../../../src/map/PicksMap';
+import { useFollow } from '../../../src/state/follow';
+import {
+  announceSavesChanged,
+  setSavedState,
+  useSave,
+  useUnsavedCount,
+} from '../../../src/state/save';
+
+const MINI_MAP_HEIGHT = 110;
+const MINI_INSETS = { top: 8, bottom: 8 };
+
+type Loaded = { list: SharedListView; picks: SharedListPick[] } | null;
+
+/** The bookmark beside a dish: saves it (or removes it), remembering it came through this pick. */
+function DishSave({ pick }: { pick: SharedListPick }) {
+  const { saved, busy, error, toggle } = useSave(pick.dish.id, pick.id, pick.saved);
+  useEffect(() => {
+    if (error) Alert.alert(error);
+  }, [error]);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${saved ? 'Unsave' : 'Save'} ${pick.dish.name}`}
+      accessibilityState={{ busy, selected: saved }}
+      onPress={toggle}
+      hitSlop={8}
+      style={styles.bookmark}
+    >
+      <Icon
+        name="bookmark"
+        size={20}
+        color={saved ? colors.emberGlow : colors.smoke}
+        fill={saved ? colors.emberGlow : 'none'}
+      />
+    </Pressable>
+  );
+}
+
+/** The 110-point map in the List view: it only shows the pins (no pan, no zoom). */
+function MiniMap({ pins }: { pins: MapPin[] }) {
+  // The map opens once at the first pin and frames the rest itself.
+  const initialCamera = useRef(
+    pins[0] ? { lat: pins[0].lat, lng: pins[0].lng, zoom: HOME_ZOOM } : WORLD_CAMERA,
+  ).current;
+  return (
+    <PicksMap
+      initialCamera={initialCamera}
+      pins={pins}
+      selectedId={null}
+      insets={MINI_INSETS}
+      interactive={false}
+      fitOnFirstPins
+    />
+  );
+}
+
+/** A non-owner's footer: Follow the owner and Save all. */
+function ViewerFooter({ list, picks }: { list: SharedListView; picks: SharedListPick[] }) {
+  const { owner } = list;
+  const follow = useFollow({
+    id: owner.id,
+    username: owner.username,
+    viewerFollow: list.followState ?? 'none',
+    followsViewer: false,
+    visibility: owner.isPrivate ? 'private' : 'public',
+  });
+  // Someone you already follow needs no Follow button; one you just followed keeps it as `Following`.
+  const [alreadyFollowing] = useState(list.followState === 'active');
+  const unsaved = useUnsavedCount(picks.map((p) => ({ id: p.dish.id, saved: p.saved })));
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const inFlight = useRef(false);
+
+  const saveAll = useCallback(async () => {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setSaving(true);
+    setError(null);
+    try {
+      await saveList(getSupabase(), list.slug);
+      for (const pick of picks) setSavedState(pick.dish.id, true);
+      announceSavesChanged();
+    } catch (e) {
+      setError(friendlyMessage(e));
+    } finally {
+      inFlight.current = false;
+      setSaving(false);
+    }
+  }, [list.slug, picks]);
+
+  const followLabel =
+    follow.state === 'active'
+      ? 'Following'
+      : follow.state === 'requested'
+        ? 'Requested'
+        : `Follow ${firstName(owner.displayName, owner.username)}`;
+  const followError = follow.error;
+  const problem = error ?? followError;
+
+  return (
+    <View style={styles.footer}>
+      {problem ? (
+        <Text style={styles.footerProblem} accessibilityRole="alert">
+          {problem}
+        </Text>
+      ) : null}
+      <View style={styles.footerRow}>
+        {alreadyFollowing ? null : (
+          <View style={styles.followSlot}>
+            <PrimaryButton
+              label={followLabel}
+              variant="ghost"
+              announceBusy={follow.busy}
+              onPress={follow.toggle}
+            />
+          </View>
+        )}
+        {picks.length > 0 ? (
+          <View style={styles.saveSlot}>
+            <PrimaryButton
+              label={unsaved === 0 ? 'All saved' : `Save all ${unsaved}`}
+              disabled={unsaved === 0}
+              busy={saving}
+              icon={<Icon name="bookmark" size={18} color={colors.white} />}
+              onPress={saveAll}
+            />
+          </View>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+/** A shared list, as someone opening its link sees it (the SharedList board). */
+export default function SharedList() {
+  const router = useRouter();
+  const params = useLocalSearchParams<{ slug?: string | string[] }>();
+  const slug = Array.isArray(params.slug) ? (params.slug[0] ?? '') : (params.slug ?? '');
+  const [loaded, setLoaded] = useState<Loaded | undefined>(undefined);
+  const [error, setError] = useState<string | null>(null);
+  const [tries, setTries] = useState(0);
+  const [view, setView] = useState<ListView>('list');
+  const [tapped, setTapped] = useState<string | null>(null);
+  const [turnOnError, setTurnOnError] = useState<string | null>(null);
+  const turningOn = useRef(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    setError(null);
+    getSharedList(getSupabase(), slug).then(
+      (result) => {
+        if (!cancelled) setLoaded(result);
+      },
+      (e) => {
+        if (!cancelled) setError(friendlyMessage(e));
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [slug, tries]);
+
+  const list = loaded?.list ?? null;
+  const picks = useMemo(() => loaded?.picks ?? [], [loaded]);
+  const groups = useMemo(() => groupPicksByPlace<SharedListPick>(picks), [picks]);
+  const pins = useMemo(() => pinsForPicks(picks), [picks]);
+  const selected = tapped && pins.some((p) => p.id === tapped) ? tapped : null;
+  const share = useCallback(() => {
+    if (!list) return;
+    const url = listUrl(appLinkOrigin(), list.slug);
+    Share.share({ message: `${list.title} on Final Meal: ${url}` }).catch(() => {});
+  }, [list]);
+
+  async function turnOn() {
+    if (!list || turningOn.current) return;
+    turningOn.current = true;
+    setTurnOnError(null);
+    try {
+      await updateSharedList(getSupabase(), list.id, { isActive: true });
+      setLoaded((prev) => (prev ? { ...prev, list: { ...prev.list, isActive: true } } : prev));
+    } catch (e) {
+      setTurnOnError(friendlyMessage(e));
+    } finally {
+      turningOn.current = false;
+    }
+  }
+
+  const renderGroup = (group: { place: Pick['place']; picks: SharedListPick[] }) => (
+    <RestaurantGroup<SharedListPick>
+      key={group.place.id}
+      place={group.place}
+      picks={group.picks}
+      mode="save"
+      canOpen={(pick) => pick.canOpen}
+      onOpenPick={(pick) => router.push(`/pick/${pick.id}`)}
+      renderSave={(pick) => <DishSave pick={pick} />}
+      onDirections={() => {
+        openDirections(group.place).catch(() => Alert.alert('Couldn’t open your maps app.'));
+      }}
+    />
+  );
+
+  const here = selected ? groups.find((g) => g.place.id === selected) : undefined;
+
+  let body: React.ReactNode;
+  if (loaded === undefined) {
+    body = (
+      <View style={styles.center}>
+        {error ? (
+          <>
+            <Text style={styles.problem} accessibilityRole="alert">
+              {error}
+            </Text>
+            <PrimaryButton label="Try again" onPress={() => setTries((n) => n + 1)} />
+          </>
+        ) : (
+          <ActivityIndicator testID="shared-list-loading" color={colors.emberGlow} />
+        )}
+      </View>
+    );
+  } else if (loaded === null || !list) {
+    body = (
+      <View style={styles.center}>
+        <Text style={styles.unavailable}>This list isn’t available.</Text>
+        <Text style={styles.unavailableHint}>The link may have been turned off.</Text>
+        <PrimaryButton label="Back" variant="ghost" onPress={() => router.back()} />
+      </View>
+    );
+  } else {
+    const header = (
+      <SharedListHeader
+        list={list}
+        now={new Date()}
+        onOpenOwner={(id) => router.push(`/u/${id}`)}
+      />
+    );
+    const off =
+      list.viewerIsOwner && !list.isActive ? (
+        <View style={styles.off}>
+          <Text style={styles.offText}>This link is off. Only you can see this list.</Text>
+          <View style={styles.offButton}>
+            <PrimaryButton label="Turn link on" variant="ghost" size="compact" onPress={turnOn} />
+          </View>
+          {turnOnError ? (
+            <Text style={styles.problem} accessibilityRole="alert">
+              {turnOnError}
+            </Text>
+          ) : null}
+        </View>
+      ) : null;
+    const footer = list.viewerIsOwner ? (
+      <View style={styles.footer}>
+        <View style={styles.footerRow}>
+          <View style={styles.followSlot}>
+            <PrimaryButton
+              label="Edit list"
+              variant="ghost"
+              onPress={() => router.push(`/lists/${list.id}/edit`)}
+            />
+          </View>
+          <View style={styles.saveSlot}>
+            <PrimaryButton
+              label="Share"
+              icon={<Icon name="share" size={18} color={colors.white} />}
+              onPress={share}
+            />
+          </View>
+        </View>
+      </View>
+    ) : (
+      <ViewerFooter list={list} picks={picks} />
+    );
+
+    body = (
+      <>
+        {view === 'list' ? (
+          <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+            {header}
+            {off}
+            <ViewToggle value={view} onChange={setView} />
+            {pins.length > 0 ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Show the map"
+                onPress={() => setView('map')}
+                style={styles.mini}
+                testID="shared-list-mini-map"
+              >
+                <View pointerEvents="none" style={styles.fill}>
+                  <MiniMap pins={pins} />
+                </View>
+              </Pressable>
+            ) : null}
+            {groups.length > 0 ? (
+              <View>{groups.map(renderGroup)}</View>
+            ) : (
+              <View style={styles.empty}>
+                <Text style={styles.emptyTitle}>No picks here yet.</Text>
+                <Text style={styles.emptyHint}>New picks join automatically.</Text>
+              </View>
+            )}
+          </ScrollView>
+        ) : (
+          <View style={styles.mapScreen}>
+            <View style={styles.mapToggle}>
+              {off}
+              <ViewToggle value={view} onChange={setView} />
+            </View>
+            {pins.length > 0 ? (
+              <PinMapCard
+                testID="shared-list-map"
+                pins={pins}
+                selectedId={selected}
+                fitKey={list.slug}
+                onPinPress={setTapped}
+                onMapPress={() => setTapped(null)}
+                overlay={
+                  here ? (
+                    <View style={styles.pinCard} testID="shared-list-pin-card">
+                      <ScrollView>{renderGroup(here)}</ScrollView>
+                    </View>
+                  ) : null
+                }
+              />
+            ) : (
+              <Text style={styles.noMap}>None of these spots are on the map yet.</Text>
+            )}
+          </View>
+        )}
+        {footer}
+      </>
+    );
+  }
+
+  return (
+    <SafeAreaView edges={['top']} style={styles.screen}>
+      <ScreenHeader
+        title=""
+        onBack={() => router.back()}
+        right={
+          list ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Share this list"
+              onPress={share}
+              hitSlop={8}
+            >
+              <Icon name="share" size={21} color={colors.bone} />
+            </Pressable>
+          ) : undefined
+        }
+      />
+      {body}
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.night },
+  center: {
+    flex: 1,
+    alignItems: 'stretch',
+    justifyContent: 'center',
+    gap: 16,
+    paddingHorizontal: 32,
+  },
+  problem: { fontFamily: fontFamily.uiMedium, fontSize: 15, color: colors.bone },
+  unavailable: {
+    fontFamily: fontFamily.serifItalic,
+    fontSize: 28,
+    lineHeight: 28 * 1.1,
+    color: colors.bone,
+    textAlign: 'center',
+  },
+  unavailableHint: {
+    fontFamily: fontFamily.ui,
+    fontSize: 15,
+    color: colors.smoke,
+    textAlign: 'center',
+  },
+  content: { gap: 16, paddingHorizontal: 20, paddingBottom: 24 },
+  fill: { flex: 1 },
+  mini: {
+    height: MINI_MAP_HEIGHT,
+    borderRadius: 16,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: colors.line,
+  },
+  mapScreen: { flex: 1, gap: 12 },
+  mapToggle: { paddingHorizontal: 20, gap: 12 },
+  noMap: {
+    paddingHorizontal: 20,
+    fontFamily: fontFamily.ui,
+    fontSize: 15,
+    color: colors.smoke,
+    textAlign: 'center',
+  },
+  pinCard: {
+    position: 'absolute',
+    left: 12,
+    right: 12,
+    bottom: 12,
+    maxHeight: 300,
+    paddingHorizontal: 14,
+    borderRadius: 16,
+    backgroundColor: colors.ash,
+    borderWidth: 1,
+    borderColor: colors.line,
+  },
+  off: { gap: 10 },
+  offText: { fontFamily: fontFamily.ui, fontSize: 13, color: colors.smoke },
+  offButton: { alignSelf: 'flex-start' },
+  empty: { alignItems: 'center', gap: 6, paddingVertical: 32 },
+  emptyTitle: { fontFamily: fontFamily.serifItalic, fontSize: 22, color: colors.bone },
+  emptyHint: { fontFamily: fontFamily.ui, fontSize: 15, color: colors.smoke },
+  bookmark: { padding: 6 },
+  footer: {
+    gap: 10,
+    paddingTop: 12,
+    paddingHorizontal: 20,
+    paddingBottom: 34,
+    backgroundColor: colors.night,
+    borderTopWidth: 1,
+    borderTopColor: colors.line,
+  },
+  footerRow: { flexDirection: 'row', gap: 10 },
+  footerProblem: { fontFamily: fontFamily.uiMedium, fontSize: 14, color: colors.bone },
+  followSlot: { flex: 1 },
+  saveSlot: { flex: 1.4 },
+});

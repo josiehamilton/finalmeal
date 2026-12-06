@@ -3,6 +3,7 @@ import {
   getCity,
   getSuggestedPeople,
   searchDishes,
+  searchSharedLists,
   searchPeople,
   searchPlaces,
 } from '@finalmeal/api';
@@ -26,6 +27,7 @@ jest.mock('@finalmeal/api', () => ({
   searchPeople: jest.fn(),
   searchDishes: jest.fn(),
   searchPlaces: jest.fn(),
+  searchSharedLists: jest.fn(),
   followUser: jest.fn(),
   unfollowUser: jest.fn(),
 }));
@@ -39,6 +41,7 @@ const mockSuggested = jest.mocked(getSuggestedPeople);
 const mockPeople = jest.mocked(searchPeople);
 const mockDishes = jest.mocked(searchDishes);
 const mockPlaces = jest.mocked(searchPlaces);
+const mockLists = jest.mocked(searchSharedLists);
 const client = { fake: 'client' };
 const HOME = { lat: 49.2827, lng: -123.1207 };
 const SPOT = { ...PLACE, lat: 49.2935, lng: -123.1207, distanceM: 1201 as number | null };
@@ -85,10 +88,28 @@ describe('Search', () => {
     ]);
     mockDishes.mockResolvedValue([makeDiscoverDish({ distanceM: 1234 })]);
     mockPlaces.mockResolvedValue([SPOT]);
+    mockLists.mockResolvedValue([
+      {
+        slug: 'josies-ramen',
+        title: 'Ramen in Vancouver',
+        ownerId: 'u-josie',
+        ownerUsername: 'josiehamilton',
+        pickCount: 1,
+      },
+    ]);
   });
   afterEach(() => jest.useRealTimers());
 
   describe('from the Feed', () => {
+    it('never searches shared lists', async () => {
+      await show();
+      await fireEvent.press(screen.getByRole('tab', { name: 'Dishes' }));
+      await type('ramen');
+      await screen.findByText('Tonkotsu Ramen');
+      expect(mockLists).not.toHaveBeenCalled();
+      expect(screen.queryByText('Shared lists')).toBeNull();
+    });
+
     it('has the field, Cancel and the three tabs with People first', async () => {
       await show();
       expect(screen.getByLabelText('Search')).toBeOnTheScreen();
@@ -282,7 +303,7 @@ describe('Search', () => {
       expect(mockCity).not.toHaveBeenCalled();
     });
 
-    it('shows Dishes, then Spots, then People, near the map’s centre', async () => {
+    it('shows Dishes, then Shared lists, then Spots, then People, near the map’s centre', async () => {
       await show();
       await type('ramen');
       expect(await screen.findByText('Tonkotsu Ramen')).toBeOnTheScreen();
@@ -290,13 +311,33 @@ describe('Search', () => {
       expect(mockPlaces).toHaveBeenCalledWith(client, 'ramen', CENTRE, 5);
       expect(mockPeople).toHaveBeenCalledWith(client, 'ramen', 3);
       const labels = screen.getAllByRole('header').map((h) => h.props.children);
-      expect(labels).toEqual(['Dishes', 'Spots', 'People']);
-      expect(screen.queryByText('Shared lists')).toBeNull();
+      expect(labels).toEqual(['Dishes', 'Shared lists', 'Spots', 'People']);
+      expect(mockLists).toHaveBeenCalledWith(client, 'ramen', 3);
+      expect(screen.getByText('Ramen in Vancouver')).toBeOnTheScreen();
+      expect(screen.getByText('@josiehamilton · 1 pick')).toBeOnTheScreen();
+    });
+
+    it('opens a shared list from its row', async () => {
+      await show();
+      await type('ramen');
+      await fireEvent.press(await screen.findByText('Ramen in Vancouver'));
+      expect(mockRouter.push).toHaveBeenLastCalledWith('/l/josies-ramen');
+    });
+
+    it('counts a shared list as a match', async () => {
+      mockDishes.mockResolvedValue([]);
+      mockPlaces.mockResolvedValue([]);
+      mockPeople.mockResolvedValue([]);
+      await show();
+      await type('ramen');
+      expect(await screen.findByText('Ramen in Vancouver')).toBeOnTheScreen();
+      expect(screen.queryByText(/No matches/)).toBeNull();
     });
 
     it('hides a section with nothing in it', async () => {
       mockPlaces.mockResolvedValue([]);
       mockPeople.mockResolvedValue([]);
+      mockLists.mockResolvedValue([]);
       await show();
       await type('ramen');
       await screen.findByText('Tonkotsu Ramen');
@@ -307,6 +348,7 @@ describe('Search', () => {
       mockDishes.mockResolvedValue([]);
       mockPlaces.mockResolvedValue([]);
       mockPeople.mockResolvedValue([]);
+      mockLists.mockResolvedValue([]);
       await show();
       await type('zzz');
       expect(await screen.findByText('No matches for “zzz”.')).toBeOnTheScreen();

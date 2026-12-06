@@ -17,6 +17,7 @@ import {
   searchDishes,
   searchPeople,
   searchPlaces,
+  searchSharedLists,
 } from '@finalmeal/api';
 import type {
   DiscoverDish,
@@ -24,6 +25,7 @@ import type {
   PersonSearchRow,
   Place,
   PlaceHit,
+  SharedListHit,
   SuggestedPerson,
 } from '@finalmeal/api';
 import { followersLabel } from '@finalmeal/core';
@@ -33,6 +35,7 @@ import { Icon } from '../../src/components/Icon';
 import { PersonRow } from '../../src/components/PersonRow';
 import { PrimaryButton } from '../../src/components/PrimaryButton';
 import { SEARCH_DEBOUNCE_MS } from '../../src/components/SearchField';
+import { SharedListRow } from '../../src/components/SharedListRow';
 import { SpotResultRow } from '../../src/components/SpotResultRow';
 import { fontFamily } from '../../src/lib/fonts';
 import { getSupabase } from '../../src/lib/supabase';
@@ -51,15 +54,17 @@ const FEED_LIMIT = 20;
 const DISCOVER_DISHES = 5;
 const DISCOVER_SPOTS = 5;
 const DISCOVER_PEOPLE = 3;
+const DISCOVER_LISTS = 3;
 const SUGGESTED_WITH_TEXT = 5;
 
 interface Results {
   dishes: DiscoverDish[];
   spots: PlaceHit[];
+  lists: SharedListHit[];
   found: PersonSearchRow[];
   suggested: SuggestedPerson[];
 }
-const NONE: Results = { dishes: [], spots: [], found: [], suggested: [] };
+const NONE: Results = { dishes: [], spots: [], lists: [], found: [], suggested: [] };
 
 function pointFrom(lat?: string, lng?: string): LatLng | undefined {
   const la = parseFloat(lat ?? '');
@@ -156,12 +161,13 @@ export default function Search() {
     setResults(NONE);
     const load = async (): Promise<Results> => {
       if (discover) {
-        const [dishes, spots, found] = await Promise.all([
+        const [dishes, spots, lists, found] = await Promise.all([
           searchDishes(client, query, rankNear, DISCOVER_DISHES),
           searchPlaces(client, query, rankNear, DISCOVER_SPOTS),
+          searchSharedLists(client, query, DISCOVER_LISTS),
           searchPeople(client, query, DISCOVER_PEOPLE),
         ]);
-        return { dishes, spots, found, suggested: [] };
+        return { dishes, spots, lists, found, suggested: [] };
       }
       if (tab === 'dishes') {
         return { ...NONE, dishes: await searchDishes(client, query, rankNear, FEED_LIMIT) };
@@ -210,6 +216,8 @@ export default function Search() {
     else openPlace(dish.place);
   }
 
+  const openList = (list: SharedListHit) => router.push(`/l/${list.slug}`);
+
   const openPerson = (id: string) => router.push(`/u/${id}`);
 
   const found = results.found;
@@ -229,6 +237,9 @@ export default function Search() {
     ));
   const dishRows = results.dishes.map((d) => (
     <DishResultRow key={d.dishId + d.place.id} dish={d} onPress={openDish} />
+  ));
+  const listRows = results.lists.map((l) => (
+    <SharedListRow key={l.slug} list={l} onPress={openList} />
   ));
   const spotRows = results.spots.map((p) => (
     <SpotResultRow key={p.id} place={p} distanceM={p.distanceM} onPress={openPlace} />
@@ -266,7 +277,8 @@ export default function Search() {
       <ActivityIndicator testID="search-loading" color={colors.emberGlow} style={styles.spinner} />
     );
   } else if (discover) {
-    const empty = results.dishes.length + results.spots.length + found.length === 0;
+    const empty =
+      results.dishes.length + results.lists.length + results.spots.length + found.length === 0;
     body = !searching ? (
       <Text style={styles.empty}>Search dishes, spots and people.</Text>
     ) : empty ? (
@@ -275,6 +287,8 @@ export default function Search() {
       <>
         {dishRows.length > 0 ? <Section label="Dishes" /> : null}
         {dishRows}
+        {listRows.length > 0 ? <Section label="Shared lists" /> : null}
+        {listRows}
         {spotRows.length > 0 ? <Section label="Spots" /> : null}
         {spotRows}
         {found.length > 0 ? <Section label="People" /> : null}

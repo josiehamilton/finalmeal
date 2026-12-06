@@ -41,7 +41,7 @@ function withIds(set: ReadonlySet<string>, ids: Iterable<string>): Set<string> {
   return next;
 }
 
-/** Where a tap on this activity goes: the pick, the person, or nowhere (lists are Phase 6). */
+/** Where a tap on this activity goes: the pick, the person, the shared list, or nowhere. */
 function destinationOf(item: ActivityItem): string | null {
   switch (item.type) {
     case 'followed':
@@ -49,7 +49,7 @@ function destinationOf(item: ActivityItem): string | null {
     case 'follow_accepted':
       return `/u/${item.actor.id}`;
     case 'saved_from_list':
-      return null;
+      return item.listSlug ? `/l/${item.listSlug}` : null;
     default:
       return item.pickId ? `/pick/${item.pickId}` : null;
   }

@@ -1,0 +1,309 @@
+import { Share } from 'react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
+import {
+  ApiError,
+  followUser,
+  getSharedList,
+  saveDish,
+  saveList,
+  unsaveDish,
+  updateSharedList,
+} from '@finalmeal/api';
+import SharedList from '../../app/(app)/l/[slug]';
+import { openDirections } from '../lib/directions';
+import { clearFollowStates } from '../state/follow-store';
+import { clearSaveStates } from '../state/save';
+import { emitMapEvent, resetMapMock, sentCommands, currentWebView } from '../test-support/map';
+import { NOW, makeSharedListPicks, makeSharedListView } from '../test-support/shared-list';
+
+const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), navigate: jest.fn() };
+let mockParams: Record<string, string> = {};
+jest.mock('expo-router', () => ({
+  useRouter: () => mockRouter,
+  useLocalSearchParams: () => mockParams,
+}));
+jest.mock('@finalmeal/api', () => ({
+  ...jest.requireActual('@finalmeal/api'),
+  getSharedList: jest.fn(),
+  saveList: jest.fn(),
+  saveDish: jest.fn(),
+  unsaveDish: jest.fn(),
+  followUser: jest.fn(),
+  unfollowUser: jest.fn(),
+  updateSharedList: jest.fn(),
+}));
+jest.mock('../lib/supabase', () => ({
+  getSupabase: () => ({ fake: 'client' }),
+  resolveLocalUrl: (url: string) => url,
+}));
+jest.mock('../lib/directions', () => ({ openDirections: jest.fn() }));
+
+const mockGet = jest.mocked(getSharedList);
+const mockSaveList = jest.mocked(saveList);
+const mockSaveDish = jest.mocked(saveDish);
+const mockUnsaveDish = jest.mocked(unsaveDish);
+const mockFollow = jest.mocked(followUser);
+const mockUpdate = jest.mocked(updateSharedList);
+const mockDirections = jest.mocked(openDirections);
+const client = { fake: 'client' };
+
+async function show() {
+  await render(<SharedList />);
+  await act(async () => {});
+}
+
+beforeEach(() => {
+  jest.useFakeTimers({ now: NOW });
+  jest.clearAllMocks();
+  resetMapMock();
+  clearFollowStates();
+  clearSaveStates();
+  mockParams = { slug: 'josies-vancouver' };
+  mockGet.mockResolvedValue({ list: makeSharedListView(), picks: makeSharedListPicks() });
+  mockSaveList.mockResolvedValue(7);
+  mockSaveDish.mockResolvedValue(undefined);
+  mockUnsaveDish.mockResolvedValue(undefined);
+  mockFollow.mockResolvedValue('active');
+  mockDirections.mockResolvedValue(undefined);
+  jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction', activityType: undefined });
+});
+afterEach(() => jest.useRealTimers());
+
+describe('a shared list (someone else’s)', () => {
+  it('shows who shared it, the title, Live, the counts and the note', async () => {
+    await show();
+    expect(mockGet).toHaveBeenCalledWith(client, 'josies-vancouver');
+    expect(screen.getByText('@josiehamilton')).toBeOnTheScreen();
+    expect(screen.getByText(/Shared by/)).toBeOnTheScreen();
+    expect(screen.getByText('Josie’s Vancouver')).toBeOnTheScreen();
+    expect(screen.getByText('Live')).toBeOnTheScreen();
+    expect(screen.getByText('8 picks at 6 spots · updated 2 days ago')).toBeOnTheScreen();
+    expect(screen.getByText('“Kin Kao first. Trust me.”')).toBeOnTheScreen();
+  });
+
+  it('opens the owner’s profile from the handle', async () => {
+    await show();
+    await fireEvent.press(screen.getByText('@josiehamilton'));
+    expect(mockRouter.push).toHaveBeenLastCalledWith('/u/u-josie');
+  });
+
+  it('shows no note card when there is no note', async () => {
+    mockGet.mockResolvedValue({
+      list: makeSharedListView({ note: null }),
+      picks: makeSharedListPicks(),
+    });
+    await show();
+    expect(screen.queryByTestId('list-note')).toBeNull();
+  });
+
+  it('groups the dishes by restaurant, each with directions', async () => {
+    await show();
+    const groups = screen.getAllByTestId('restaurant-group');
+    expect(groups).toHaveLength(6);
+    for (const name of ['Skewers', 'Marutama', 'Kin Kao']) {
+      expect(screen.getByText(name)).toBeOnTheScreen();
+      expect(screen.getByRole('button', { name: `Directions to ${name}` })).toBeOnTheScreen();
+    }
+    await fireEvent.press(screen.getByRole('button', { name: 'Directions to Marutama' }));
+    expect(mockDirections).toHaveBeenCalledWith(expect.objectContaining({ name: 'Marutama' }));
+  });
+
+  it('never asks for the phone’s position or shows a distance', async () => {
+    await show();
+    expect(screen.queryByText(/\d\s?(km|m)\b/)).toBeNull();
+  });
+
+  it('opens a dish that can be opened', async () => {
+    await show();
+    await fireEvent.press(screen.getByRole('button', { name: 'Tonkotsu Ramen' }));
+    expect(mockRouter.push).toHaveBeenLastCalledWith('/pick/h1');
+  });
+
+  it('toggles a dish’s bookmark through the save API', async () => {
+    await show();
+    await fireEvent.press(screen.getByRole('button', { name: 'Save Tonkotsu Ramen' }));
+    expect(mockSaveDish).toHaveBeenCalledWith(client, expect.any(String), 'h1');
+    expect(await screen.findByRole('button', { name: 'Unsave Tonkotsu Ramen' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Save all 6' })).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Unsave Pork Gyro' }));
+    expect(mockUnsaveDish).toHaveBeenCalled();
+  });
+
+  it('follows the owner from the footer', async () => {
+    await show();
+    await fireEvent.press(screen.getByRole('button', { name: 'Follow Josie' }));
+    expect(mockFollow).toHaveBeenCalledWith(client, 'u-josie');
+    expect(await screen.findByRole('button', { name: 'Following' })).toBeOnTheScreen();
+  });
+
+  it('hides Follow when the viewer already follows the owner', async () => {
+    mockGet.mockResolvedValue({
+      list: makeSharedListView({ followState: 'active' }),
+      picks: makeSharedListPicks(),
+    });
+    await show();
+    expect(screen.queryByRole('button', { name: /^Follow/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Save all 7' })).toBeOnTheScreen();
+  });
+
+  it('saves everything not yet saved, then says All saved', async () => {
+    await show();
+    await fireEvent.press(screen.getByRole('button', { name: 'Save all 7' }));
+    expect(mockSaveList).toHaveBeenCalledWith(client, 'josies-vancouver');
+    const done = await screen.findByRole('button', { name: 'All saved' });
+    expect(done).toBeDisabled();
+    expect(screen.getAllByRole('button', { name: /^Unsave / })).toHaveLength(8);
+  });
+
+  it('shows friendly copy when Save all fails, and lets you try again', async () => {
+    mockSaveList.mockRejectedValueOnce(new ApiError('network', 'x'));
+    await show();
+    await fireEvent.press(screen.getByRole('button', { name: 'Save all 7' }));
+    expect(await screen.findByRole('alert')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Save all 7' }));
+    expect(await screen.findByRole('button', { name: 'All saved' })).toBeOnTheScreen();
+  });
+
+  it('says All saved from the start when every dish is saved', async () => {
+    mockGet.mockResolvedValue({
+      list: makeSharedListView(),
+      picks: makeSharedListPicks({ saved: true }),
+    });
+    await show();
+    expect(screen.getByRole('button', { name: 'All saved' })).toBeDisabled();
+  });
+
+  it('opens the share sheet from the header', async () => {
+    await show();
+    await fireEvent.press(screen.getByRole('button', { name: 'Share this list' }));
+    expect(Share.share).toHaveBeenCalledWith({
+      message: 'Josie’s Vancouver on Final Meal: https://finalmeal.example/l/josies-vancouver',
+    });
+  });
+});
+
+describe('a private owner’s list', () => {
+  it('has rows that are not buttons, and Follow becomes Requested', async () => {
+    mockGet.mockResolvedValue({
+      list: makeSharedListView({
+        title: 'Priya’s picks',
+        owner: {
+          id: 'u-priya',
+          username: 'priya',
+          displayName: 'Priya Shah',
+          avatarUrl: null,
+          isPrivate: true,
+        },
+      }),
+      picks: makeSharedListPicks({ canOpen: false }),
+    });
+    mockFollow.mockResolvedValue('requested');
+    await show();
+    expect(screen.queryByRole('button', { name: 'Tonkotsu Ramen' })).toBeNull();
+    expect(screen.getByText('Tonkotsu Ramen')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Follow Priya' }));
+    expect(await screen.findByRole('button', { name: 'Requested' })).toBeOnTheScreen();
+  });
+});
+
+describe('the map view', () => {
+  it('shows a non-interactive map in the list view that opens the map when tapped', async () => {
+    await show();
+    expect(screen.getByTestId('shared-list-mini-map')).toBeOnTheScreen();
+    expect(currentWebView().source?.html).toMatch(/"interactive":\s*false/);
+    await fireEvent.press(screen.getByRole('button', { name: 'Show the map' }));
+    expect(screen.getByRole('tab', { name: 'Map' })).toBeSelected();
+    expect(screen.queryByTestId('shared-list-mini-map')).toBeNull();
+  });
+
+  it('shows the full map with six pins, a pin’s place and a map tap clears it', async () => {
+    await show();
+    await fireEvent.press(screen.getByRole('tab', { name: 'Map' }));
+    expect(screen.getByTestId('shared-list-map')).toBeOnTheScreen();
+    expect(currentWebView().source?.html).toMatch(/"interactive":\s*true/);
+    await emitMapEvent({ type: 'ready' });
+    const set = sentCommands().filter((c) => c.type === 'setPins');
+    const pins = (set[set.length - 1] as { pins: unknown[] }).pins;
+    expect(pins).toHaveLength(6);
+    await emitMapEvent({ type: 'pinPress', id: 'pl-marutama' });
+    const card = screen.getByTestId('shared-list-pin-card');
+    expect(within(card).getByText('Marutama')).toBeOnTheScreen();
+    expect(within(card).getByText('Tonkotsu Ramen')).toBeOnTheScreen();
+    await emitMapEvent({ type: 'mapPress' });
+    expect(screen.queryByTestId('shared-list-pin-card')).toBeNull();
+    await fireEvent.press(screen.getByRole('tab', { name: 'List' }));
+    expect(screen.getAllByTestId('restaurant-group')).toHaveLength(6);
+  });
+});
+
+describe('your own list', () => {
+  const own = (overrides = {}) =>
+    mockGet.mockResolvedValue({
+      list: makeSharedListView({ viewerIsOwner: true, followState: null, ...overrides }),
+      picks: makeSharedListPicks(),
+    });
+
+  it('has Edit list and Share, and no Follow or Save all', async () => {
+    own();
+    await show();
+    expect(screen.queryByRole('button', { name: /^Save all|^All saved|^Follow/ })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Edit list' }));
+    expect(mockRouter.push).toHaveBeenLastCalledWith('/lists/l1/edit');
+    await fireEvent.press(screen.getByRole('button', { name: 'Share' }));
+    expect(Share.share).toHaveBeenCalledTimes(1);
+  });
+
+  it('says the link is off and turns it back on', async () => {
+    own({ isActive: false });
+    mockUpdate.mockResolvedValue({} as never);
+    await show();
+    expect(screen.getByText('This link is off. Only you can see this list.')).toBeOnTheScreen();
+    expect(screen.queryByText('Live')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Turn link on' }));
+    expect(mockUpdate).toHaveBeenCalledWith(client, 'l1', { isActive: true });
+    await act(async () => {});
+    expect(screen.queryByText('This link is off. Only you can see this list.')).toBeNull();
+    expect(screen.getByText('Live')).toBeOnTheScreen();
+  });
+
+  it('shows friendly copy when turning the link on fails', async () => {
+    own({ isActive: false });
+    mockUpdate.mockRejectedValueOnce(new ApiError('network', 'x'));
+    await show();
+    await fireEvent.press(screen.getByRole('button', { name: 'Turn link on' }));
+    expect(await screen.findByRole('alert')).toBeOnTheScreen();
+    expect(screen.getByText('This link is off. Only you can see this list.')).toBeOnTheScreen();
+  });
+});
+
+describe('other states', () => {
+  it('says so when the list is not available, and goes back', async () => {
+    mockGet.mockResolvedValue(null);
+    await show();
+    expect(screen.getByText('This list isn’t available.')).toBeOnTheScreen();
+    expect(screen.getByText('The link may have been turned off.')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Share this list' })).toBeNull();
+    await fireEvent.press(screen.getAllByRole('button', { name: 'Back' }).at(-1)!);
+    expect(mockRouter.back).toHaveBeenCalled();
+  });
+
+  it('shows friendly copy with Try again after an error, and recovers', async () => {
+    mockGet.mockRejectedValueOnce(new ApiError('network', 'x'));
+    await show();
+    expect(screen.getByRole('alert')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    await act(async () => {});
+    expect(screen.getByText('Josie’s Vancouver')).toBeOnTheScreen();
+  });
+
+  it('says there are no picks yet for an empty list', async () => {
+    mockGet.mockResolvedValue({
+      list: makeSharedListView({ pickCount: 0, placeCount: 0 }),
+      picks: [],
+    });
+    await show();
+    expect(screen.getByText('No picks here yet.')).toBeOnTheScreen();
+    expect(screen.getByText('New picks join automatically.')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: /^Save all/ })).toBeNull();
+  });
+});

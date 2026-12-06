@@ -57,16 +57,14 @@ Each item names the phase that closes it.
 
 - **Later:** a people list behind "On n Final Meals" (the row is not tappable yet); milestone ("Your Pork Gyro is now on 8 Final Meals") and invite ("joined from your invite") notifications; a Trending tab on the Feed.
 
-## Phase 6: sharing
-
-- Discover search's Shared lists section (DiscoverSearch board): search active `shared_lists` by title, show `@owner · <n> picks`.
-
 ## Later: Phase 5 leftovers
 
 - **Later:** a dish page behind dish search (today a dish opens one pick of it, or the map).
 
 ## Phase 8: launch
 
+- Universal Links and App Links: set `ios.bundleIdentifier`, `ios.associatedDomains: ['applinks:<domain>']`, `android.package` and an `intentFilters` entry with `autoVerify` for `https://<domain>/l/*` in `app.config.ts`; put the real Team ID, bundle ID, package name and signing SHA-256 in the web's `.well-known` files; test on development builds.
+- A list link opened while signed out goes to Welcome; after sign-in, return to the list.
 - Schedule `geocode-places` with `push-dispatch` (cron or a database webhook on new custom places); until then run `pnpm geocode`.
 - Set `GEOCODER` (and the provider key) in production once Josie chooses a provider; until then custom spots stay off the map.
 - Expo push sender, and schedule `push-dispatch` (cron or a database webhook on `push_outbox`). Phase 4 queues pushes and the function delivers them through the `log` sender only. Also prune old `push_outbox` rows (sent, failed and skipped) and old `follow_push_log` and `save_push_log` rows, and decide what to do with rows left in `sending` when a dispatch dies midway (nothing re-queues them yet) and with `failed` rows (no retry yet).

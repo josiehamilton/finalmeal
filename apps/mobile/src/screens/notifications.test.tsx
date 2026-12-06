@@ -202,7 +202,7 @@ describe('Activity', () => {
       expect(mockRouter.push).toHaveBeenLastCalledWith('/u/u5');
     });
 
-    it('marks a list save read but opens nothing (lists are Phase 6)', async () => {
+    it('marks a list save read and opens the list', async () => {
       mockGet.mockResolvedValue([
         makeActivity({
           type: 'saved_from_list',
@@ -210,6 +210,24 @@ describe('Activity', () => {
           dishName: null,
           otherDishName: null,
           listTitle: 'Date night',
+          listSlug: 'josies-vancouver',
+        }),
+      ]);
+      await show();
+      await fireEvent.press(screen.getByText('2m'));
+      expect(mockRead).toHaveBeenCalledWith(client, ['n1']);
+      expect(mockRouter.push).toHaveBeenCalledWith('/l/josies-vancouver');
+    });
+
+    it('opens nothing for a list save whose list is gone', async () => {
+      mockGet.mockResolvedValue([
+        makeActivity({
+          type: 'saved_from_list',
+          pickId: null,
+          dishName: null,
+          otherDishName: null,
+          listTitle: 'Date night',
+          listSlug: null,
         }),
       ]);
       await show();

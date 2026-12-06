@@ -28,6 +28,8 @@ export function announceSavesChanged(): void {
  * agree. An entry beats the `savedByMe` a screen was handed when it was fetched.
  */
 const states = new Map<string, boolean>();
+/** Counts up whenever `states` changes, so a screen can re-read many dishes at once. */
+let statesVersion = 0;
 /** Dish ids with a save or unsave call in flight, across every holder of that dish. */
 const pending = new Set<string>();
 
@@ -35,6 +37,7 @@ const pending = new Set<string>();
 export function setSavedState(dishId: string, saved: boolean): void {
   if (states.get(dishId) === saved) return;
   states.set(dishId, saved);
+  statesVersion += 1;
   for (const listener of listeners) listener();
 }
 
@@ -42,6 +45,7 @@ export function setSavedState(dishId: string, saved: boolean): void {
 export function clearSaveStates(): void {
   version = 0;
   states.clear();
+  statesVersion += 1;
   pending.clear();
   for (const listener of listeners) listener();
 }
@@ -108,4 +112,20 @@ export function useSave(dishId: string, viaPickId: string, initial: boolean): Sa
   }, [saved, dishId, viaPickId]);
 
   return { saved, busy, error, toggle };
+}
+
+/**
+ * How many of these dishes are not saved: each dish's stored state when there is one, else the
+ * `saved` the server last said. Re-reads whenever any dish's saved state changes.
+ */
+export function useUnsavedCount(dishes: readonly { id: string; saved: boolean }[]): number {
+  useSyncExternalStore(subscribe, () => statesVersion);
+  const seen = new Set<string>();
+  let count = 0;
+  for (const dish of dishes) {
+    if (seen.has(dish.id)) continue;
+    seen.add(dish.id);
+    if (!(states.get(dish.id) ?? dish.saved)) count += 1;
+  }
+  return count;
 }
