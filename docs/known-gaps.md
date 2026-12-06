@@ -34,7 +34,8 @@ Each item names the phase that closes it.
 - **Closed (2026-12-05):** the real Metro Vancouver extract is generated from Overture Maps (no account or token), not Foursquare. Regenerate it with `pnpm db:import-places -- --bbox vancouver` (see "Places" in `docs/ops/supabase.md`).
 - **Decision (Phase 5):** a custom spot flagged `no_fixed_address` (food trucks, pop-ups) is never geocoded and has no map pin; it still appears in lists. A spot still at `location_precision = 'city'` (waiting, not found or failed) is never pinned either.
 - **Phase 8:** Josie chooses a production geocoder (the Geoapify adapter is built but off), the `GEOCODER` / `GEOAPIFY_API_KEY` secrets are set, and a schedule calls `geocode-places`. Until then every custom spot in production stays on its city's point and has no pin.
-- **Later:** merge custom places into Overture ones when the same restaurant exists in both (the dev canvas "Marutama" and an Overture "Marutama" appear side by side), and merge Overture's own duplicates (82 same-name pairs within about 50 m in Vancouver).
+- **Later:** merge custom places into Overture ones when the same restaurant exists in both (the only exact name collision with the real seed is Kin Kao: the canvas one on Main St and Overture's at 903 Commercial Dr; there is no Overture Marutama), and merge Overture's own duplicates (82 same-name pairs within about 50 m in Vancouver).
+- **Phase 8:** a refresh only upserts kept rows, so a place Overture drops in a later release (or that falls below the 0.5 confidence floor) stays searchable. Overture mostly signals closures by dropping places (only 2 of about 12,000 Vancouver places are marked `permanently_closed`). Fix: mark `overture` rows not seen in the current release (or below the floor) closed.
 - **Phase 8:** closed places stay in the table (with `closed_at`) so a re-import can mark closures; nothing yet hides picks at a place that closed.
 
 ## Phase 3 carry-forward: dishes and picks
@@ -83,3 +84,12 @@ Each item names the phase that closes it.
 - Show "Places data © Overture Maps Foundation" and the source licences in the About screen and web footer (text in `docs/third-party/overture-places-NOTICE.txt`).
 - Run the global places import in prod: `DATABASE_URL=<direct connection string> pnpm db:import-places -- --upsert --all` (see "Places" in `docs/ops/supabase.md`).
 - Refresh the places import monthly in production (a schedule, or by hand). Overture keeps only the last two monthly releases online, so a missed run means re-importing from a newer release.
+
+## Merging places-overture and phase-6-sharing
+
+For whoever merges second:
+
+- **Credit text.** Phase 6's `apps/web/src/components/list/ListFooter.tsx` says "Places from Foursquare Open Source Places (Apache 2.0)." Change it to the Overture credit per spec section 6 ("Places data © Overture Maps Foundation", with the source licences), and check no test asserts the old text.
+- **Spec section 8 item 4 (link domain)** conflicts. Keep both texts (finalmeal.app bought; Phase 6's `LINK_DOMAIN` / localhost detail) and keep `LINK_DOMAIN` in `packages/core/src/links.ts` from Phase 6.
+- **Skewers lookup.** Phase 6's `supabase/tests/database/shared_list_reads.test.sql` (about lines 71-76) looks up `where name = 'Skewers'`. Add `and source = 'custom'` so a future real "Skewers" cannot break it.
+- **Migration order.** On any database not rebuilt with `db reset`, apply with `--include-all` (Phase 6 migrations `20261126...` sort before `20261205090000`).

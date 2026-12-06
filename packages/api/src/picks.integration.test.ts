@@ -90,24 +90,20 @@ describe('tags, places and dishes (local Supabase)', () => {
     });
   });
 
-  it('finds the seeded Marutama near the top for "maru" with the Vancouver point, and its dish for "tonk"', async () => {
-    const places = await searchPlaces(client, 'maru', VANCOUVER_POINT);
-    // Real Overture places share these names now, so the seeded spot need not rank first overall:
-    // it must be in the top 5, and first among the custom (seeded) results.
-    const idx = places.findIndex((p) => p.source === 'custom' && p.name === 'Marutama');
-    expect(idx).toBeGreaterThanOrEqual(0);
-    expect(idx).toBeLessThan(5);
-    expect(places.find((p) => p.source === 'custom')!.name).toBe('Marutama');
-    const marutama = places[idx]!;
+  it('finds the seeded Marutama first for "maru" with a point next to it, and its dish for "tonk"', async () => {
+    // No Overture place is named Marutama; real places only share the "Maru" prefix (Maruhachi, Maruko,
+    // Marugame), so search from a point a few dozen metres from the seeded spot and expect it first.
+    const places = await searchPlaces(client, 'maru', { lat: 49.291, lng: -123.137 });
+    const marutama = places[0]!;
     expect(marutama).toMatchObject({
       name: 'Marutama',
       city: 'Vancouver',
       source: 'custom',
       label: 'Bidwell St · Vancouver',
     });
-    // The server's distance from the Vancouver point, in metres.
+    // The server's distance from the point, in metres: small but not zero.
     expect(marutama.distanceM).toBeGreaterThan(0);
-    expect(marutama.distanceM).toBeLessThan(20000);
+    expect(marutama.distanceM).toBeLessThan(1000);
     expect(marutama.lat).toBeCloseTo(49.2905, 3);
     expect(marutama.lng).toBeCloseTo(-123.1366, 3);
 
