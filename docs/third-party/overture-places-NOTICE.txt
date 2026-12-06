@@ -1,0 +1,44 @@
+Overture Maps places data
+
+Places data © Overture Maps Foundation (overturemaps.org)
+
+Final Meal's place search list (public.places rows with source 'overture') is built from the
+places theme of Overture Maps, imported by scripts/import-places.mjs. Each place carries the
+dataset it came from; the licence depends on that source:
+
+  Source dataset                              Licence
+  Foursquare                                  Apache License 2.0 (Apache-2.0)
+  AllThePlaces                                CC0 1.0 (CC0-1.0)
+  Meta, Microsoft, BrightQuery, and the rest  Community Data License Agreement
+                                              Permissive 2.0 (CDLA-Permissive-2.0)
+
+The data has no OpenStreetMap content and no share-alike terms. Every generated seed file
+(supabase/seed/places_vancouver.sql) lists the sources actually present in it, with counts.
+
+Licence texts in this folder:
+  apache-2.0.txt             the Apache License 2.0
+  CDLA-Permissive-2.0.txt    the CDLA Permissive 2.0 agreement
+(CC0 1.0 is a public domain dedication and needs no notice; see
+https://creativecommons.org/publicdomain/zero/1.0/.)
+
+----------------------------------------------------------------------
+Foursquare Open Source Places (FSQ OS Places)
+
+Foursquare rows are included, so their notice is kept:
+
+Copyright 2024 Foursquare Labs, Inc. All rights reserved.
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+
+Changes: filtered to food_and_drink places in the box with confidence >= 0.5; fields mapped
+to Final Meal's places table (see the header of scripts/import-places.mjs).
