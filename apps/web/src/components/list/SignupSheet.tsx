@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { colors } from '@finalmeal/ui-tokens';
 import { SkullMark } from '@/components/SkullMark';
 import { encodeAction } from '@/lib/pending-action';
@@ -31,7 +32,13 @@ export function SignupSheet({ first, slug, action, onClose }: SignupSheetProps) 
   useEffect(() => {
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     sheet.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
-    return () => opener?.focus();
+    // The page behind does not scroll while the sheet is open.
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = overflow;
+      opener?.focus();
+    };
   }, []);
 
   function onKeyDown(event: React.KeyboardEvent) {
@@ -58,7 +65,8 @@ export function SignupSheet({ first, slug, action, onClose }: SignupSheetProps) 
     }
   }
 
-  return (
+  // In the body, beside the page, so the page can be made inert while the sheet is up.
+  return createPortal(
     <div className={styles.layer} onKeyDown={onKeyDown}>
       <div
         className={styles.backdrop}
@@ -95,6 +103,7 @@ export function SignupSheet({ first, slug, action, onClose }: SignupSheetProps) 
           Have an account? <a href={join}>Log in</a>
         </p>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

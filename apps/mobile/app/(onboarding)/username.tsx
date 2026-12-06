@@ -2,7 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
 import { createMyProfile, friendlyCode, friendlyMessage } from '@finalmeal/api';
-import { isValidUsername } from '@finalmeal/core';
+import { isValidUsername, suggestUsername } from '@finalmeal/core';
 import { colors } from '@finalmeal/ui-tokens';
 import { AvailableBadge } from '../../src/components/AvailableBadge';
 import { OnboardingScreen } from '../../src/components/OnboardingScreen';
@@ -10,7 +10,6 @@ import { TextField } from '../../src/components/TextField';
 import { fontFamily } from '../../src/lib/fonts';
 import { getSupabase } from '../../src/lib/supabase';
 import { useUsernameAvailability } from '../../src/lib/use-username-availability';
-import { suggestUsername } from '../../src/onboarding/suggest-username';
 
 /** Step 4. Creating the profile happens here, with the name from step 3. */
 export default function UsernameStep() {

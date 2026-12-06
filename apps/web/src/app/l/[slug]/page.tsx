@@ -56,7 +56,8 @@ export default async function SharedListPage({ params, searchParams }: PageProps
   }
   const query = await searchParams;
   const view = query.view === 'map' ? 'map' : 'list';
-  const joined = JOINED.includes(String(query.joined)) ? (query.joined as PendingResult) : null;
+  const rawJoined = Array.isArray(query.joined) ? query.joined[0] : query.joined;
+  const joined = rawJoined && JOINED.includes(rawJoined) ? (rawJoined as PendingResult) : null;
   return (
     <ListBody
       list={result.list}

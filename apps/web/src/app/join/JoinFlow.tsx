@@ -12,11 +12,10 @@ import {
   sendEmailCode,
   verifyEmailCode,
 } from '@finalmeal/api';
-import { USERNAME_PATTERN, normalizeEmail } from '@finalmeal/core';
+import { USERNAME_PATTERN, normalizeEmail, suggestUsername } from '@finalmeal/core';
 import { ArrowLeftIcon, CheckIcon } from '@/components/list/icons';
 import { browserClient } from '@/lib/browser-client';
 import { parseAction, runPendingAction, safeNext } from '@/lib/pending-action';
-import { suggestUsername } from '@/lib/suggest-username';
 import styles from './JoinFlow.module.css';
 
 const STEPS = 4;
@@ -75,20 +74,30 @@ export function JoinFlow({ next, action }: JoinFlowProps) {
     return () => clearInterval(id);
   }, [secondsLeft > 0]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // After a wrong code the boxes are enabled again only once `busy` clears; put the cursor back then.
+  useEffect(() => {
+    if (step === 2 && !busy && error) digitRefs.current[0]?.focus();
+  }, [step, busy, error]);
+
   // The live handle check: the format at once, the server after a pause in typing.
   const formatOk = USERNAME_PATTERN.test(username);
   useEffect(() => {
     if (step !== 4 || !formatOk) return;
+    let alive = true;
     const timer = setTimeout(async () => {
       try {
         const free = await isUsernameAvailable(browserClient(), username);
-        setChecked({ username, result: free ? 'free' : 'taken' });
+        if (alive) setChecked({ username, result: free ? 'free' : 'taken' });
       } catch (e) {
+        if (!alive) return;
         setChecked({ username, result: 'failed' });
         setError(friendlyMessage(e));
       }
     }, USERNAME_DEBOUNCE_MS);
-    return () => clearTimeout(timer);
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
   }, [username, step, formatOk]);
 
   const availability: Availability =
@@ -176,7 +185,6 @@ export function JoinFlow({ next, action }: JoinFlowProps) {
     } catch (e) {
       setError(friendlyMessage(e));
       setDigits(Array(CODE_LENGTH).fill(''));
-      digitRefs.current[0]?.focus();
       setBusy(false);
       return;
     }
@@ -263,7 +271,7 @@ export function JoinFlow({ next, action }: JoinFlowProps) {
   const usernameError = taken
     ? friendlyMessage(new ApiError('username_taken', 'username_taken'))
     : availability === 'invalid'
-      ? 'Use 3 to 30 letters, numbers or underscores.'
+      ? friendlyMessage(new ApiError('invalid_username', 'invalid_username'))
       : null;
 
   const copy = {

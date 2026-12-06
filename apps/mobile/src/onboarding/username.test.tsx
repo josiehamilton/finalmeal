@@ -1,7 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { ApiError, createMyProfile, isUsernameAvailable } from '@finalmeal/api';
 import Username from '../../app/(onboarding)/username';
-import { suggestUsername } from './suggest-username';
 
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
 let mockParams: { name?: string } = { name: 'Josie Hamilton' };
@@ -30,18 +29,6 @@ async function typeHandle(value: string) {
   await fireEvent.changeText(screen.getByLabelText('Username'), value);
 }
 const cta = () => screen.getByRole('button', { name: 'Continue' });
-
-describe('suggestUsername', () => {
-  it('lower-cases, joins with underscores and drops other characters', () => {
-    expect(suggestUsername('Josie Hamilton')).toBe('josie_hamilton');
-    expect(suggestUsername('  Zoë  O’Neil-Smith ')).toBe('zoe_oneilsmith');
-    expect(suggestUsername('A'.repeat(40))).toBe('a'.repeat(30));
-  });
-  it('suggests nothing when too little is left', () => {
-    expect(suggestUsername('Jo')).toBe('');
-    expect(suggestUsername('!!!')).toBe('');
-  });
-});
 
 describe('Username step', () => {
   beforeEach(() => {

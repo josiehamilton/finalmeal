@@ -1,7 +1,7 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { followUser, friendlyMessage, saveDish, unsaveDish } from '@finalmeal/api';
 import type { FollowState, SharedListPick, SharedListView } from '@finalmeal/api';
 import { chipOptions, firstName, groupPicksByPlace } from '@finalmeal/core';
@@ -75,6 +75,8 @@ export function ListBody({
   const session = useWebSession();
   const signedIn = session.status === 'signed_in';
   const [signedInReread, setReread] = useState<Reread>(KEEP);
+  const [rereadDone, setRereadDone] = useState(false);
+  const saving = useRef(new Set<string>());
   const [sheet, setSheet] = useState<PendingAction | null>(null);
   const [savedOverride, setSavedOverride] = useState<Record<string, boolean>>({});
   const [followed, setFollowed] = useState<FollowState | null>(null);
@@ -91,7 +93,9 @@ export function ListBody({
     if (!signedIn) return;
     let alive = true;
     void rereadList(browserClient(), serverList.slug).then((result) => {
-      if (alive) setReread(result);
+      if (!alive) return;
+      setReread(result);
+      setRereadDone(true);
     });
     return () => {
       alive = false;
@@ -113,6 +117,8 @@ export function ListBody({
   const reread = signedIn ? signedInReread : KEEP;
   const list = reread.status === 'ok' ? reread.list : serverList;
   const picks = reread.status === 'ok' ? reread.picks : serverPicks;
+  // A signed-in viewer's owner flag is only known after the re-read; until then show neither Save nor Follow.
+  const unsettled = signedIn && !rereadDone;
   const isOwner = signedIn && list.viewerIsOwner;
   const isSaved = useCallback(
     (pick: SharedListPick) => savedOverride[pick.id] ?? pick.saved,
@@ -127,6 +133,8 @@ export function ListBody({
         setSheet({ kind: 'save', dishId: pick.dish.id, pickId: pick.id });
         return;
       }
+      if (saving.current.has(pick.id)) return;
+      saving.current.add(pick.id);
       const wasSaved = savedOverride[pick.id] ?? pick.saved;
       setProblem(null);
       setSavedOverride((m) => ({ ...m, [pick.id]: !wasSaved }));
@@ -136,6 +144,8 @@ export function ListBody({
       } catch (e) {
         setSavedOverride((m) => ({ ...m, [pick.id]: wasSaved }));
         setProblem(friendlyMessage(e));
+      } finally {
+        saving.current.delete(pick.id);
       }
     },
     [signedIn, savedOverride],
@@ -164,7 +174,7 @@ export function ListBody({
     label: 'Follow' | 'Following' | 'Requested';
     onFollow?: () => void;
   } | null => {
-    if (isOwner) return null;
+    if (isOwner || unsettled) return null;
     const state = signedIn ? (followed ?? list.followState ?? 'none') : 'none';
     if (state === 'active') return followed === 'active' ? { label: 'Following' } : null;
     if (state === 'requested') return { label: 'Requested' };
@@ -207,124 +217,131 @@ export function ListBody({
   const mountMap = !empty && (wide || activeView === 'map');
 
   // Blocked either way, or turned off: the same page an unknown link gets.
-  if (reread.status === 'missing') return <ListNotFound />;
+  if (reread.status === 'missing') return <ListNotFound onLogout={onLogout} />;
 
   const follow = followControl();
 
   return (
-    <div className={styles.page} data-view={activeView} data-card={selected ? 'true' : 'false'}>
-      <div className={styles.topbar}>
-        <WebHeader onJoin={onJoin} onLogout={signedIn ? onLogout : undefined} />
-        {notice ? (
-          <div className={styles.notice} role="status">
-            <span className={styles.noticeTitle}>{NOTICE[notice](first)}</span>
-            <span className={styles.noticeBody}>
-              Open Final Meal on your phone to choose your five.
-            </span>
-          </div>
-        ) : null}
-        {problem ? (
-          <div className={styles.notice} role="alert">
-            <span className={styles.noticeTitle}>{problem}</span>
-          </div>
-        ) : null}
-        {empty ? null : (
-          <div className={styles.mapTop}>
-            <div className={styles.mapTitleRow}>
-              <h1 className={styles.mapTitle}>{list.title}</h1>
-              <LivePill />
+    <>
+      <div
+        className={styles.page}
+        inert={sheet && !signedIn ? true : undefined}
+        data-view={activeView}
+        data-card={selected ? 'true' : 'false'}
+      >
+        <div className={styles.topbar}>
+          <WebHeader onJoin={onJoin} onLogout={signedIn ? onLogout : undefined} />
+          {notice ? (
+            <div className={styles.notice} role="status">
+              <span className={styles.noticeTitle}>{NOTICE[notice](first)}</span>
+              <span className={styles.noticeBody}>
+                Open Final Meal on your phone to choose your five.
+              </span>
             </div>
-            <ViewToggle slug={list.slug} current="map" />
-          </div>
-        )}
-      </div>
-
-      <main className={styles.main}>
-        <section className={styles.listSection}>
-          <div className={styles.head}>
-            <ListHeader list={list} updated={updated} follow={follow} />
-          </div>
-          {empty ? (
-            <div className={styles.empty}>
-              <p className={styles.emptyTitle}>No picks here yet.</p>
-              <p className={styles.emptyBody}>New picks join automatically.</p>
+          ) : null}
+          {problem ? (
+            <div className={styles.notice} role="alert">
+              <span className={styles.noticeTitle}>{problem}</span>
             </div>
-          ) : (
-            <>
-              <div className={styles.toggleWrap}>
-                <ViewToggle slug={list.slug} current={activeView} />
+          ) : null}
+          {empty ? null : (
+            <div className={styles.mapTop}>
+              <div className={styles.mapTitleRow}>
+                <h1 className={styles.mapTitle}>{list.title}</h1>
+                <LivePill />
               </div>
-              <TagFilterRow tags={tags} selected={tag} onSelect={setTag} />
-              <ul className={styles.groups}>
-                {groups.map((group) => (
-                  <WebRestaurantGroup
-                    key={group.place.id}
-                    place={group.place}
-                    picks={group.picks}
-                    onSave={onSave}
-                    canSave={!isOwner}
-                    isSaved={isSaved}
-                  />
-                ))}
-              </ul>
-            </>
-          )}
-        </section>
-
-        {empty ? null : (
-          <section className={styles.mapSection} aria-label="Map of picks">
-            {mountMap ? (
-              <ListMap
-                pins={pins}
-                selectedId={selected?.place.id ?? null}
-                onSelect={setSelectedId}
-                insets={!wide ? PHONE_MAP_INSETS : undefined}
-              />
-            ) : null}
-            <div className={styles.legend} aria-hidden="true">
-              <span className={styles.legendItem}>
-                <span className={`${styles.dot} ${styles.dotFinal}`} />
-                Final Meal
-              </span>
-              <span className={styles.legendItem}>
-                <span className={`${styles.dot} ${styles.dotHonorable}`} />
-                Honorable
-              </span>
+              <ViewToggle slug={list.slug} current="map" />
             </div>
-          </section>
-        )}
-      </main>
+          )}
+        </div>
 
-      {selected ? (
-        <div className={styles.cardSlot}>
-          <PinCard
-            place={selected.place}
-            picks={selected.picks}
-            onSave={onSave}
-            canSave={!isOwner}
-            isSaved={isSaved}
-          />
-        </div>
-      ) : null}
-      {empty || signedIn ? null : (
-        <div className={styles.barSlot}>
-          <MapBar onJoin={onJoin} />
-        </div>
-      )}
-      {signedIn ? null : (
-        <>
-          <div className={styles.bannerSlot}>
-            <JoinBanner first={first} onJoin={onJoin} />
+        <main className={styles.main}>
+          <section className={styles.listSection}>
+            <div className={styles.head}>
+              <ListHeader list={list} updated={updated} follow={follow} />
+            </div>
+            {empty ? (
+              <div className={styles.empty}>
+                <p className={styles.emptyTitle}>No picks here yet.</p>
+                <p className={styles.emptyBody}>New picks join automatically.</p>
+              </div>
+            ) : (
+              <>
+                <div className={styles.toggleWrap}>
+                  <ViewToggle slug={list.slug} current={activeView} />
+                </div>
+                <TagFilterRow tags={tags} selected={tag} onSelect={setTag} />
+                <ul className={styles.groups}>
+                  {groups.map((group) => (
+                    <WebRestaurantGroup
+                      key={group.place.id}
+                      place={group.place}
+                      picks={group.picks}
+                      onSave={onSave}
+                      canSave={!isOwner && !unsettled}
+                      isSaved={isSaved}
+                    />
+                  ))}
+                </ul>
+              </>
+            )}
+          </section>
+
+          {empty ? null : (
+            <section className={styles.mapSection} aria-label="Map of picks">
+              {mountMap ? (
+                <ListMap
+                  pins={pins}
+                  selectedId={selected?.place.id ?? null}
+                  onSelect={setSelectedId}
+                  insets={!wide ? PHONE_MAP_INSETS : undefined}
+                />
+              ) : null}
+              <div className={styles.legend} aria-hidden="true">
+                <span className={styles.legendItem}>
+                  <span className={`${styles.dot} ${styles.dotFinal}`} />
+                  Final Meal
+                </span>
+                <span className={styles.legendItem}>
+                  <span className={`${styles.dot} ${styles.dotHonorable}`} />
+                  Honorable
+                </span>
+              </div>
+            </section>
+          )}
+        </main>
+
+        {selected ? (
+          <div className={styles.cardSlot}>
+            <PinCard
+              place={selected.place}
+              picks={selected.picks}
+              onSave={onSave}
+              canSave={!isOwner && !unsettled}
+              isSaved={isSaved}
+            />
           </div>
-          <JoinSection first={first} onJoin={onJoin} />
-        </>
-      )}
-      <div className={styles.footerSlot}>
-        <ListFooter />
+        ) : null}
+        {empty || signedIn ? null : (
+          <div className={styles.barSlot}>
+            <MapBar onJoin={onJoin} />
+          </div>
+        )}
+        {signedIn ? null : (
+          <>
+            <div className={styles.bannerSlot}>
+              <JoinBanner first={first} onJoin={onJoin} />
+            </div>
+            <JoinSection first={first} onJoin={onJoin} />
+          </>
+        )}
+        <div className={styles.footerSlot}>
+          <ListFooter />
+        </div>
       </div>
       {sheet && !signedIn ? (
         <SignupSheet first={first} slug={list.slug} action={sheet} onClose={() => setSheet(null)} />
       ) : null}
-    </div>
+    </>
   );
 }

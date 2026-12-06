@@ -1,4 +1,4 @@
-import { isValidUsername } from '@finalmeal/core';
+import { isValidUsername } from './validation';
 
 const MAX = 30;
 
