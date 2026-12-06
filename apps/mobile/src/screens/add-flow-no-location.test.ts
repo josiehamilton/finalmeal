@@ -160,6 +160,10 @@ const SHARE_FILES = [
   'src/components/TierToggles.tsx',
   'src/components/ShareOptionCard.tsx',
   'src/components/ShareOptionChip.tsx',
+  'app/(app)/lists',
+  'src/components/AutoListCard.tsx',
+  'src/components/SharedLinkRow.tsx',
+  'src/components/ViewToggle.tsx',
 ]
   .flatMap(sources)
   .map((f) => f.replace(root + '/', ''));
@@ -169,6 +173,12 @@ describe('sharing and the current location', () => {
     for (const expected of [
       'app/(app)/share/index.tsx',
       'app/(app)/share/list.tsx',
+      'app/(app)/lists/index.tsx',
+      'app/(app)/lists/view.tsx',
+      'app/(app)/lists/[id]/edit.tsx',
+      'src/components/AutoListCard.tsx',
+      'src/components/SharedLinkRow.tsx',
+      'src/components/ViewToggle.tsx',
       'src/state/share-list.ts',
       'src/lib/link-origin.ts',
       'src/components/RestaurantGroup.tsx',
