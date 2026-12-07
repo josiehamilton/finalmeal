@@ -39,6 +39,7 @@ export type FriendlyCode =
   | 'report_limit'
   | 'report_target_unavailable'
   | 'invalid_report'
+  | 'export_limit'
   | 'reauth_required'
   | 'timeout'
   | 'network'
@@ -81,6 +82,7 @@ const FRIENDLY_CODES: ReadonlySet<string> = new Set<FriendlyCode>([
   'report_limit',
   'report_target_unavailable',
   'invalid_report',
+  'export_limit',
   'reauth_required',
   'timeout',
   'network',
@@ -178,6 +180,7 @@ const DOMAIN_MESSAGES: ReadonlySet<string> = new Set([
   'report_limit',
   'report_target_unavailable',
   'invalid_report',
+  'export_limit',
 ]);
 
 const RATE_LIMIT_CODES: ReadonlySet<string> = new Set([

@@ -1,0 +1,70 @@
+begin;
+create extension if not exists pgtap with schema extensions;
+
+select plan(29);
+
+-- Data export (Phase 7, Task 7). Runs on the dev seed: Josie ...0001 (17 picks, 4 personal tags,
+-- 4 shared lists, follows Mike (active) and Priya (requested)), Mike ...0002. Rolls back.
+
+create function public.test_login(p_uid uuid)
+returns void language sql as $$
+  select set_config('request.jwt.claims',
+    json_build_object('sub', p_uid, 'role', 'authenticated')::text, true);
+$$;
+
+select has_table('public', 'data_exports', 'data_exports exists');
+select ok(not has_table_privilege('authenticated', 'public.data_exports', 'select'), 'authenticated cannot read data_exports');
+select ok(not has_table_privilege('authenticated', 'public.data_exports', 'insert'), 'authenticated cannot write data_exports');
+select ok(not has_table_privilege('authenticated', 'public.data_exports', 'truncate'), 'authenticated cannot truncate data_exports');
+select ok(not has_table_privilege('anon', 'public.data_exports', 'select'), 'anon cannot read data_exports');
+select ok(not has_function_privilege('anon', 'public.export_my_data()', 'execute'), 'anon cannot run export_my_data');
+select ok(has_function_privilege('authenticated', 'public.export_my_data()', 'execute'), 'authenticated can run export_my_data');
+
+-- Signed out.
+set local role authenticated;
+select set_config('request.jwt.claims', '{}', true);
+select throws_ok($$ select public.export_my_data() $$, '42501', 'not_authenticated', 'signed out is refused');
+reset role;
+
+-- As Josie.
+set local role authenticated;
+select public.test_login('00000000-0000-4000-8000-000000000001');
+create temp table ex as select public.export_my_data() as j;
+grant select on ex to authenticated;
+
+select is((select j ->> 'format' from ex), 'final-meal-export', 'format');
+select is((select (j ->> 'version')::int from ex), 1, 'version is 1');
+select is((select jsonb_array_length(j -> 'picks') from ex), 17, '17 picks');
+select is((select j #>> '{picks,0,dish}' from ex), 'Pork Gyro', 'the first pick is Pork Gyro');
+select is((select j #>> '{picks,0,tier}' from ex), 'final', 'it is a final');
+select is((select j #>> '{picks,0,slot}' from ex), '1', 'in slot 1');
+select is((select j #>> '{picks,0,place,name}' from ex), 'Skewers', 'at Skewers');
+select ok((select j #> '{picks,0,tags}' from ex) @> '[{"kind":"personal","name":"Late night"}]'::jsonb,
+  'the gyro carries Josie''s personal tag Late night');
+select is((select jsonb_array_length(j -> 'personal_tags') from ex), 4, 'four personal tags');
+select ok((select j -> 'following' from ex) @> '[{"username":"mikebrennan","status":"active"}]'::jsonb,
+  'following Mike (active)');
+select ok((select j -> 'following' from ex) @> '[{"username":"priyashah","status":"requested"}]'::jsonb,
+  'following Priya (requested)');
+select is((select jsonb_array_length(j -> 'shared_lists') from ex), 4, 'four shared lists');
+select ok((select j -> 'shared_lists' from ex) @> '[{"is_active":false}]'::jsonb, 'one of them is inactive');
+select isnt((select j #>> '{profile,bio}' from ex), null, 'the bio is set');
+select ok(not (select jsonb_path_exists(j, '$.**.trust_level') from ex), 'no trust_level anywhere');
+select ok(not (select jsonb_path_exists(j, '$.**.id') from ex), 'no id keys anywhere');
+
+-- Mike sees none of Josie's personal tags.
+select public.test_login('00000000-0000-4000-8000-000000000002');
+select is((select jsonb_path_exists(public.export_my_data(), '$.**.name ? (@ == "Late night")')), false,
+  'Mike''s export has none of Josie''s personal tags');
+select is((select jsonb_array_length(public.export_my_data() -> 'personal_tags')), 0, 'Mike has no personal tags');
+
+-- Limit: Josie's first call is in the table; Mike has made two. Josie makes four more (5 total), the sixth fails.
+reset role;
+select is((select count(*)::int from public.data_exports where user_id = '00000000-0000-4000-8000-000000000001'), 1, 'one export logged for Josie');
+set local role authenticated;
+select public.test_login('00000000-0000-4000-8000-000000000001');
+select is((select count(*)::int from (select public.export_my_data() from generate_series(1, 4)) q), 4, 'four more exports work (5 in all)');
+select throws_ok($$ select public.export_my_data() $$, 'P0001', 'export_limit', 'the 6th in 24 hours raises export_limit');
+
+select * from finish();
+rollback;

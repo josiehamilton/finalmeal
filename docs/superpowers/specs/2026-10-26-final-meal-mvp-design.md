@@ -20,7 +20,7 @@ Final Meal is a social food app for iOS, Android and the web. Each person picks 
 - Discover: map, search (dishes, spots, people, shared lists), filters (pick type, distance, food type, dietary)
 - Follow, followers/following, activity (in app) + push notifications
 - Sharing: share screen, Your lists, live links, web list and map pages with sign-up prompts, link previews, links that open the app when installed
-- Settings: edit profile, notifications, privacy & safety (Public/Private, blocked accounts, download data, delete account: immediate and permanent, after a fresh sign-in code; it removes the person's photos, picks, follows, saves, lists and everything else; it keeps other people's saves without the "via", and the reports they filed, the custom spots they added and the dishes they introduced, all unattributed (anonymised); and it retires the person's list links), report
+- Settings: edit profile, notifications, privacy & safety (Public/Private, blocked accounts, download data (one JSON file of everything the person added or controls: profile, picks with their tags and photo links, personal tags, followers and following, saves, shared lists with their links, blocked accounts, notification settings, reports they filed, custom spots they added and device checks; never the trust level, reports about them or anyone else's private data; at most 5 a day), delete account: immediate and permanent, after a fresh sign-in code; it removes the person's photos, picks, follows, saves, lists and everything else; it keeps other people's saves without the "via", and the reports they filed, the custom spots they added and the dishes they introduced, all unattributed (anonymised); and it retires the person's list links), report
 
 ### 1.2 Not in the MVP (designed, built after)
 
@@ -108,6 +108,7 @@ All tables use UUID primary keys and `created_at`/`updated_at` timestamps. Row-l
 | `device_attestations` | `user_id`, `platform`, `result`, `checked_at` | feeds trust; written only by the `attest-device` Edge Function (service role), at most 10 rows per person per 24 hours |
 | `trust_events` | `user_id`, `from_level`, `to_level`, `reason` (`rule`/`reports`/`moderator`), `note`, `created_at` | log of every trust level change; no client can read it |
 | `retired_list_slugs` | `slug` (citext, primary key), `retired_at` | the slug of every deleted shared list (including lists removed with their owner's account), so an address is never handed out again; filled by a delete trigger on `shared_lists` and checked by `share_list`; no client access |
+| `data_exports` | `id`, `user_id` (references profiles, on delete cascade), `created_at` | one row per download, for the 5-a-day limit; no client access |
 | `reports` | `reporter_id` (null once the reporter's account is deleted), `target_type` (`pick`/`profile`/`list`/`place`), `target_id`, `reason` (`spam`/`offensive`/`harassment`/`private_info`/`undisclosed_owner`/`other`), `details` (optional, ≤ 500 characters), `status` (`open`/`actioned`/`dismissed`), `resolved_at`, `created_at` | filed only through `report_content` (one open report per reporter and target, 20 a day); no client can read or write the table; moderated with `pnpm mod` |
 
 **Derived data:**
