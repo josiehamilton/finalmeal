@@ -2,10 +2,6 @@
 
 Things that are deliberately unfinished or must be revisited, with the phase that has to close each. Phases are those in the design spec (`docs/superpowers/specs/2026-10-26-final-meal-mvp-design.md`). Remove an item here when it is done. Row-level security details are in `docs/ops/supabase.md`.
 
-## Phase 7: Discover polish
-
-- A profile load error leaves the session's `profile` null, so Discover shows "Set your home city to start the map there." to someone who has a home city. It needs a session error state (Phase 7 polish).
-
 ## Phase 7: sharing and safety
 
 - Report this list (the web footer and the app).
@@ -44,7 +40,6 @@ Each item names the phase that closes it.
 - **Later:** a merged dish (`dishes.merged_into_id`) is refused by `add_pick` with `place_not_found` rather than followed to its target; follow the merge when dish merging is built.
 - **Phase 7 (polish):** onboarding resumes from what the profile already has (`routeFor`), which is an inference with gaps. A person who quit on the photo step with a city set resumes at the first-pick step, so the optional photo is skipped (it can still be added from Edit profile). A person who quit after the pick saved but before onboarding finished (the finish call failed, then the app was killed) sees the first-pick intro again, and adding the same dish gives `That dish is already on your list.`; Skip for now still works and First landing then shows the pick.
 - **Phase 7:** dish photos lose their location data because the app always re-encodes them (`preparePickPhoto`), but the server doesn't enforce it. A modified client could upload a JPEG with its own metadata (it would only expose the uploader's own data). Consider stripping or rejecting EXIF server-side with the other abuse controls.
-- **Phase 7 (polish):** after "Make it a Final Meal instead" succeeds, the app merges the new tags and note into the pick with a second call. If only that second call fails (a network drop between the two), the screen still closes as saved with no notice, and the tags or note are lost. It needs its own copy (the photo notice would be wrong).
 - **Phase 7 (polish):** the notifications cursor is the timestamp alone (`get_my_notifications` pages with `created_at < before`). Two notifications for one person with exactly the same `created_at` that straddle a page boundary would lose the second. Each transaction writes at most one notifying activity per recipient today, so it is unlikely; add an id tiebreak (`before` plus `beforeId`) in a database round if that changes.
 - **Phase 4 (screens):** Nearby is offset-paged over a live ranking, so a later page can repeat a card; the screen removes repeats with `appendUniqueByKey` (`@finalmeal/core`) and keeps advancing by `nextOffset`.
 

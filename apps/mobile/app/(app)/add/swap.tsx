@@ -79,10 +79,10 @@ export default function Swap() {
       try {
         // Reached from pick detail (an empty draft: the merge does nothing) or from Add's
         // hand-off, where the draft may hold a photo, tags and a note that must not be dropped.
-        const { photoFailed } = promoted
+        const { photoFailed, mergeFailed } = promoted
           ? await promoteWithDraft(promoted, draft, slot)
-          : (await promotePick(getSupabase(), promote, slot), { photoFailed: false });
-        announcePicksChanged({ photoFailed });
+          : (await promotePick(getSupabase(), promote, slot), { photoFailed: false, mergeFailed: false });
+        announcePicksChanged({ photoFailed, mergeFailed });
         closeAddFlow(router, from);
       } catch (e) {
         setError(friendlyMessage(e));
@@ -116,8 +116,8 @@ export default function Swap() {
     setPromoting(true);
     try {
       // What was entered for this dish (photo, tags, note) is merged into the pick, never dropped.
-      const { photoFailed } = await promoteWithDraft(promotable, draft, slot);
-      announcePicksChanged({ photoFailed });
+      const { photoFailed, mergeFailed } = await promoteWithDraft(promotable, draft, slot);
+      announcePicksChanged({ photoFailed, mergeFailed });
       closeAddFlow(router, from);
     } catch (e) {
       setError(friendlyMessage(e));

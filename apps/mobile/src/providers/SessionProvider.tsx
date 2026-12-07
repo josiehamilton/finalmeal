@@ -10,6 +10,7 @@ import {
 import type { ReactNode } from 'react';
 import { checkSession, friendlyMessage, getMyProfile, signOut, throwIfError } from '@finalmeal/api';
 import type { FinalMealClient, MyProfile } from '@finalmeal/api';
+import { attestOncePerLaunch } from '../lib/attestation';
 import { registerForPushIfAvailable } from '../lib/push';
 import { getSupabase } from '../lib/supabase';
 import { clearFollowStates } from '../state/follow-store';
@@ -136,6 +137,8 @@ export function SessionProvider({ client, children }: SessionProviderProps) {
       loadProfile(userId)
         .then((profile) => {
           if (profile && !cancelled && active) void registerForPushIfAvailable(active);
+          // Tell the server this device exists once the profile row does (it needs one).
+          if (profile?.onboarded && !cancelled && active) attestOncePerLaunch(active, userId);
         })
         .catch(() => {});
     })();

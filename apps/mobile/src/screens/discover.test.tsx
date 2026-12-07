@@ -39,13 +39,15 @@ jest.mock('@finalmeal/api', () => ({
 }));
 let mockProfile = makeProfile();
 let mockSessionLoading = false;
+let mockSessionError: string | null = null;
+const mockRefreshProfile = jest.fn();
 jest.mock('../providers/SessionProvider', () => ({
   useSession: () => ({
     session: {},
     profile: mockProfile,
     loading: mockSessionLoading,
-    error: null,
-    refreshProfile: jest.fn().mockResolvedValue(null),
+    error: mockSessionError,
+    refreshProfile: mockRefreshProfile,
   }),
 }));
 const mockPicks = jest.mocked(getPicksInView);
@@ -81,6 +83,9 @@ beforeEach(() => {
   mockParams = {};
   mockProfile = makeProfile();
   mockSessionLoading = false;
+  mockSessionError = null;
+  mockRefreshProfile.mockReset();
+  mockRefreshProfile.mockResolvedValue(null);
   jest.mocked(getCity).mockResolvedValue({ id: 'c1', lat: 49.2827, lng: -123.1207 } as never);
   jest.mocked(nearestCity).mockResolvedValue({ id: 'c1', name: 'Vancouver' } as never);
   mockPicks.mockImplementation(async (_c, _b, filters) => ({
@@ -195,6 +200,16 @@ describe('Discover tab: the map and the in-view sheet', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
     await settle();
     expect(screen.getByText('12 picks near Vancouver')).toBeOnTheScreen();
+  });
+
+  it('shows the friendly error with Try again when the profile failed to load, not the home-city prompt', async () => {
+    mockProfile = null as never;
+    mockSessionError = 'Can’t reach the kitchen right now.';
+    await show();
+    expect(screen.getByText('Can’t reach the kitchen right now.')).toBeOnTheScreen();
+    expect(screen.queryByText('Set your home city to start the map there.')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    expect(mockRefreshProfile).toHaveBeenCalledTimes(1);
   });
 
   it('starts at the world view with no home city, asks for one, and still shows the cards', async () => {

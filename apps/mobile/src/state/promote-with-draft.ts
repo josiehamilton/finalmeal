@@ -18,13 +18,14 @@ import type { AddDishDraft } from './add-dish';
  * undo the promotion: the rest of the draft is still applied and `photoFailed` is true, so the
  * caller can show the usual "saved without the photo" notice. A `promotePick` failure is thrown
  * (nothing else has happened by then); a failure of the merge itself after a successful promote
- * is not, because the pick is already a Final Meal pick and the person can edit it from there.
+ * is not, because the pick is already a Final Meal pick and the person can edit it from there;
+ * `mergeFailed` is true then, so the caller can say the tags and note didn't save.
  */
 export async function promoteWithDraft(
   existing: Pick,
   draft: AddDishDraft,
   slot?: number,
-): Promise<{ photoFailed: boolean }> {
+): Promise<{ photoFailed: boolean; mergeFailed: boolean }> {
   const client = getSupabase();
   await (slot === undefined
     ? promotePick(client, existing.id)
@@ -45,7 +46,7 @@ export async function promoteWithDraft(
   const fillNote = draftNote !== '' && (existing.note ?? '').trim() === '';
   const wantsPhoto = draft.photoUri !== null && existing.photoUrl === null;
   const tagsChanged = newGlobal.length > 0 || newPersonal.length > 0;
-  if (!tagsChanged && !fillNote && !wantsPhoto) return { photoFailed: false };
+  if (!tagsChanged && !fillNote && !wantsPhoto) return { photoFailed: false, mergeFailed: false };
 
   const patch: PickPatch = {
     tagIds: [...globalIds, ...newGlobal],
@@ -63,8 +64,9 @@ export async function promoteWithDraft(
       photoFailed = true;
     }
   }
-  if (photo === undefined && !hasNonPhotoChanges) return { photoFailed };
+  if (photo === undefined && !hasNonPhotoChanges) return { photoFailed, mergeFailed: false };
 
+  let mergeFailed = false;
   try {
     await updatePick(client, existing.id, photo === undefined ? patch : { ...patch, photo });
   } catch {
@@ -76,10 +78,13 @@ export async function promoteWithDraft(
           await updatePick(client, existing.id, patch);
         } catch {
           // Already promoted; the person can add the tags or note from Edit.
+          mergeFailed = true;
         }
       }
+    } else {
+      // A failed tags-or-note-only update leaves the (promoted) pick as it was.
+      mergeFailed = true;
     }
-    // A failed tags-or-note-only update leaves the (promoted) pick as it was.
   }
-  return { photoFailed };
+  return { photoFailed, mergeFailed };
 }

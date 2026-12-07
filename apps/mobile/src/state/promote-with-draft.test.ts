@@ -46,7 +46,7 @@ describe('promoteWithDraft', () => {
 
   it('does not touch the pick again when the draft adds nothing', async () => {
     const result = await promoteWithDraft(existing(), draft());
-    expect(result).toEqual({ photoFailed: false });
+    expect(result).toEqual({ photoFailed: false, mergeFailed: false });
     expect(mockUpdate).not.toHaveBeenCalled();
     expect(mockPrepare).not.toHaveBeenCalled();
   });
@@ -61,7 +61,7 @@ describe('promoteWithDraft', () => {
         photoUri: 'file:///a.jpg',
       }),
     );
-    expect(result).toEqual({ photoFailed: false });
+    expect(result).toEqual({ photoFailed: false, mergeFailed: false });
     expect(mockPrepare).toHaveBeenCalledWith('file:///a.jpg');
     expect(mockUpdate).toHaveBeenCalledTimes(1);
     expect(mockUpdate).toHaveBeenCalledWith(CLIENT, 'h9', {
@@ -100,7 +100,7 @@ describe('promoteWithDraft', () => {
   it('reports photoFailed and still applies the rest when the photo cannot be prepared', async () => {
     mockPrepare.mockRejectedValue(new Error('resize failed'));
     const result = await promoteWithDraft(existing(), draft({ tags: [RAMEN], photoUri: 'file:///a.jpg' }));
-    expect(result).toEqual({ photoFailed: true });
+    expect(result).toEqual({ photoFailed: true, mergeFailed: false });
     expect(mockUpdate).toHaveBeenCalledTimes(1);
     expect(mockUpdate.mock.calls[0]![2]).toEqual({ tagIds: ['t1'], personalTags: [] });
   });
@@ -113,7 +113,7 @@ describe('promoteWithDraft', () => {
       existing(),
       draft({ tags: [RAMEN], note: 'Great', photoUri: 'file:///a.jpg' }),
     );
-    expect(result).toEqual({ photoFailed: true });
+    expect(result).toEqual({ photoFailed: true, mergeFailed: false });
     expect(mockUpdate).toHaveBeenCalledTimes(2);
     expect(mockUpdate.mock.calls[0]![2]).toHaveProperty('photo', BYTES);
     expect(mockUpdate.mock.calls[1]![2]).toEqual({ tagIds: ['t1'], personalTags: [], note: 'Great' });
@@ -122,8 +122,20 @@ describe('promoteWithDraft', () => {
   it('reports photoFailed when a photo-only update fails, with nothing else to retry', async () => {
     mockUpdate.mockRejectedValue(new ApiError('bad', 'invalid_photo'));
     const result = await promoteWithDraft(existing(), draft({ photoUri: 'file:///a.jpg' }));
-    expect(result).toEqual({ photoFailed: true });
+    expect(result).toEqual({ photoFailed: true, mergeFailed: false });
     expect(mockUpdate).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports mergeFailed when only the tags-and-note update fails after a good promote', async () => {
+    mockUpdate.mockRejectedValue(new ApiError('offline', 'network'));
+    const result = await promoteWithDraft(existing(), draft({ tags: [RAMEN], note: 'Great' }));
+    expect(result).toEqual({ photoFailed: false, mergeFailed: true });
+  });
+
+  it('reports mergeFailed too when the retry without the photo fails', async () => {
+    mockUpdate.mockRejectedValue(new ApiError('offline', 'network'));
+    const result = await promoteWithDraft(existing(), draft({ tags: [RAMEN], photoUri: 'file:///a.jpg' }));
+    expect(result).toEqual({ photoFailed: true, mergeFailed: true });
   });
 
   it('lets a failed promote through without touching the pick', async () => {

@@ -19,6 +19,7 @@ import ChooseRestaurant from '../../app/(app)/add/place';
 import { preparePickPhoto } from '../lib/prepare-pick-photo';
 import { pickPhoto } from '../lib/pick-photo';
 import { PLACE, RAMEN, VEGAN, readDraft, withDraft } from '../test-support/add-dish';
+import { PhotoNotice } from '../components/PhotoNotice';
 import { resetPickChanges, usePhotoNotice } from '../state/pick-changes';
 
 const mockModalSetOptions = jest.fn();
@@ -425,6 +426,20 @@ describe('Add a dish form', () => {
           note: 'The broth.',
         });
         expect(mockRouter.dismissTo).toHaveBeenCalledWith('/(app)/you');
+      });
+
+      it('closes as saved and shows the tags-and-note notice when only the merge fails', async () => {
+        mockUpdate.mockRejectedValue(new ApiError('offline', 'network'));
+        // The pick already has a photo, so only tags and note are merged.
+        await promoteFrom({ ...pickAt('honorable', null, 'pk9'), photoUrl: 'https://x/old.jpg' });
+        expect(screen.getByTestId('notice')).toHaveTextContent('true');
+        expect(mockRouter.dismissTo).toHaveBeenCalledWith('/(app)/you');
+        await render(<PhotoNotice />);
+        expect(
+          screen.getByText(
+            'Saved as a Final Meal, but your tags and note didn’t save. Edit the pick to add them.',
+          ),
+        ).toBeOnTheScreen();
       });
 
       it('shows the notice when the photo cannot be prepared', async () => {

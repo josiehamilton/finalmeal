@@ -6,7 +6,8 @@ import { useSyncExternalStore } from 'react';
  * photo (You shows a banner until it is dismissed). The Task 7 lists subscribe to the version.
  */
 let version = 0;
-let photoNotice = false;
+/** 'merge' (tags and note didn't save) wins over 'photo' when both happen. */
+let notice: 'photo' | 'merge' | null = null;
 const listeners = new Set<() => void>();
 
 function emit() {
@@ -21,22 +22,26 @@ function subscribe(listener: () => void): () => void {
 }
 
 /** Call after any change to the person's picks. `photoFailed` raises the saved-without-photo notice. */
-export function announcePicksChanged({ photoFailed = false }: { photoFailed?: boolean } = {}): void {
+export function announcePicksChanged({
+  photoFailed = false,
+  mergeFailed = false,
+}: { photoFailed?: boolean; mergeFailed?: boolean } = {}): void {
   version += 1;
-  if (photoFailed) photoNotice = true;
+  if (mergeFailed) notice = 'merge';
+  else if (photoFailed && notice !== 'merge') notice = 'photo';
   emit();
 }
 
 export function dismissPhotoNotice(): void {
-  if (!photoNotice) return;
-  photoNotice = false;
+  if (notice === null) return;
+  notice = null;
   emit();
 }
 
 /** For tests. */
 export function resetPickChanges(): void {
   version = 0;
-  photoNotice = false;
+  notice = null;
   emit();
 }
 
@@ -50,7 +55,12 @@ export function usePicksVersion(): number {
   return useSyncExternalStore(subscribe, () => version);
 }
 
-/** True while a "Saved without the photo" banner is waiting to be shown or dismissed. */
+/** Which "saved, but..." banner is waiting to be shown or dismissed, if any. */
+export function usePickNotice(): 'photo' | 'merge' | null {
+  return useSyncExternalStore(subscribe, () => notice);
+}
+
+/** True while any such banner is waiting. */
 export function usePhotoNotice(): boolean {
-  return useSyncExternalStore(subscribe, () => photoNotice);
+  return usePickNotice() !== null;
 }

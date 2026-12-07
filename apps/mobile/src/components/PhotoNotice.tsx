@@ -2,20 +2,25 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { StyleProp, ViewStyle } from 'react-native';
 import { colors } from '@finalmeal/ui-tokens';
 import { fontFamily } from '../lib/fonts';
-import { dismissPhotoNotice, usePhotoNotice } from '../state/pick-changes';
+import { dismissPhotoNotice, usePickNotice } from '../state/pick-changes';
 import { Icon } from './Icon';
 
+const NOTICE_TEXT = {
+  photo: 'Saved without the photo. Add it from the dish any time.',
+  merge: 'Saved as a Final Meal, but your tags and note didn’t save. Edit the pick to add them.',
+} as const;
+
 /**
- * The "Saved without the photo" banner. Shows while a pick has been saved without its photo and
- * the notice hasn't been dismissed; renders nothing otherwise. The You tab and First landing both
+ * The "Saved without the photo" banner, or the tags-and-note one after a promotion. Shows while a
+ * pick has been saved without part of what was entered and the notice hasn't been dismissed; renders nothing otherwise. The You tab and First landing both
  * show it, so it appears wherever the person lands after saving.
  */
 export function PhotoNotice({ style }: { style?: StyleProp<ViewStyle> }) {
-  const visible = usePhotoNotice();
-  if (!visible) return null;
+  const kind = usePickNotice();
+  if (kind === null) return null;
   return (
     <View style={[styles.notice, style]} accessibilityRole="alert">
-      <Text style={styles.noticeText}>Saved without the photo. Add it from the dish any time.</Text>
+      <Text style={styles.noticeText}>{NOTICE_TEXT[kind]}</Text>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Dismiss"

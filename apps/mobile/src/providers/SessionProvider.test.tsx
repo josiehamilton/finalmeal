@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import { Pressable, Text } from 'react-native';
 import { getMyProfile } from '@finalmeal/api';
 import type { FinalMealClient, MyProfile } from '@finalmeal/api';
+import { attestOncePerLaunch } from '../lib/attestation';
 import { registerForPushIfAvailable } from '../lib/push';
 import { SessionProvider, useSession } from './SessionProvider';
 import { clearJustOnboarded, markJustOnboarded, useJustOnboarded } from '../state/landing';
@@ -16,6 +17,8 @@ jest.mock('@finalmeal/api', () => ({
 const mockGetMyProfile = jest.mocked(getMyProfile);
 jest.mock('../lib/push', () => ({ registerForPushIfAvailable: jest.fn() }));
 const mockRegisterPush = jest.mocked(registerForPushIfAvailable);
+jest.mock('../lib/attestation', () => ({ attestOncePerLaunch: jest.fn() }));
+const mockAttest = jest.mocked(attestOncePerLaunch);
 
 const PROFILE: MyProfile = {
   id: 'u1',
@@ -97,6 +100,39 @@ describe('SessionProvider', () => {
     mockGetMyProfile.mockReset();
     mockRegisterPush.mockReset();
     mockRegisterPush.mockResolvedValue('unavailable');
+    mockAttest.mockReset();
+  });
+
+  describe('device attestation', () => {
+    it('runs once an onboarded profile has loaded', async () => {
+      mockGetMyProfile.mockResolvedValue(PROFILE);
+      const { client } = fakeClient(SESSION);
+      await render(
+        <SessionProvider client={client}>
+          <Probe />
+        </SessionProvider>,
+      );
+      await waitFor(() => expect(mockAttest).toHaveBeenCalledWith(client, 'u1'));
+    });
+
+    it('does not run for a profile still onboarding, signed out, or a failed load', async () => {
+      mockGetMyProfile.mockResolvedValue({ ...PROFILE, onboarded: false });
+      const view = await render(
+        <SessionProvider client={fakeClient(SESSION).client}>
+          <Probe />
+        </SessionProvider>,
+      );
+      await waitFor(() => expect(state().profile).toBe('josie'));
+      await view.unmount();
+      mockGetMyProfile.mockRejectedValue(new TypeError('fetch failed'));
+      await render(
+        <SessionProvider client={fakeClient(SESSION).client}>
+          <Probe />
+        </SessionProvider>,
+      );
+      await waitFor(() => expect(state().error).not.toBeNull());
+      expect(mockAttest).not.toHaveBeenCalled();
+    });
   });
 
   describe('push registration', () => {

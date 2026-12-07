@@ -116,8 +116,8 @@ export default function AddDish() {
     setError(null);
     try {
       // What was entered for this dish (photo, tags, note) is merged into the pick, never dropped.
-      const { photoFailed } = await promoteWithDraft(promotable, draft);
-      announcePicksChanged({ photoFailed });
+      const { photoFailed, mergeFailed } = await promoteWithDraft(promotable, draft);
+      announcePicksChanged({ photoFailed, mergeFailed });
       done();
     } catch (e) {
       if (e instanceof ApiError && e.code === 'final_full') {

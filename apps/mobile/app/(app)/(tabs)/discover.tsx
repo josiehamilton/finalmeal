@@ -34,7 +34,9 @@ const WORLD_VIEW_MAX_ZOOM = 3;
  * A different home city mounts it afresh, at the new city.
  */
 export default function Discover() {
-  const { profile, loading } = useSession();
+  const { profile, loading, error, refreshProfile } = useSession();
+  // A failed profile load is not "no home city": say so, and let the person retry.
+  const loadError = profile === null ? error : null;
   const homeId = profile?.homeCity?.id ?? null;
   const [start, setStart] = useState<{ id: string | null; point: LatLng | null } | null>(null);
 
@@ -61,7 +63,18 @@ export default function Discover() {
   }, [homeId, loading]);
 
   if (loading || !start || start.id !== homeId) return <View style={styles.screen} />;
-  return <DiscoverScreen key={homeId ?? 'none'} home={start.point} hasHomeCity={homeId !== null} />;
+  return (
+    <DiscoverScreen
+      key={homeId ?? 'none'}
+      home={start.point}
+      hasHomeCity={homeId !== null}
+      profileError={loadError}
+      onRetryProfile={() => {
+        // A failure is stored as the session's error again; nothing more to do here.
+        refreshProfile().catch(() => {});
+      }}
+    />
+  );
 }
 
 /** Five decimals is about a metre: enough for a search point, short enough for a link. */
@@ -72,9 +85,12 @@ function coordinate(n: number): number {
 interface DiscoverScreenProps {
   home: LatLng | null;
   hasHomeCity: boolean;
+  /** Friendly copy when the profile could not be loaded (so a home city may exist). */
+  profileError: string | null;
+  onRetryProfile: () => void;
 }
 
-function DiscoverScreen({ home, hasHomeCity }: DiscoverScreenProps) {
+function DiscoverScreen({ home, hasHomeCity, profileError, onRetryProfile }: DiscoverScreenProps) {
   const router = useRouter();
   const params = useLocalSearchParams<{ placeId?: string; lat?: string; lng?: string }>();
   const d = useDiscover(home);
@@ -124,7 +140,8 @@ function DiscoverScreen({ home, hasHomeCity }: DiscoverScreenProps) {
   const worldView = !hasHomeCity && (d.region === null || d.region.zoom <= WORLD_VIEW_MAX_ZOOM);
   const loading = d.status !== 'ready' && d.status !== 'error' && d.places.length === 0 && d.dishes.length === 0;
   let mode: DiscoverSheetMode = 'picks';
-  if (d.status === 'error') mode = 'error';
+  if (profileError !== null) mode = 'error';
+  else if (d.status === 'error') mode = 'error';
   else if (worldView) mode = 'noHome';
   else if (d.status === 'ready' && d.places.length === 0 && d.dishes.length === 0) {
     mode = hasActiveFilters(d.filters) ? 'emptyFiltered' : 'empty';
@@ -186,12 +203,12 @@ function DiscoverScreen({ home, hasHomeCity }: DiscoverScreenProps) {
           dishes={d.dishes}
           truncated={d.truncated}
           loading={loading}
-          error={d.error}
+          error={profileError ?? d.error}
           onOpenList={() => setListOpen(true)}
           onOpenPick={openPick}
           onResetFilters={() => changeFilters(DEFAULT_DISCOVER_FILTERS)}
           onChooseHomeCity={() => router.push('/settings/home-city')}
-          onRetry={d.retry}
+          onRetry={profileError !== null ? onRetryProfile : d.retry}
           onLayout={sheetLayout}
         />
       )}
