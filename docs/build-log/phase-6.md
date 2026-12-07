@@ -142,3 +142,4 @@ Final review: out-of-scope (deferred): spec §4 saves row still says "only throu
 Phase 6 finished 2026-12-06: whole-branch review and its fix wave done, branch pushed. Waiting on Josie's OK to merge into main. Device checks pending an idle Mac.
 
 Merged into `main` 2026-12-07 (fast-forward 2277cda..9605170) after merging main's Overture places switch into the branch; all local checks and CI green.
+Domain swap and the SharedListHeader note spacing (marginTop dropped, title→note now 14 as on the board) done in 0c4cbcf on branch domain-finalmeal-app; Opus review approved.
