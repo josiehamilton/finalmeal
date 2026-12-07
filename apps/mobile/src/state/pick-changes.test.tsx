@@ -3,7 +3,6 @@ import {
   announcePicksChanged,
   dismissPhotoNotice,
   resetPickChanges,
-  usePhotoNotice,
   usePickNotice,
   usePicksVersion,
 } from './pick-changes';
@@ -19,14 +18,14 @@ describe('pick changes', () => {
   });
 
   it('raises the photo notice only when the photo failed, until dismissed', async () => {
-    const { result } = await renderHook(() => usePhotoNotice());
-    expect(result.current).toBe(false);
+    const { result } = await renderHook(() => usePickNotice());
+    expect(result.current).toBeNull();
     await act(async () => announcePicksChanged());
-    expect(result.current).toBe(false);
+    expect(result.current).toBeNull();
     await act(async () => announcePicksChanged({ photoFailed: true }));
-    expect(result.current).toBe(true);
+    expect(result.current).toBe('photo');
     await act(async () => dismissPhotoNotice());
-    expect(result.current).toBe(false);
+    expect(result.current).toBeNull();
   });
 
   it('raises the merge notice when the tags and note failed, and it wins over the photo notice', async () => {

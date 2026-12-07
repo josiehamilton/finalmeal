@@ -42,10 +42,18 @@ describe('attestOncePerLaunch', () => {
     expect(mockAttest).not.toHaveBeenCalled();
   });
 
-  it('swallows a rejection and a synchronous throw', async () => {
-    mockAttest.mockRejectedValueOnce(new Error('offline'));
-    expect(() => attestOncePerLaunch(client, 'u1')).not.toThrow();
-    await Promise.resolve();
+  it('swallows a rejection (no unhandled rejection) and a synchronous throw', async () => {
+    const unhandled = jest.fn();
+    process.on('unhandledRejection', unhandled);
+    try {
+      mockAttest.mockRejectedValueOnce(new Error('offline'));
+      expect(() => attestOncePerLaunch(client, 'u1')).not.toThrow();
+      await new Promise((resolve) => setImmediate(resolve));
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(unhandled).not.toHaveBeenCalled();
+    } finally {
+      process.off('unhandledRejection', unhandled);
+    }
     mockAttest.mockImplementationOnce(() => {
       throw new Error('boom');
     });

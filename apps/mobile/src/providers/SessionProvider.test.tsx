@@ -115,15 +115,26 @@ describe('SessionProvider', () => {
       await waitFor(() => expect(mockAttest).toHaveBeenCalledWith(client, 'u1'));
     });
 
-    it('does not run for a profile still onboarding, signed out, or a failed load', async () => {
+    it('does not run while onboarding, signed out, or after a failed load', async () => {
+      // Push registration runs right after a profile loads, so it proves the load finished.
       mockGetMyProfile.mockResolvedValue({ ...PROFILE, onboarded: false });
       const view = await render(
         <SessionProvider client={fakeClient(SESSION).client}>
           <Probe />
         </SessionProvider>,
       );
-      await waitFor(() => expect(state().profile).toBe('josie'));
+      await waitFor(() => expect(mockRegisterPush).toHaveBeenCalled());
+      expect(state().profile).toBe('josie');
+      expect(mockAttest).not.toHaveBeenCalled();
       await view.unmount();
+      const signedOut = await render(
+        <SessionProvider client={fakeClient(null).client}>
+          <Probe />
+        </SessionProvider>,
+      );
+      await waitFor(() => expect(state().loading).toBe(false));
+      expect(state().session).toBe(false);
+      await signedOut.unmount();
       mockGetMyProfile.mockRejectedValue(new TypeError('fetch failed'));
       await render(
         <SessionProvider client={fakeClient(SESSION).client}>
@@ -132,6 +143,24 @@ describe('SessionProvider', () => {
       );
       await waitFor(() => expect(state().error).not.toBeNull());
       expect(mockAttest).not.toHaveBeenCalled();
+    });
+
+    it('runs when onboarding finishes in this launch, once', async () => {
+      mockGetMyProfile.mockResolvedValue({ ...PROFILE, onboarded: false });
+      const { client } = fakeClient(SESSION);
+      await render(
+        <SessionProvider client={client}>
+          <Probe />
+        </SessionProvider>,
+      );
+      await waitFor(() => expect(mockRegisterPush).toHaveBeenCalled());
+      expect(mockAttest).not.toHaveBeenCalled();
+      mockGetMyProfile.mockResolvedValue({ ...PROFILE, onboarded: true });
+      await fireEvent.press(screen.getByTestId('refresh'));
+      await waitFor(() => expect(mockAttest).toHaveBeenCalledWith(client, 'u1'));
+      await fireEvent.press(screen.getByTestId('refresh'));
+      await waitFor(() => expect(mockGetMyProfile).toHaveBeenCalledTimes(3));
+      expect(mockAttest).toHaveBeenCalledTimes(1);
     });
   });
 

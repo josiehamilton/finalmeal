@@ -5,7 +5,7 @@ import Swap from '../../app/(app)/add/swap';
 import { preparePickPhoto } from '../lib/prepare-pick-photo';
 import { PLACE, RAMEN, withDraft } from '../test-support/add-dish';
 import { makeFinals, makePick } from '../test-support/picks';
-import { resetPickChanges, usePhotoNotice } from '../state/pick-changes';
+import { resetPickChanges, usePickNotice } from '../state/pick-changes';
 
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), dismissTo: jest.fn() };
 let mockParams: Record<string, string> = {};
@@ -154,7 +154,7 @@ describe('Swap', () => {
 
   describe('the saved-without-photo notice', () => {
     function Notice() {
-      return <Text testID="notice">{String(usePhotoNotice())}</Text>;
+      return <Text testID="notice">{String(usePickNotice())}</Text>;
     }
     const withNotice = (draft: Parameters<typeof withDraft>[1]) => (
       <>
@@ -173,9 +173,9 @@ describe('Swap', () => {
       jest.mocked(preparePickPhoto).mockResolvedValue(new ArrayBuffer(8));
       await render(withNotice({ ...READY, photoUri: 'file:///a.jpg' }));
       await settle();
-      expect(screen.getByTestId('notice')).toHaveTextContent('false');
+      expect(screen.getByTestId('notice')).toHaveTextContent('null');
       await replaceDish1();
-      expect(screen.getByTestId('notice')).toHaveTextContent('true');
+      expect(screen.getByTestId('notice')).toHaveTextContent('photo');
       expect(mockRouter.dismissTo).toHaveBeenCalledWith('/(app)/you');
     });
 
@@ -184,14 +184,14 @@ describe('Swap', () => {
       await render(withNotice({ ...READY, photoUri: 'file:///a.jpg' }));
       await settle();
       await replaceDish1();
-      expect(screen.getByTestId('notice')).toHaveTextContent('true');
+      expect(screen.getByTestId('notice')).toHaveTextContent('photo');
     });
 
     it('is not raised when the photo went up', async () => {
       await render(withNotice(READY));
       await settle();
       await replaceDish1();
-      expect(screen.getByTestId('notice')).toHaveTextContent('false');
+      expect(screen.getByTestId('notice')).toHaveTextContent('null');
     });
   });
 
@@ -336,7 +336,7 @@ describe('Swap', () => {
         .mockRejectedValueOnce(new ApiError('timed out', 'timeout'))
         .mockResolvedValueOnce(makePick({ slot: 4 }));
       function Notice() {
-        return <Text testID="notice">{String(usePhotoNotice())}</Text>;
+        return <Text testID="notice">{String(usePickNotice())}</Text>;
       }
       await render(
         <>
@@ -348,7 +348,7 @@ describe('Swap', () => {
       await replaceDish4();
       await fireEvent.press(screen.getByRole('button', { name: 'Make it a Final Meal instead' }));
       await settle();
-      expect(screen.getByTestId('notice')).toHaveTextContent('true');
+      expect(screen.getByTestId('notice')).toHaveTextContent('photo');
       expect(mockUpdate).toHaveBeenCalledTimes(2);
       expect(mockRouter.dismissTo).toHaveBeenCalledWith('/(app)/you');
     });
@@ -452,7 +452,7 @@ describe('Swap', () => {
         .mockRejectedValueOnce(new ApiError('timed out', 'timeout'))
         .mockResolvedValueOnce(makePick({ slot: 2 }));
       function Notice() {
-        return <Text testID="notice">{String(usePhotoNotice())}</Text>;
+        return <Text testID="notice">{String(usePickNotice())}</Text>;
       }
       await render(
         <>
@@ -483,7 +483,7 @@ describe('Swap', () => {
         personalTags: ['Date night'],
         note: 'The broth.',
       });
-      expect(screen.getByTestId('notice')).toHaveTextContent('true');
+      expect(screen.getByTestId('notice')).toHaveTextContent('photo');
       expect(mockRouter.dismissTo).toHaveBeenCalledWith('/(app)/you');
     });
 

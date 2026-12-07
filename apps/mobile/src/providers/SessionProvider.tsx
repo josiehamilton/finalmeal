@@ -137,8 +137,6 @@ export function SessionProvider({ client, children }: SessionProviderProps) {
       loadProfile(userId)
         .then((profile) => {
           if (profile && !cancelled && active) void registerForPushIfAvailable(active);
-          // Tell the server this device exists once the profile row does (it needs one).
-          if (profile?.onboarded && !cancelled && active) attestOncePerLaunch(active, userId);
         })
         .catch(() => {});
     })();
@@ -146,6 +144,15 @@ export function SessionProvider({ client, children }: SessionProviderProps) {
       cancelled = true;
     };
   }, [userId, loadProfile]);
+
+  // Tell the server this device exists once the person is onboarded: on the first load, or when
+  // they finish onboarding in this launch. The module's per-launch Set keeps it to one call.
+  const onboardedUserId =
+    result && userId && result.userId === userId && result.profile?.onboarded ? userId : null;
+  useEffect(() => {
+    const active = clientRef.current;
+    if (onboardedUserId && active) attestOncePerLaunch(active, onboardedUserId);
+  }, [onboardedUserId]);
 
   const refreshProfile = useCallback(async () => {
     const active = clientRef.current;

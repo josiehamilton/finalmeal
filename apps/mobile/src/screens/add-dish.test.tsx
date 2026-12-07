@@ -20,7 +20,7 @@ import { preparePickPhoto } from '../lib/prepare-pick-photo';
 import { pickPhoto } from '../lib/pick-photo';
 import { PLACE, RAMEN, VEGAN, readDraft, withDraft } from '../test-support/add-dish';
 import { PhotoNotice } from '../components/PhotoNotice';
-import { resetPickChanges, usePhotoNotice } from '../state/pick-changes';
+import { resetPickChanges, usePickNotice } from '../state/pick-changes';
 
 const mockModalSetOptions = jest.fn();
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), dismissTo: jest.fn() };
@@ -357,7 +357,7 @@ describe('Add a dish form', () => {
 
     describe('what the person entered is kept when they promote', () => {
       function Notice() {
-        return <Text testID="notice">{String(usePhotoNotice())}</Text>;
+        return <Text testID="notice">{String(usePickNotice())}</Text>;
       }
       const entered = {
         ...READY,
@@ -395,7 +395,7 @@ describe('Add a dish form', () => {
           note: 'The broth.',
           photo: expect.any(ArrayBuffer),
         });
-        expect(screen.getByTestId('notice')).toHaveTextContent('false');
+        expect(screen.getByTestId('notice')).toHaveTextContent('null');
         expect(mockRouter.dismissTo).toHaveBeenCalledWith('/(app)/you');
       });
 
@@ -418,7 +418,7 @@ describe('Add a dish form', () => {
           .mockRejectedValueOnce(new ApiError('timed out', 'timeout'))
           .mockResolvedValueOnce(pickAt('final', 3));
         await promoteFrom(pickAt('honorable', null, 'pk9'));
-        expect(screen.getByTestId('notice')).toHaveTextContent('true');
+        expect(screen.getByTestId('notice')).toHaveTextContent('photo');
         expect(mockUpdate).toHaveBeenCalledTimes(2);
         expect(mockUpdate.mock.calls[1]![2]).toEqual({
           tagIds: ['t1'],
@@ -432,7 +432,7 @@ describe('Add a dish form', () => {
         mockUpdate.mockRejectedValue(new ApiError('offline', 'network'));
         // The pick already has a photo, so only tags and note are merged.
         await promoteFrom({ ...pickAt('honorable', null, 'pk9'), photoUrl: 'https://x/old.jpg' });
-        expect(screen.getByTestId('notice')).toHaveTextContent('true');
+        expect(screen.getByTestId('notice')).toHaveTextContent('merge');
         expect(mockRouter.dismissTo).toHaveBeenCalledWith('/(app)/you');
         await render(<PhotoNotice />);
         expect(
@@ -445,7 +445,7 @@ describe('Add a dish form', () => {
       it('shows the notice when the photo cannot be prepared', async () => {
         jest.mocked(preparePickPhoto).mockRejectedValue(new Error('resize failed'));
         await promoteFrom(pickAt('honorable', null, 'pk9'));
-        expect(screen.getByTestId('notice')).toHaveTextContent('true');
+        expect(screen.getByTestId('notice')).toHaveTextContent('photo');
         expect(mockRouter.dismissTo).toHaveBeenCalledWith('/(app)/you');
       });
     });
@@ -453,7 +453,7 @@ describe('Add a dish form', () => {
 
   describe('saving', () => {
     function Notice() {
-      return <Text testID="notice">{String(usePhotoNotice())}</Text>;
+      return <Text testID="notice">{String(usePickNotice())}</Text>;
     }
     const withNotice = (draft: Parameters<typeof withDraft>[1]) => (
       <>
@@ -481,10 +481,10 @@ describe('Add a dish form', () => {
       jest.mocked(preparePickPhoto).mockResolvedValue(new ArrayBuffer(8));
       await render(withNotice({ ...READY, photoUri: 'file:///a.jpg' }));
       await settle();
-      expect(screen.getByTestId('notice')).toHaveTextContent('false');
+      expect(screen.getByTestId('notice')).toHaveTextContent('null');
       await fireEvent.press(cta('Add to Final Meal'));
       await settle();
-      expect(screen.getByTestId('notice')).toHaveTextContent('true');
+      expect(screen.getByTestId('notice')).toHaveTextContent('photo');
       expect(mockRouter.dismissTo).toHaveBeenCalledWith('/(app)/you');
     });
 
@@ -496,7 +496,7 @@ describe('Add a dish form', () => {
       await settle();
       expect(mockAddPick).toHaveBeenCalledTimes(1);
       expect(mockAddPick.mock.calls[0]![1].photo).toBeUndefined();
-      expect(screen.getByTestId('notice')).toHaveTextContent('true');
+      expect(screen.getByTestId('notice')).toHaveTextContent('photo');
       expect(mockRouter.dismissTo).toHaveBeenCalledWith('/(app)/you');
     });
 
@@ -505,7 +505,7 @@ describe('Add a dish form', () => {
       await settle();
       await fireEvent.press(cta('Add to Final Meal'));
       await settle();
-      expect(screen.getByTestId('notice')).toHaveTextContent('false');
+      expect(screen.getByTestId('notice')).toHaveTextContent('null');
     });
 
     it('counts a duplicate after a lost connection as saved, instead of showing an error', async () => {
@@ -541,8 +541,8 @@ describe('Add a dish form', () => {
     });
 
     it.each([
-      ['has no photo', null, 'true'],
-      ['already has its photo', 'https://x/p.jpg', 'false'],
+      ['has no photo', null, 'photo'],
+      ['already has its photo', 'https://x/p.jpg', 'null'],
     ])(
       'after a lost connection, a saved pick that %s decides whether the photo notice shows',
       async (_n, photoUrl, expected) => {

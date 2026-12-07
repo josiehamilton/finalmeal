@@ -59,8 +59,3 @@ export function usePicksVersion(): number {
 export function usePickNotice(): 'photo' | 'merge' | null {
   return useSyncExternalStore(subscribe, () => notice);
 }
-
-/** True while any such banner is waiting. */
-export function usePhotoNotice(): boolean {
-  return usePickNotice() !== null;
-}
