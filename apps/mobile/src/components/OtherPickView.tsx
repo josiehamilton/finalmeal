@@ -10,6 +10,8 @@ import { fontFamily } from '../lib/fonts';
 import { useSave } from '../state/save';
 import { Avatar } from './Avatar';
 import { Icon } from './Icon';
+import { MoreOptionsButton } from './MoreOptionsButton';
+import type { ReportOption } from './MoreOptionsButton';
 import { PickersRow } from './PickersRow';
 import { SaveButton } from './SaveButton';
 import { SkullMark } from './SkullMark';
@@ -29,6 +31,11 @@ export function OtherPickView({ detail }: { detail: PickDetail }) {
   const [mapError, setMapError] = useState<string | null>(null);
   const isFinal = pick.tier === 'final' && pick.slot !== null;
   const error = mapError ?? save.error;
+  const reports: ReportOption[] = [{ label: 'Report this pick', type: 'pick', id: pick.id }];
+  // Only a spot someone typed in can be reported; Overture places are not anyone's to answer for.
+  if (pick.place.source === 'custom') {
+    reports.push({ label: 'Report this spot', type: 'place', id: pick.place.id });
+  }
 
   function directions() {
     setMapError(null);
@@ -128,20 +135,23 @@ export function OtherPickView({ detail }: { detail: PickDetail }) {
           >
             <Icon name="back" size={21} color={colors.bone} />
           </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Save"
-            accessibilityState={{ selected: save.saved, busy: save.busy }}
-            onPress={() => void save.toggle()}
-            style={styles.circle}
-          >
-            <Icon
-              name="bookmark"
-              size={21}
-              color={save.saved ? colors.emberGlow : colors.bone}
-              fill={save.saved ? colors.emberGlow : 'none'}
-            />
-          </Pressable>
+          <View pointerEvents="box-none" style={styles.barRight}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Save"
+              accessibilityState={{ selected: save.saved, busy: save.busy }}
+              onPress={() => void save.toggle()}
+              style={styles.circle}
+            >
+              <Icon
+                name="bookmark"
+                size={21}
+                color={save.saved ? colors.emberGlow : colors.bone}
+                fill={save.saved ? colors.emberGlow : 'none'}
+              />
+            </Pressable>
+            <MoreOptionsButton reports={reports} owner={{ id: owner.id, username: owner.username }} overlay />
+          </View>
         </View>
       </SafeAreaView>
     </View>
@@ -155,6 +165,7 @@ const styles = StyleSheet.create({
   placeholder: { backgroundColor: colors.ashRaised, alignItems: 'center', justifyContent: 'center' },
   bar: { position: 'absolute', top: 0, left: 0, right: 0 },
   barRow: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 12, paddingTop: 4 },
+  barRight: { flexDirection: 'row', gap: 8 },
   circle: {
     width: 44,
     height: 44,

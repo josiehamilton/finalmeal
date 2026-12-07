@@ -136,6 +136,18 @@ const GLYPHS = {
       <Path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" />
     </>
   ),
+  flag: (
+    <>
+      <Path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" />
+      <Path d="M4 22v-7" />
+    </>
+  ),
+  block: (
+    <>
+      <Circle cx={12} cy={12} r={10} />
+      <Path d="m4.93 4.93 14.14 14.14" />
+    </>
+  ),
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof GLYPHS;

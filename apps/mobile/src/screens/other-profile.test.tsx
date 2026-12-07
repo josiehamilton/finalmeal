@@ -118,14 +118,13 @@ describe('Other profile', () => {
     expect(mockGetProfilePicks).toHaveBeenCalledWith({ fake: 'client' }, 'u4');
   });
 
-  it('has no empty seats, no Share and no More options before their phases', async () => {
+  it('has no empty seats and no Share', async () => {
     await render(<OtherProfile />);
     await screen.findByText('Plain Biryani');
     expect(screen.queryByText('Add a dish')).toBeNull();
     expect(screen.queryByTestId('seat-4')).toBeNull();
     expect(screen.queryByText('Share')).toBeNull();
     expect(screen.queryByText('Share these')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'More options' })).toBeNull();
   });
 
   it('never offers Share these or Share a list on someone else’s profile, even with a chip chosen', async () => {

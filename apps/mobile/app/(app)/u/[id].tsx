@@ -18,6 +18,7 @@ import { colors } from '@finalmeal/ui-tokens';
 import { FilterChips, chipKey } from '../../../src/components/FilterChips';
 import { FinalMealList } from '../../../src/components/FinalMealList';
 import { HonorableList } from '../../../src/components/HonorableList';
+import { MoreOptionsButton } from '../../../src/components/MoreOptionsButton';
 import { OtherProfileHeader } from '../../../src/components/OtherProfileHeader';
 import { ProfileMapPanel } from '../../../src/components/ProfileMapPanel';
 import { PrimaryButton } from '../../../src/components/PrimaryButton';
@@ -306,7 +307,18 @@ export default function OtherProfile() {
   const loadFailed = view === null && error !== null;
   return (
     <SafeAreaView edges={['top']} style={styles.screen}>
-      <ScreenHeader title={view ? `@${view.username}` : ''} onBack={() => router.back()} />
+      <ScreenHeader
+        title={view ? `@${view.username}` : ''}
+        onBack={() => router.back()}
+        right={
+          view ? (
+            <MoreOptionsButton
+              reports={[{ label: `Report @${view.username}`, type: 'profile', id: view.id }]}
+              owner={{ id: view.id, username: view.username }}
+            />
+          ) : undefined
+        }
+      />
       {view === undefined ? (
         <View style={styles.center}>
           <ActivityIndicator testID="profile-loading" color={colors.emberGlow} />

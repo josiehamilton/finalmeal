@@ -16,6 +16,7 @@ import type { Pick, SharedListPick, SharedListView } from '@finalmeal/api';
 import { firstName, groupPicksByPlace, listUrl, slugFromPath } from '@finalmeal/core';
 import { colors } from '@finalmeal/ui-tokens';
 import { Icon } from '../../../src/components/Icon';
+import { MoreOptionsButton } from '../../../src/components/MoreOptionsButton';
 import { PrimaryButton } from '../../../src/components/PrimaryButton';
 import { RestaurantGroup } from '../../../src/components/RestaurantGroup';
 import { ScreenHeader } from '../../../src/components/ScreenHeader';
@@ -396,15 +397,25 @@ export default function SharedList() {
         title=""
         onBack={goBack}
         right={
-          list && !(list.viewerIsOwner && !list.isActive) ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Share this list"
-              onPress={share}
-              hitSlop={8}
-            >
-              <Icon name="share" size={21} color={colors.bone} />
-            </Pressable>
+          list ? (
+            <View style={styles.headerRight}>
+              {!(list.viewerIsOwner && !list.isActive) ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Share this list"
+                  onPress={share}
+                  hitSlop={8}
+                >
+                  <Icon name="share" size={21} color={colors.bone} />
+                </Pressable>
+              ) : null}
+              {list.viewerIsOwner ? null : (
+                <MoreOptionsButton
+                  reports={[{ label: 'Report this list', type: 'list', id: list.id }]}
+                  owner={{ id: list.owner.id, username: list.owner.username }}
+                />
+              )}
+            </View>
           ) : undefined
         }
       />
@@ -422,6 +433,7 @@ const styles = StyleSheet.create({
     gap: 16,
     paddingHorizontal: 32,
   },
+  headerRight: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   problem: { fontFamily: fontFamily.uiMedium, fontSize: 15, color: colors.bone },
   unavailable: {
     fontFamily: fontFamily.serifItalic,
