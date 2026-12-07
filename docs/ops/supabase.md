@@ -99,6 +99,7 @@ All installed into the `extensions` schema by `20261026233813_extensions_and_typ
 | `pg_trgm` | Fuzzy search on place and dish names |
 | `unaccent` | Removing accents when normalising dish names |
 | `citext` | Case-insensitive usernames and list slugs |
+| `pg_cron` (schema `pg_catalog`, created by `20261207110000_trust_levels.sql`) | The hourly `refresh-trust-levels` job. On a hosted project it must be enabled for the project (Database, Extensions) before this migration runs. |
 
 `pgtap` (database tests) is created inside the test files, not in a migration.
 
@@ -263,6 +264,18 @@ Migrations: `20261207100000_blocks.sql` and `20261207100100_block_user_clears_fo
 - **`public.get_blocked_accounts()`** (stable, `authenticated` only): `id, username, display_name, avatar_path, blocked_at` for the people the caller blocked, newest first.
 - **API:** `blockUser`, `unblockUser`, `getBlockedAccounts` in `packages/api/src/blocks.ts`; the new error code `cannot_block_self`.
 - **Tests that insert into `blocks`** as the superuser (most pgTAP files) are unaffected; web e2e uses `blockUser` through `apps/web/e2e/support/accounts.ts`.
+
+### Trust levels and attestation
+
+Migration `20261207110000_trust_levels.sql`; tests: `supabase/tests/database/trust.test.sql`, `scripts/attestation.test.mjs`, `packages/api/src/trust.test.ts`, `packages/api/src/trust.integration.test.ts`, and the seed assertions in `seed.test.sql`.
+
+- **`trust_events`** (RLS on, no policies, all privileges revoked from clients): `from_level`, `to_level`, `reason` (`rule`, `reports`, `moderator`), `note`.
+- **Internal functions** (execute revoked from clients): `_trust_rule_met(uuid)` (the spec §4 rule, ignoring the current level), `_evaluate_trust(uuid)` (promotes `new` to `trusted` with a `rule` event; never touches `trusted` or `flagged`), `_set_trust(uuid, trust_level, reason, note)` (writes the level and an event when it changes; moving to `new` re-evaluates at once). Task 4's report rule and the moderation functions use `_set_trust`.
+- **Triggers** (re-check only a `new` profile): `picks_evaluate_trust` (after insert on `picks`), `profiles_evaluate_trust` (after update of `bio`, `avatar_path`), `device_attestations_evaluate_trust` (after insert).
+- **`refresh_trust_levels()`** (`service_role` only): evaluates every `new` profile at least 3 days old and returns how many were promoted. Scheduled with `cron.schedule('refresh-trust-levels', '17 * * * *', ...)`. If a hosted project cannot run `pg_cron`, call it from `pnpm mod -- trust-refresh` or any scheduler instead.
+- **`record_attestation(p_user_id, p_platform, p_result)`** (`service_role` only): `invalid_attestation` unless the platform is `ios`/`android` and the result `passed`/`failed`/`unsupported`; `attest_limit` after 10 rows in 24 hours; a repeat `passed` for the platform in 24 hours returns `passed` without a new row.
+- **`search_people`** now hides a `flagged` person except from people who actively follow them (same columns and grants as before).
+- **Seed:** Sam is 10 days old and stays `new`; each trusted person has one `passed` `ios` attestation.
 
 ### Profile writes
 
@@ -454,8 +467,11 @@ Migrations (policies): `20261027052235_avatars_storage.sql` and `20261027210100_
 - **If the function is not served** (a stack started before `supabase/functions` existed does not mount it): `pnpm db:stop && pnpm db:start`, or run `pnpm exec supabase functions serve`.
 - **Phase 8:** the Expo sender, and a schedule that calls the function (cron or a database webhook); see `docs/known-gaps.md`.
 
+- **`attest-device`** (`supabase/functions/attest-device/index.ts`, shared code `_shared/attestation.ts`; `[functions.attest-device] verify_jwt = true`). POST with the person's own token and `{ platform: 'ios' | 'android', token?: string | null }`. It reads the user with `GET /auth/v1/user`, asks the verifier, and calls `record_attestation` with the service key. Replies `200 { result }`, `400 { error: 'invalid_attestation' }`, `401 { error: 'unauthorized' }` or `429 { error: 'attest_limit' }`. Verifiers (`verifierFromEnv`): unset gives `dev` (always `passed`) on a local stack and `none` (always `unsupported`) elsewhere; `none` gives none; `dev` on a hosted stack gives none with a one-time warning. Real App Attest and Play Integrity checks arrive in Phase 8. API: `attestDevice` in `packages/api/src/trust.ts`. If the function is not served, run `pnpm exec supabase functions serve`.
+
 ### Secrets (names only)
 
+- `ATTESTATION_VERIFIER`: which verifier `attest-device` uses: `dev` (the default on a local stack; refused on a hosted project) or `none` (the default on a hosted project). Not set locally.
 - `PUSH_SENDER`: which sender `push-dispatch` uses: `log` (default, also used when unset), `noop`. Not set locally. Phase 8 adds `expo`.
 - `GEOCODER`: which geocoder `geocode-places` uses: `mock` (the default on a local stack, and the only thing allowed there besides `none`), `none` (the default on a hosted project, and what `mock` becomes there), `geoapify`. Not set locally. Set it in production only once Josie has chosen a provider (see "Before the first production push").
 - `GEOAPIFY_API_KEY`: the Geoapify API key, read by the `geoapify` geocoder only. Never committed, never logged.

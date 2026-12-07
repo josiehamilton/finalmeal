@@ -54,7 +54,7 @@ Feed ads + paid ad removal (pricing decided after the cost model), story-image s
  Both ─▶ MapLibre ─▶ map tiles                    Storage (photos, image resizing)
                                                   Realtime (activity)
                                                   Edge Functions (attestation, push,
-                                                  link previews, trust jobs)
+                                                  link previews; trust is a pg_cron SQL job)
                                                         ▲
                          Overture Maps places ──────────┘ monthly import job
 ```
@@ -104,7 +104,8 @@ All tables use UUID primary keys and `created_at`/`updated_at` timestamps. Row-l
 | `push_outbox` | `user_id`, `activity_id`, `title`, `body`, `data`, `status` (`pending`/`sending`/`sent`/`failed`/`skipped`; skipped = no longer wanted when it came up), `sender`, `attempts`, `sent_at` | queued pushes, filled when an activity is committed; a sender function delivers them (log-only until Phase 8); no client access |
 | `follow_push_log` | `actor_id`, `user_id`, `last_pushed_at` | remembers the last "started following you" push so a re-follow within 24 hours does not push again; no client access |
 | `save_push_log` | `actor_id`, `pick_id`, `last_pushed_at` | remembers the last "saved your pick" push so save, unsave, save again does not push the owner twice in 24 hours; no client access |
-| `device_attestations` | `user_id`, `platform`, `result`, `checked_at` | feeds trust |
+| `device_attestations` | `user_id`, `platform`, `result`, `checked_at` | feeds trust; written only by the `attest-device` Edge Function (service role), at most 10 rows per person per 24 hours |
+| `trust_events` | `user_id`, `from_level`, `to_level`, `reason` (`rule`/`reports`/`moderator`), `note`, `created_at` | log of every trust level change; no client can read it |
 | `reports` | `reporter_id`, `target_type` (`pick`/`profile`/`list`/`place`), `target_id`, `reason`, `status` | |
 
 **Derived data:**
@@ -115,7 +116,9 @@ All tables use UUID primary keys and `created_at`/`updated_at` timestamps. Row-l
 **Trust levels:**
 
 - New accounts start `new`.
-- They become `trusted` when all of these hold: account age ≥ 3 days, a profile photo or bio, at least 2 picks at 2 different places, attestation passed (on mobile), and not flagged.
+- **When it is evaluated:** a `new` account is re-checked straight away by triggers when it adds a pick, changes its bio or photo, or gets an attestation row, and once an hour by the `refresh-trust-levels` `pg_cron` job (`refresh_trust_levels()`), which is what lets "3 days old" pass on its own. Each promotion writes a `trust_events` row.
+- **Sticky:** a `trusted` account stays trusted (even if it later removes picks) unless it is flagged. A flagged account is never promoted by a trigger or the sweep; unflagging returns it to `new` and re-evaluates it at once.
+- They become `trusted` when all of these hold: account age ≥ 3 days, a profile photo or bio, at least 2 picks at 2 different places, attestation passed (on mobile; one `passed` `device_attestations` row), and not flagged.
 - `flagged` is set by reports or pattern checks. Flagged accounts are excluded from counts and can be asked for step-up phone verification.
 - A brand-new account's picks still show on its own profile, in its shared lists and in its followers' feeds. They just don't move counts, Nearby or trending.
 
@@ -210,7 +213,7 @@ Decided by Josie on 2026-10-27.
 - **`supabase start`** runs Postgres (PostGIS, pg_trgm), Auth, Storage, Realtime, Edge Functions, Studio, and a local inbox (Inbucket/Mailpit) that catches sign-in code emails.
 - **`pnpm dev`** runs Next.js (`localhost:3000`) and Expo (development build on the iOS Simulator).
 - **Seed data** covers the canvas cast (Josie, Mike, Ari, Alli, Dev, Sam), their dishes and places (Marutama, Kin Kao, Miku, Skewers, …), sample shared lists, and the Vancouver places extract.
-- **Locally,** sign-in uses email codes only. Apple and Google sign-in, push notifications and attestation are switched on once the developer accounts exist. Until then a dev flag treats attestation as passed.
+- **Locally,** sign-in uses email codes only. Apple and Google sign-in, push notifications and attestation are switched on once the developer accounts exist. Until then the `attest-device` Edge Function's verifier (secret `ATTESTATION_VERIFIER`) is `dev` on a local stack, which passes every device, and `none` on a hosted project, which answers `unsupported` so nobody is trusted by a fake check; `dev` is refused on a hosted project.
 - **Environment files:** `.env.example` is committed; real `.env` files never are.
 
 ## 9. Cloud path and starting costs

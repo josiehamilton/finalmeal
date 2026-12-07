@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(34);
+select plan(36);
 
 -- Counts
 select is((select count(*)::int from public.profiles), 7, '7 profiles (Priya joined)');
@@ -160,6 +160,10 @@ select is((select trust_level::text from public.profiles where username = 'samok
   'sam is a new user');
 select is((select count(*)::int from public.profiles where trust_level = 'trusted'), 6,
   'the other six are trusted');
+select ok((select created_at <= now() - interval '10 days' + interval '1 hour' from public.profiles where username = 'samokafor'),
+  'sam is about 10 days old');
+select is((select count(*)::int from public.device_attestations a join public.profiles p on p.id = a.user_id
+  where p.trust_level = 'trusted' and a.result = 'passed'), 6, 'each trusted person has a passed attestation');
 select is((select visibility::text from public.profiles where username = 'priyashah'), 'private',
   'priya is private');
 

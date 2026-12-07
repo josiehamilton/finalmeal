@@ -86,6 +86,13 @@ select
 from seed_people sp
 join public.cities c on c.geoname_id = sp.home_geoname_id;
 
+-- Trust: Sam is the one new account and stays new (one pick, no bio, no photo, no attestation),
+-- though he is old enough. Every trusted person has one passed device check.
+update public.profiles set created_at = now() - interval '10 days'
+where id = '00000000-0000-4000-8000-000000000006';
+insert into public.device_attestations (user_id, platform, result)
+select id, 'ios', 'passed' from seed_people where trust = 'trusted';
+
 -- ---------------------------------------------------------------- places
 insert into public.places (source, name, area, city, region, country, location)
 select

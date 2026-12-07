@@ -410,6 +410,10 @@ verify_jwt = true
 [functions.geocode-places]
 verify_jwt = true
 
+# Records a silent device check for the signed-in person (the caller's own token).
+[functions.attest-device]
+verify_jwt = true
+
 [analytics]
 enabled = true
 port = 54327

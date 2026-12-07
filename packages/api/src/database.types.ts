@@ -1018,6 +1018,45 @@ export type Database = {
           },
         ];
       };
+      trust_events: {
+        Row: {
+          created_at: string;
+          from_level: Database['public']['Enums']['trust_level'];
+          id: string;
+          note: string | null;
+          reason: string;
+          to_level: Database['public']['Enums']['trust_level'];
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          from_level: Database['public']['Enums']['trust_level'];
+          id?: string;
+          note?: string | null;
+          reason: string;
+          to_level: Database['public']['Enums']['trust_level'];
+          user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          from_level?: Database['public']['Enums']['trust_level'];
+          id?: string;
+          note?: string | null;
+          reason?: string;
+          to_level?: Database['public']['Enums']['trust_level'];
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'trust_events_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
     };
     Views: {
       dish_stats: {
@@ -1112,6 +1151,10 @@ export type Database = {
           tier: Database['public']['Enums']['pick_tier'];
           viewer_follows: boolean;
         }[];
+      };
+      _evaluate_trust: {
+        Args: { p_user: string };
+        Returns: Database['public']['Enums']['trust_level'];
       };
       _feed_card: {
         Args: { p_pick_id: string; p_viewer: string };
@@ -1211,6 +1254,16 @@ export type Database = {
         Args: { p_personal_tags: string[]; p_pick_id: string; p_tag_ids: string[] };
         Returns: undefined;
       };
+      _set_trust: {
+        Args: {
+          p_level: Database['public']['Enums']['trust_level'];
+          p_note?: string;
+          p_reason: string;
+          p_user: string;
+        };
+        Returns: undefined;
+      };
+      _trust_rule_met: { Args: { p_user: string }; Returns: boolean };
       _visible_list: {
         Args: { p_slug: string; p_viewer: string };
         Returns: {
@@ -1955,6 +2008,11 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      record_attestation: {
+        Args: { p_platform: string; p_result: string; p_user_id: string };
+        Returns: string;
+      };
+      refresh_trust_levels: { Args: Record<PropertyKey, never>; Returns: number };
       register_push_token: { Args: { p_platform: string; p_token: string }; Returns: undefined };
       remove_pick: { Args: { p_pick_id: string }; Returns: undefined };
       respond_follow_request: {
