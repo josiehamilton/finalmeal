@@ -1227,7 +1227,6 @@ export type Database = {
           tier: Database['public']['Enums']['pick_tier'];
         }[];
       };
-      _folder_object_count: { Args: { p_bucket: string; p_uid: string }; Returns: number };
       _is_blocked: { Args: { a: string; b: string }; Returns: boolean };
       _list_counts: {
         Args: { p_filter: Json; p_owner: string };

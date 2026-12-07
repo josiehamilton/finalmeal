@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(48);
+select plan(56);
 
 -- Abuse limits, push throttles and quiet flagged accounts (Phase 7, Task 5). Runs on the dev seed:
 -- Josie ...0001, Mike ...0002, Sam ...0006, Priya ...0007 (private; Sam has a pending request).
@@ -59,6 +59,16 @@ select has_table('public', 'list_save_push_log', 'list_save_push_log exists');
 select ok(not has_table_privilege('authenticated', 'public.list_save_push_log', 'select'),
   'clients cannot read list_save_push_log');
 
+select hasnt_function('public', '_folder_object_count', 'the leaky public count helper is gone');
+select has_function('private', 'my_folder_object_count', array['text'], 'private.my_folder_object_count(bucket) exists');
+select ok(has_function_privilege('authenticated', 'private.my_folder_object_count(text)', 'execute'),
+  'signed-in people can run it (the policies need it)');
+select ok(not has_function_privilege('anon', 'private.my_folder_object_count(text)', 'execute'),
+  'anon cannot');
+select is((select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+  where n.nspname = 'public' and p.proname like '%folder%count%'), 0,
+  'no public function counts a folder for a given person');
+
 -- ===== Dish limit: 50 new dishes per 24 hours =====
 set local role authenticated;
 select public.test_login((select a from u));
@@ -103,6 +113,9 @@ select lives_ok($$ select public.add_pick((select id from pl), null, 'Tag Dish T
 select lives_ok($$ select public.add_pick((select id from pl), null, 'Tag Dish Three', 'honorable',
   null, (select ids[1:2] || ids[1:2] from gt), array['A','a',' a ','b','c','d','e','f','g','h','i','j','j']) $$,
   'repeats and case variants are de-duplicated before counting');
+select lives_ok($$ select public.add_pick((select id from pl), null, 'Tag Dish Four', 'honorable',
+  null, '{}', array['Late Night','late-night','late night','a b','a-b','c','d','e','f','g','h','i','j']) $$,
+  '13 names that slug to 10 distinct tags are accepted');
 select throws_ok($$ select public.update_pick(
   (select k.id from public.picks k join public.dishes d on d.id = k.dish_id
    where k.user_id = (select b from u) and d.name = 'Tag Dish One'),
@@ -250,6 +263,21 @@ set constraints all immediate; set constraints all deferred;
 select is(public.t_notes('00000000-0000-4000-8000-000000000002', 'follow_accepted'), 1,
   'a flagged person approving a request still notifies the requester');
 select is(public.t_pushes('00000000-0000-4000-8000-000000000002', 'follow_accepted'), 1, 'and pushes');
+
+-- A flagged person asking to follow a private account is quiet too.
+select public._set_trust((select d from u), 'flagged', 'moderator');
+set local role authenticated;
+select public.test_login((select d from u));
+select public.follow_user('00000000-0000-4000-8000-000000000007');
+reset role;
+set constraints all immediate; set constraints all deferred;
+select is((select count(*)::int from public.follows where follower_id = (select d from u)
+  and followee_id = '00000000-0000-4000-8000-000000000007' and status = 'requested'), 1,
+  'a flagged person can ask to follow Priya');
+select is((select count(*)::int from public.notifications n join public.activities a on a.id = n.activity_id
+  where a.actor_id = (select d from u)) + (select count(*)::int from public.push_outbox o
+  join public.activities a on a.id = o.activity_id where a.actor_id = (select d from u)), 0,
+  'but Priya gets no notification and no push');
 
 -- A push queued before the actor was flagged is skipped.
 set local role authenticated;

@@ -28,7 +28,7 @@ const COPY: Array<[string, string]> = [
   ['invalid_tag_name', 'Tags can be up to 40 characters.'],
   ['custom_place_limit', 'You’ve added a lot of spots today. Try again tomorrow.'],
   ['dish_limit', 'You’ve added a lot of dishes today. Try again tomorrow.'],
-  ['too_many_tags', 'Up to 10 tags on a pick. Remove a few and try again.'],
+  ['too_many_tags', 'Up to 10 tags from the list and 10 of your own.'],
   ['request_not_found', 'That request isn’t there any more.'],
   ['dish_not_found', 'That dish isn’t there any more.'],
   ['profile_unavailable', 'This profile isn’t available.'],
