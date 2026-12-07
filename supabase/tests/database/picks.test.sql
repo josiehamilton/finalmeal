@@ -113,11 +113,9 @@ select has_function('public', 'update_pick', array['uuid', 'text', 'uuid[]', 'te
 select has_function('public', 'move_final', array['uuid', 'integer'], 'move_final exists');
 select has_view('public', 'dish_stats', 'the dish_stats view exists');
 select ok(
-  not has_table_privilege('anon', 'public.dish_stats', 'insert, update, delete, truncate')
-  and not has_table_privilege('authenticated', 'public.dish_stats', 'insert, update, delete, truncate')
-  and has_table_privilege('anon', 'public.dish_stats', 'select')
-  and has_table_privilege('authenticated', 'public.dish_stats', 'select'),
-  'dish_stats is read-only for clients: select only');
+  not has_table_privilege('anon', 'public.dish_stats', 'select, insert, update, delete, truncate')
+  and not has_table_privilege('authenticated', 'public.dish_stats', 'select, insert, update, delete, truncate'),
+  'dish_stats is closed to clients: no privileges at all');
 select is(
   (select array_agg(column_name::text order by ordinal_position) from information_schema.columns
    where table_schema = 'public' and table_name = 'dish_stats'),
@@ -695,7 +693,7 @@ $$, '42501', null, 'a signed-out visitor cannot add a pick');
 select throws_ok($$
   select public.suggest_dishes('10000000-0000-0000-0000-0000000000a2', 'x')
 $$, '42501', null, 'a signed-out visitor cannot ask for suggestions');
-select is((select count(*)::int from public.dish_stats) > 0, true, 'a signed-out visitor can read dish_stats');
+select throws_ok($$select * from public.dish_stats$$, '42501', null, 'a signed-out visitor cannot read dish_stats');
 select cmp_ok((select count(*)::int from public.picks), '>', 0, 'a signed-out visitor can still read picks');
 
 -- ================================================================ suggestions and stats

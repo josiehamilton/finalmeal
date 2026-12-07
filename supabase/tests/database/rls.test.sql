@@ -257,12 +257,12 @@ select throws_ok($$
   insert into public.tags (kind, name, slug, owner_id)
   values ('personal', 'Sneaky', 'sneaky', '00000000-0000-0000-0000-00000000000b')
 $$, '42501', null, 'A cannot create a personal tag owned by B');
-select lives_ok($$
+select throws_ok($$
   insert into public.tags (kind, name, slug, owner_id)
   values ('personal', 'Date night', 'date-night', '00000000-0000-0000-0000-00000000000a')
-$$, 'A can create their own personal tag');
-select lives_ok($$update public.tags set is_featured = true where id = '40000000-0000-0000-0000-000000000001'$$,
-  'A''s update of a global tag runs without error (and affects 0 rows)');
+$$, '42501', null, 'A cannot write a tag directly, not even their own (create_personal_tag is the only door)');
+select throws_ok($$update public.tags set is_featured = true where id = '40000000-0000-0000-0000-000000000001'$$,
+  '42501', null, 'A cannot update a tag directly');
 
 -- pick_tags on own picks
 -- Tagging goes through add_pick / update_pick since Phase 3; a direct write is refused.

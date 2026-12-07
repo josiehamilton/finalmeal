@@ -179,6 +179,9 @@ select lives_ok($$select public.create_personal_tag(repeat('x', 40))$$, '40 char
 
 -- Every write path keeps the slug in step with the name, so direct inserts and renames
 -- cannot make a second row that create_personal_tag would not see.
+-- Clients can no longer write tags directly (Phase 7: create_personal_tag is the only door), so
+-- these trigger checks run as the superuser.
+reset role;
 insert into public.tags (kind, name, slug, owner_id)
   values ('personal', 'Sunday roast', 'bogus', '00000000-0000-0000-0000-00000000000a');
 select is((select slug from public.tags where name = 'Sunday roast'), 'sunday-roast',
@@ -219,6 +222,7 @@ select is(
     where owner_id = '00000000-0000-0000-0000-00000000000a' and name in ('🍜', '🍕')),
   2, 'two different emoji-only tags get two different slugs');
 
+set local role authenticated;
 -- The vocabulary upsert is not callable by clients.
 select throws_ok($$select public.apply_tag_vocabulary()$$, '42501', null,
   'a signed-in person cannot run apply_tag_vocabulary');

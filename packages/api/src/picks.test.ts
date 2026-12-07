@@ -333,34 +333,49 @@ describe('sortPicks', () => {
   });
 });
 
-describe('getProfilePicks privacy', () => {
-  const profileRow = (over: Record<string, unknown>) => ({
-    id: 'u9',
-    username: 'priyashah',
-    display_name: 'Priya Shah',
-    avatar_path: null,
-    bio: null,
-    home_city: null,
-    visibility: 'private',
-    followers_count: 0,
-    following_count: 0,
-    dishes_count: null,
-    viewer_follow: 'none',
-    follows_viewer: false,
-    can_see_picks: false,
-    is_me: false,
+describe('getProfilePicks', () => {
+  const row = (over: Record<string, unknown>) => ({
+    pick_id: 'k1',
+    tier: 'final',
+    slot: 1,
+    note: null,
+    photo_path: null,
+    original_dish_name: 'Xiao Long Bao',
+    created_at: '2026-12-01T00:00:00Z',
+    dish_id: 'd1',
+    dish_name: 'Xiao Long Bao',
+    place: {
+      id: 'p1',
+      source: 'overture',
+      name: 'Lotus Noodle Bar',
+      area: null,
+      address: null,
+      city: 'Vancouver',
+      region: 'BC',
+      country: 'CA',
+      location: { type: 'Point', coordinates: [-123.1, 49.28] },
+      location_precision: 'exact',
+    },
+    tags: [],
     ...over,
   });
 
-  it('returns nothing, and never reads the picks, when the profile hides them', async () => {
-    // The fake has no `from`, so touching the picks table would throw.
-    const hidden = fakeClient(() => ({ data: [profileRow({})] }));
-    expect(await getProfilePicks(hidden.client, 'u9')).toEqual([]);
-    expect(hidden.calls.map((c) => c.name)).toEqual(['get_profile']);
+  it('makes one get_profile_picks call and maps the rows (the fake has no `from`)', async () => {
+    const f = fakeClient(() => ({
+      data: [row({}), row({ pick_id: 'k2', tier: 'honorable', slot: null, dish_name: 'Congee' })],
+    }));
+    const picks = await getProfilePicks(f.client, 'u9');
+    expect(f.calls.map((c) => [c.name, c.args])).toEqual([
+      ['get_profile_picks', { p_user_id: 'u9' }],
+    ]);
+    expect(picks.map((p) => [p.id, p.tier, p.dish.name])).toEqual([
+      ['k1', 'final', 'Xiao Long Bao'],
+      ['k2', 'honorable', 'Congee'],
+    ]);
   });
 
-  it('returns nothing when there is no such profile (gone, or blocked)', async () => {
-    const gone = fakeClient(() => ({ data: [] }));
-    expect(await getProfilePicks(gone.client, 'u9')).toEqual([]);
+  it('returns nothing when the function returns nothing (private, gone, or blocked)', async () => {
+    const f = fakeClient(() => ({ data: [] }));
+    expect(await getProfilePicks(f.client, 'u9')).toEqual([]);
   });
 });

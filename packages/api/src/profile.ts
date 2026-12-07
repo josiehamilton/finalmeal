@@ -1,7 +1,5 @@
 import { isValidUsername } from '@finalmeal/core';
 import type { FinalMealClient } from './client';
-import { toCity } from './cities';
-import type { CityRow } from './cities';
 import type { Database } from './database.types';
 import { ApiError, throwIfError } from './errors';
 
@@ -27,7 +25,7 @@ export interface ProfilePatch {
   showHomeCity?: boolean;
 }
 
-type ProfileRow = Database['public']['Tables']['profiles']['Row'];
+type MyProfileRow = Database['public']['Functions']['get_my_profile']['Returns'][number];
 
 export const AVATAR_BUCKET = 'avatars';
 
@@ -58,13 +56,10 @@ export async function getMyProfile(client: FinalMealClient): Promise<MyProfile |
   const uid = sessionData.session?.user.id;
   if (!uid) return null;
 
+  // Clients cannot read the profiles table's private columns directly; the function returns
+  // the caller's own row (no row until the profile is created).
   const [profileResult, followers, following, dishes] = await Promise.all([
-    client
-      .from('profiles')
-      .select('*, home_city:cities(*)')
-      .eq('id', uid)
-      .maybeSingle()
-      .retry(false),
+    client.rpc('get_my_profile', undefined, { get: true }).retry(false),
     countRows(
       client
         .from('follows')
@@ -90,10 +85,9 @@ export async function getMyProfile(client: FinalMealClient): Promise<MyProfile |
     ),
   ]);
   throwIfError(profileResult.error);
-  const row = profileResult.data as (ProfileRow & { home_city: CityRow | null }) | null;
+  const row = ((profileResult.data ?? []) as unknown as MyProfileRow[])[0];
   if (!row) return null;
 
-  const homeCity = row.home_city ? toCity(row.home_city) : null;
   return {
     id: row.id,
     username: row.username,
@@ -102,7 +96,10 @@ export async function getMyProfile(client: FinalMealClient): Promise<MyProfile |
     avatarUrl: row.avatar_path
       ? client.storage.from(AVATAR_BUCKET).getPublicUrl(row.avatar_path).data.publicUrl
       : null,
-    homeCity: homeCity ? { id: homeCity.id, label: homeCity.label } : null,
+    homeCity:
+      row.home_city_id && row.home_city_label
+        ? { id: row.home_city_id, label: row.home_city_label }
+        : null,
     showHomeCity: row.show_home_city,
     visibility: row.visibility,
     onboarded: row.onboarded_at !== null,

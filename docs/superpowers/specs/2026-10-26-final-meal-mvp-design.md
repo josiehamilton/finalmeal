@@ -87,7 +87,7 @@ All tables use UUID primary keys and `created_at`/`updated_at` timestamps. Row-l
 
 | Table | Key columns | Rules |
 |---|---|---|
-| `profiles` | `id` (= auth user), `username` (unique, case-insensitive), `display_name`, `avatar_path`, `bio` (≤100), `home_place_text`, `home_location` (geography point), `visibility` (`public`/`private`), `trust_level` (`new`/`trusted`/`flagged`), `is_business_affiliated` + `affiliation_note` | private hides name and profile link on Discover/map and Nearby |
+| `profiles` | `id` (= auth user), `username` (unique, case-insensitive), `display_name`, `avatar_path`, `bio` (≤100), `home_place_text`, `home_location` (geography point), `visibility` (`public`/`private`), `trust_level` (`new`/`trusted`/`flagged`), `is_business_affiliated` + `affiliation_note` | private hides name and profile link on Discover/map and Nearby. Anyone can read only `id`, `username`, `display_name`, `avatar_path` and `visibility` (never across a block); the rest (`bio`, home city, trust level, ...) goes through functions: `get_my_profile` for yourself, `get_profile` for others |
 | `places` | `source` (`overture`/`custom`), `source_id`, `name`, `area`, `city`, `region`, `country`, `location` (geography), `category_ids`, `created_by` (custom only), `merged_into_id`, `location_precision` (`exact`/`city`), plus server-side geocoding bookkeeping (`geocode_status`, `geocode_attempts`, `geocode_claimed_at`, `geocoded_at`, `geocoder`) | unique (`source`, `source_id`); GiST index on `location`; trigram index on `name` |
 | `dishes` | `place_id`, `name` (display), `name_key` (normalised), `merged_into_id` | unique (`place_id`, `name_key`) among unmerged dishes; trigram index on `name_key` |
 | `picks` | `user_id`, `dish_id`, `tier` (`final`/`honorable`), `slot` (1–5, final only), `note` (≤280), `photo_path`, `original_dish_name` | unique (`user_id`, `dish_id`); unique (`user_id`, `slot`) where tier = final; a check makes slot required for final and null for honorable |
@@ -181,7 +181,7 @@ Decided by Josie on 2026-10-27.
   - Lists they share by link show their name to anyone with the link.
 - **Home city:** never shown for private accounts (except to approved followers). Public members can hide it with "Show my home city".
 - **Blocks hide everything both ways.**
-- **Timing:** the setting is stored from Phase 2; the read rules are enforced in Phase 7.
+- **Timing:** the setting is stored from Phase 2; the read rules are enforced on the tables themselves (row-level security and column grants) as of Phase 7.
 
 ### 5.6 Errors and offline
 

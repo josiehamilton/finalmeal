@@ -42,6 +42,10 @@ as $$
   where u.username = p_username and d.name = p_dish;
 $$;
 
+-- dish_stats is not readable by clients (Phase 7); the tests compare against it through this helper.
+create function public.test_dish_stats() returns setof public.dish_stats
+language sql security definer set search_path = '' as $$ select * from public.dish_stats $$;
+
 create function public.test_dish(p_name text)
 returns uuid
 language sql
@@ -129,7 +133,7 @@ select is((select f.tier::text || ':' || f.slot::text from public.following_feed
   'tier and slot are the pick''s current values');
 select is(
   (select f.list_count from public.following_feed() as f where f.dish_name = 'Wagyu Beef Don'),
-  (select s.list_count from public.dish_stats s where s.dish_id = public.test_dish('Wagyu Beef Don')),
+  (select s.list_count from public.test_dish_stats() s where s.dish_id = public.test_dish('Wagyu Beef Don')),
   'list_count comes from dish_stats');
 select is(
   (select f.saved_by_me from public.following_feed() as f where f.dish_name = 'Pad See Ew'), true,
@@ -307,7 +311,7 @@ select is(
   'Mike''s Wagyu Beef Don is not Josie''s');
 select is(
   (select d.final_count from public.get_pick_detail(public.test_pick('mikebrennan', 'Wagyu Beef Don')) as d),
-  (select s.final_count from public.dish_stats s where s.dish_id = public.test_dish('Wagyu Beef Don')),
+  (select s.final_count from public.test_dish_stats() s where s.dish_id = public.test_dish('Wagyu Beef Don')),
   'final_count matches dish_stats');
 select is(
   (select d.owner_username || ':' || d.dish_name || ':' || d.tier::text || ':' || d.slot::text

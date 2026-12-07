@@ -11,6 +11,11 @@ insert into auth.users (id) values
   ('00000000-0000-0000-0000-00000000000a'),
   ('00000000-0000-0000-0000-00000000000b');
 
+-- Clients can read only five profile columns directly (Phase 7), so reads of the full row go
+-- through this definer helper (it exists only inside this rolled-back transaction).
+create function public.test_profiles() returns setof public.profiles
+language sql security definer set search_path = '' as $$ select * from public.profiles $$;
+
 -- ===== Structure =====
 select has_column('public', 'profiles', 'onboarded_at', 'profiles.onboarded_at exists');
 select col_default_is('public', 'profiles', 'show_home_city', 'true', 'show_home_city defaults to true');
@@ -34,7 +39,7 @@ select is(
   (select username::text || '|' || display_name || '|' || visibility::text || '|' || trust_level::text
      || '|' || is_business_affiliated::text || '|' || show_home_city::text
      || '|' || (onboarded_at is null)::text
-   from public.profiles where id = '00000000-0000-0000-0000-00000000000a'),
+   from public.test_profiles() where id = '00000000-0000-0000-0000-00000000000a'),
   'AnaB|Ana|public|new|false|true|true',
   'the new profile has safe defaults and is not onboarded yet'
 );
@@ -49,7 +54,7 @@ select throws_ok($$update public.profiles set onboarded_at = null where id = '00
   '42501', null, 'cannot write onboarded_at directly');
 select lives_ok($$update public.profiles set bio = 'x' where id = '00000000-0000-0000-0000-00000000000a'$$,
   'can update own bio');
-select is((select bio from public.profiles where id = '00000000-0000-0000-0000-00000000000a'),
+select is((select bio from public.test_profiles() where id = '00000000-0000-0000-0000-00000000000a'),
   'x', 'the bio changed');
 
 select lives_ok($$update public.profiles set avatar_path = '00000000-0000-0000-0000-00000000000a/avatar-1730000000000.jpg' where id = '00000000-0000-0000-0000-00000000000a'$$,
@@ -90,20 +95,20 @@ select throws_ok($$select public.set_my_home_city('99999999-9999-9999-9999-99999
 select public.set_my_home_city((select id from public.cities where geoname_id = 6173331));
 select is(
   (select home_place_text || '|' || (home_location is not null)::text || '|' || (home_city_id is not null)::text
-   from public.profiles where id = '00000000-0000-0000-0000-00000000000a'),
+   from public.test_profiles() where id = '00000000-0000-0000-0000-00000000000a'),
   'Vancouver, BC, Canada|true|true',
   'set_my_home_city stores the label, the point and the city'
 );
 select public.set_my_home_city(null);
 select is(
   (select (home_place_text is null and home_location is null and home_city_id is null)
-   from public.profiles where id = '00000000-0000-0000-0000-00000000000a'),
+   from public.test_profiles() where id = '00000000-0000-0000-0000-00000000000a'),
   true, 'a null city clears all three'
 );
 
 select public.finish_onboarding();
 select isnt(
-  (select onboarded_at from public.profiles where id = '00000000-0000-0000-0000-00000000000a'), null,
+  (select onboarded_at from public.test_profiles() where id = '00000000-0000-0000-0000-00000000000a'), null,
   'finish_onboarding sets onboarded_at');
 
 -- now() is fixed inside this transaction, so to prove the second call does not overwrite,
@@ -115,7 +120,7 @@ select set_config('request.jwt.claims',
   '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}', true);
 select public.finish_onboarding();
 select is(
-  (select onboarded_at from public.profiles where id = '00000000-0000-0000-0000-00000000000a'),
+  (select onboarded_at from public.test_profiles() where id = '00000000-0000-0000-0000-00000000000a'),
   '2000-01-01T00:00:00Z'::timestamptz,
   'a second finish_onboarding leaves onboarded_at unchanged'
 );

@@ -1555,6 +1555,21 @@ export type Database = {
           viewer_follow: string;
         }[];
       };
+      get_my_profile: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          avatar_path: string;
+          bio: string;
+          display_name: string;
+          home_city_id: string;
+          home_city_label: string;
+          id: string;
+          onboarded_at: string;
+          show_home_city: boolean;
+          username: string;
+          visibility: Database['public']['Enums']['profile_visibility'];
+        }[];
+      };
       get_my_saves: {
         Args: Record<PropertyKey, never>;
         Returns: {
@@ -1649,6 +1664,22 @@ export type Database = {
           username: string;
           viewer_follow: string;
           visibility: Database['public']['Enums']['profile_visibility'];
+        }[];
+      };
+      get_profile_picks: {
+        Args: { p_user_id: string };
+        Returns: {
+          created_at: string;
+          dish_id: string;
+          dish_name: string;
+          note: string;
+          original_dish_name: string;
+          photo_path: string;
+          pick_id: string;
+          place: Json;
+          slot: number;
+          tags: Json;
+          tier: Database['public']['Enums']['pick_tier'];
         }[];
       };
       get_shared_list: {

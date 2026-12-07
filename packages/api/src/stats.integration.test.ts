@@ -43,7 +43,13 @@ describe('against local Supabase (seeded)', () => {
     expect(stats.people).toBeGreaterThanOrEqual(6);
     expect(stats.places).toBeGreaterThanOrEqual(14);
     expect(stats.dishes).toBeGreaterThanOrEqual(17);
+    // A signed-out visitor counts only public people's picks since Phase 7 (Priya is private).
     expect(stats.picks).toBeGreaterThanOrEqual(28);
+    const priya = await client
+      .from('picks')
+      .select('id', { count: 'exact', head: true })
+      .eq('user_id', '00000000-0000-4000-8000-000000000007');
+    expect(priya.count).toBe(0);
   });
 
   it('rejects an anonymous insert into picks with the RLS error code', async () => {

@@ -2,7 +2,7 @@ import { looksLikeJpeg } from './avatar';
 import type { FinalMealClient } from './client';
 import { ApiError, throwIfError } from './errors';
 import type { ErrorLike } from './errors';
-import { getProfile, toPersonSummary } from './people';
+import { toPersonSummary } from './people';
 import type { PersonSummary } from './people';
 import { PLACE_COLUMNS, toPlace } from './places';
 import type { Place, PlaceRow } from './places';
@@ -169,29 +169,18 @@ export async function getMyPicks(client: FinalMealClient): Promise<Pick[]> {
 }
 
 /**
- * Another person's picks, in the same order as `getMyPicks`. It checks the profile first and
- * returns nothing, without reading any picks, when the person is gone, hidden by a block, or
- * private and not followed by the signed-in person (the table itself stays open until the
- * Phase 7 policies). Their personal tags are never returned.
+ * Another person's picks, in the same order as `getMyPicks`. One call to `get_profile_picks`,
+ * which returns nothing when the person is gone, hidden by a block, or private and not followed
+ * by the signed-in person (the picks table enforces the same rule). Their personal tags are
+ * never returned.
  */
 export async function getProfilePicks(client: FinalMealClient, userId: string): Promise<Pick[]> {
-  const profile = await getProfile(client, userId);
-  if (!profile?.canSeePicks) return [];
   const { data, error } = await client
-    .from('picks')
-    .select(PICK_SELECT)
-    .eq('user_id', userId)
+    .rpc('get_profile_picks', { p_user_id: userId }, { get: true })
     .retry(false);
   throwIfError(error);
   const url = photoUrlFor(client);
-  return sortPicks(
-    ((data ?? []) as unknown as PickRow[]).map((row) => {
-      const pick = toPick(row, url);
-      return profile.isMe
-        ? pick
-        : { ...pick, tags: pick.tags.filter((t) => t.kind !== 'personal') };
-    }),
-  );
+  return ((data ?? []) as unknown as PickColumns[]).map((row) => toPickFromColumns(row, url));
 }
 
 export interface PickDetail {
