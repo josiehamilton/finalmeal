@@ -2,12 +2,6 @@
 
 Things that are deliberately unfinished or must be revisited, with the phase that has to close each. Phases are those in the design spec (`docs/superpowers/specs/2026-10-26-final-meal-mvp-design.md`). Remove an item here when it is done. Row-level security details are in `docs/ops/supabase.md`.
 
-## Phase 7: sharing and safety
-
-- Report this list (the web footer and the app).
-- A flagged owner's shared lists: decide whether they stay live.
-- Lists made while an account was public keep their guessable slug after it goes private.
-
 ## Phase 2 carry-forward
 
 Each item names the phase that closes it.
@@ -34,13 +28,8 @@ Each item names the phase that closes it.
 
 ## Phase 3 carry-forward: dishes and picks
 
-- **Phase 7:** Discover's counts are a live aggregate (`_discover_dish_counts` reads the picks of every dish in view on each pan, block-aware, so `dish_stats` cannot serve them as is). Measured on 30 000 places and 180 000 picks: a city-sized pan about 5 ms, a 300-place pan about 270 ms, but the world view about 2.8 s and a name search that matches tens of thousands of dishes about 4.7 s. Fine for the MVP; precompute (or cache per place) before a large launch.
-- **Phase 7:** a followed account that is `flagged` still shows in the Following feed, on its profile and in pick detail, but its picks are hidden and uncounted on Discover. Decide the rule for every surface with the other trust work.
-- **Phase 7:** `dish_stats` is a plain view that counts picks on every read. Make it a materialised view (refreshed on a schedule or by trigger) before dish pages get busy.
 - **Later:** a merged dish (`dishes.merged_into_id`) is refused by `add_pick` with `place_not_found` rather than followed to its target; follow the merge when dish merging is built.
-- **Phase 7 (polish):** onboarding resumes from what the profile already has (`routeFor`), which is an inference with gaps. A person who quit on the photo step with a city set resumes at the first-pick step, so the optional photo is skipped (it can still be added from Edit profile). A person who quit after the pick saved but before onboarding finished (the finish call failed, then the app was killed) sees the first-pick intro again, and adding the same dish gives `That dish is already on your list.`; Skip for now still works and First landing then shows the pick.
-- **Phase 7:** dish photos lose their location data because the app always re-encodes them (`preparePickPhoto`), but the server doesn't enforce it. A modified client could upload a JPEG with its own metadata (it would only expose the uploader's own data). Consider stripping or rejecting EXIF server-side with the other abuse controls.
-- **Phase 7 (polish):** the notifications cursor is the timestamp alone (`get_my_notifications` pages with `created_at < before`). Two notifications for one person with exactly the same `created_at` that straddle a page boundary would lose the second. Each transaction writes at most one notifying activity per recipient today, so it is unlikely; add an id tiebreak (`before` plus `beforeId`) in a database round if that changes.
+- **Later:** the notifications cursor is the timestamp alone (`get_my_notifications` pages with `created_at < before`). Two notifications for one person with exactly the same `created_at` that straddle a page boundary would lose the second. Each transaction writes at most one notifying activity per recipient today, so it is unlikely; add an id tiebreak (`before` plus `beforeId`) in a database round if that changes.
 - **Phase 4 (screens):** Nearby is offset-paged over a live ranking, so a later page can repeat a card; the screen removes repeats with `appendUniqueByKey` (`@finalmeal/core`) and keeps advancing by `nextOffset`.
 
 ## Later phases: Phase 4 leftovers
@@ -50,6 +39,13 @@ Each item names the phase that closes it.
 ## Later: Phase 5 leftovers
 
 - **Later:** a dish page behind dish search (today a dish opens one pick of it, or the map).
+
+## Later: Phase 7 leftovers
+
+- **Later:** an admin dashboard for reports (today `pnpm mod`, no email on new reports until Phase 8).
+- **Later:** owner self-disclosure (an "I own or work at a restaurant" setting); today people can report `Owner or staff, not disclosed`.
+- **Later:** Muted words (on the Privacy board in the first design, not in the spec; not built and hidden).
+- **Later:** a zip of dish photos in Download my data (today photos are links).
 
 ## Later: Phase 6 leftovers
 
@@ -88,7 +84,11 @@ Each item names the phase that closes it.
 - Show "Places data © Overture Maps Foundation" and the source licences in the About screen and web footer (text in `docs/third-party/overture-places-NOTICE.txt`).
 - Run the global places import in prod: `DATABASE_URL=<direct connection string> pnpm db:import-places -- --upsert --all` (see "Places" in `docs/ops/supabase.md`).
 - Refresh the places import monthly in production (a schedule, or by hand). Overture keeps only the last two monthly releases online, so a missed run means re-importing from a newer release.
-- **Phase 8:** real device attestation (App Attest / Play Integrity). Until it ships, hosted stacks use the `none` verifier, so nobody becomes trusted and trusted-only counts stay at zero in production.
+- **Phase 8:** real device attestation (App Attest, Play Integrity) on development builds; set `ATTESTATION_VERIFIER` for the hosted stack. Until it ships, hosted stacks use the `none` verifier, so nobody becomes trusted and trusted-only counts stay at zero in production.
+- **Phase 8:** phone step-up verification for flagged accounts once an SMS provider is chosen (today flagged people aren't told and are cleared by hand with `pnpm mod`).
+- **Phase 8:** make `dish_stats` materialised and precompute Discover counts before launch. Today both are live aggregates (Decision 14: counts stay live through Phase 7). Measured on 30 000 places and 180 000 picks: a city-sized pan about 5 ms, a 300-place pan about 270 ms, but the world view about 2.8 s and a name search matching tens of thousands of dishes about 4.7 s. Fine for the MVP.
+- **Phase 8:** strip EXIF server-side with Storage image transforms. The app re-encodes dish photos (`preparePickPhoto`), but the server doesn't enforce it, so a modified client could upload a JPEG with its own metadata (it would only expose the uploader's own data).
+- **Phase 8:** onboarding resume from a stored step. Today `routeFor` infers it from the profile: someone who quit on the photo step resumes at the first-pick step (the photo can still be added from Edit profile), and someone whose finish call failed after the pick saved sees the first-pick intro again (Skip for now still works).
 - **Phase 8:** Google Play needs a web page where people can ask to delete their account (the in-app deletion is built; the store also wants a public web path).
 - **Phase 8:** Email a confirmation when an account is deleted (needs the production email sender).
 

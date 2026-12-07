@@ -79,6 +79,15 @@ Sign-in codes expire after 10 minutes, and you can ask for a new one every 30 se
 
 Seeded logins: `josiehamilton@example.com` (public, has followers and saves), `priyashah@example.com` (private, with pending follow requests from Josie and Sam). Others: `arimitchell`, `mikebrennan`, `allimercer`, `devpatel`, `samokafor` at `@example.com`.
 
+### Try trust levels (Phase 7)
+
+New accounts don't move anyone else's counts until they earn trust. To watch it happen (iPhone 17; run `pnpm db:reset </dev/null && pnpm env:local` first, and `pnpm dev`):
+
+1. Sign in as Josie (`josiehamilton@example.com`, code from the local inbox) and open her Pork Gyro pick: it says `On 2 Final Meals` (Josie and Ari).
+2. Sign out and sign in as Sam (`samokafor@example.com`). The device check passes silently on a local stack. Add Pork Gyro at Skewers as a Final Meal. Its pick detail still says `On 2 Final Meals`, and Discover's Skewers card doesn't move, because Sam is new.
+3. In Edit profile add a bio. Sam is now trusted: `pnpm mod -- whois @samokafor` shows `trusted` and a `rule` event. Reopen the pick: `On 3 Final Meals`, and Discover's counts move.
+4. Run `pnpm mod -- flag @samokafor`: back to 2 everywhere. Run `pnpm mod -- unflag @samokafor`: 3 again.
+
 ### Device checklist (Phase 3, pending an idle Mac)
 
 The iPhone run on 2026-11-02 stopped early because the Mac was overloaded (each tap took minutes). Already passed on the iPhone 17: You with the Vancouver filter, the dish suggestion with "· 2 picks here", tags and photo on the Add form, and the duplicate offer ("Make it a Final Meal instead" moved the ramen to #5). Still to run, from a session on the Mac or by hand. Run `pnpm db:reset && pnpm env:local` first, keep one Expo server, and if Expo Go shows old screens, quit Expo Go and reopen the link (it can serve a cached copy).
@@ -174,6 +183,34 @@ Not yet run on a device: the Phase 6 build was checked by the unit, database, AP
 
 Take a screenshot of every step and tell Claude about anything that looks wrong.
 
+### Device checklist (Phase 7, pending an idle Mac)
+
+Not yet run on a device: the Phase 7 build was checked by the unit, database, API and web tests only. Run `pnpm db:reset </dev/null && pnpm env:local` first, then `pnpm dev` (web on 3000, one Expo server), take a screenshot of every step, and sign in as `josiehamilton@example.com` (code from the local inbox).
+
+**iPhone 17**
+
+1. Trusted-only counts: follow "Try trust levels (Phase 7)" above (Pork Gyro `On 2 Final Meals`, Sam adds it and nothing moves, a bio makes Sam trusted and it reads `On 3 Final Meals`, `flag` takes it back to 2, `unflag` to 3).
+2. As Josie, open Ari's profile, `More options`, `Report @arimitchell`, `Spam or fake`, `Send report`: `Thanks for telling us.`; `pnpm mod -- reports` lists it.
+3. Ari's profile, `Block @arimitchell`, `Block`: back to the previous screen; Search `ari` finds nothing; Settings, Privacy & safety, `Blocked accounts 1`, `Unblock`.
+4. Privacy & safety, `Download my data`: the share sheet offers the JSON file; save it to Files and open it.
+5. Sign up a throwaway account in the simulator, add a pick with a photo, then Delete account: code from the local inbox, `Delete my account`, `Delete`, `Your account is deleted.`, Welcome.
+6. In Safari, `http://localhost:3000/l/josies-vancouver`: `Report this list` opens the sign-up sheet `Log in to report this list.`
+7. `More options` on a pick, `Report this pick` opens the report sheet.
+8. After `Send report`, tap `Block` in the done step: the sheet dismisses and the screen goes back cleanly (no stuck overlay).
+9. The new `flag`, `block`, `download` and `trash` icons render cleanly.
+10. Back is blocked while an account is deleting.
+
+**Pixel 10**
+
+11. Repeat 2, 3, 4 (the Android share sheet saves the JSON file) and 5, and also 9 and 10.
+12. The report details field stays above the keyboard (inside the sheet).
+
+**Web**
+
+13. The report dialog and the footer `Report this list` link match the WebDesktop board (and the `Web — report a list` draft board).
+
+Take a screenshot of every step and tell Claude about anything that looks wrong.
+
 ## Everyday commands
 
 | Command | What it does |
@@ -192,7 +229,19 @@ The integration tests create real sign-ups and leave those people behind in the 
 
 ## Moderation
 
-There is no admin dashboard. `pnpm mod -- <command>` talks to the database directly: `reports [open|actioned|dismissed]`, `resolve <report-id> actioned|dismissed`, `flag @user [note]`, `unflag @user [note]`, `list-off <slug>`, `trust-refresh` and `whois @user`. It uses the local database by default, or `DATABASE_URL` when set, and prints which host it is talking to. Commands that change data (`flag`, `unflag`, `resolve`, `list-off`) refuse a database that isn't on your machine unless you add `--remote`. See `docs/ops/supabase.md` ("Reports and moderation").
+There is no admin dashboard. `pnpm mod -- <command>` talks to the database directly. It uses the local database by default, or `DATABASE_URL` when set, and prints which host it is talking to. Commands that change data (`flag`, `unflag`, `resolve`, `list-off`) refuse a database that isn't on your machine unless you add `--remote` (for example `DATABASE_URL=... pnpm mod -- --remote flag @user`).
+
+| Command | What it does |
+|---|---|
+| `pnpm mod -- reports [open\|actioned\|dismissed]` | Lists reports (open by default) with who reported what and why. |
+| `pnpm mod -- resolve <report-id> actioned\|dismissed` | Closes a report. |
+| `pnpm mod -- flag @user [note]` | Flags an account: its picks stop counting, it leaves the map and Search, and it is never suggested. Logged as a trust event. |
+| `pnpm mod -- unflag @user [note]` | Clears the flag. |
+| `pnpm mod -- list-off <slug>` | Turns a shared list's link off. |
+| `pnpm mod -- trust-refresh` | Re-checks every account against the trust rule (the hourly job does this too). |
+| `pnpm mod -- whois @user` | Shows an account's trust state, flags, open reports and recent trust events. |
+
+An account is also flagged automatically when 3 different trusted people have open reports against it in 30 days. See `docs/ops/supabase.md` ("Reports and moderation").
 
 ## Local tools
 

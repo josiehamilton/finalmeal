@@ -49,6 +49,8 @@ ICONS = {
  'eye': '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>',
  'tag': '<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L2 12V2h10l8.6 8.6a2 2 0 0 1 0 2.8z"/><circle cx="7" cy="7" r="1.5"/>',
  'chevup': '<path d="m18 15-6-6-6 6"/>',
+ 'flag': '<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><path d="M4 22v-7"/>',
+ 'block': '<circle cx="12" cy="12" r="10"/><path d="m4.93 4.93 14.14 14.14"/>',
  'users': '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>',
 }
 
@@ -438,8 +440,8 @@ def vis_cards(sel):
         on = key == sel
         dot = '<span style="width: 10px; height: 10px; border-radius: 50%; background: ' + EMBER_T + '"></span>' if on else ''
         bullets = ''.join(f'<li style="display: flex; gap: 8px; font-size: 13px; line-height: 1.45; color: {MUTED}">{icon("check", 15, EMBER_T if on else DIM, 2.25)}<span>{l}</span></li>' for l in lines)
-        return f'<label style="display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 18px; border: {"1.5px solid " + EMBER_T if on else "1px solid " + LINE2}; background: {"rgba(192,75,40,0.14)" if on else SURF}; cursor: pointer"><input class="sr" type="radio" name="vis" {"checked" if on else ""}><span style="display: flex; align-items: center; gap: 10px"><span style="width: 36px; height: 36px; border-radius: 50%; background: {SURF2}; display: flex; align-items: center; justify-content: center; color: {TEXT}">{icon(ic, 18)}</span><span style="flex: 1; font-size: 17px; font-weight: 700">{title}</span><span aria-hidden="true" style="width: 22px; height: 22px; border-radius: 50%; border: 2px solid {EMBER_T if on else LINE2}; display: flex; align-items: center; justify-content: center">{dot}</span></span><ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px">{bullets}</ul></label>'
-    return '<div role="radiogroup" aria-label="Profile visibility" style="display: flex; flex-direction: column; gap: 12px">' + card('pub', 'users', 'Public', ['Your name shows on your picks on Discover and nearby lists', 'Anyone can open your profile and follow you']) + card('priv', 'lock', 'Private', ['Your picks still help the map, but show without your name', 'Nobody can open your profile from Discover', 'Lists you share by link still show you']) + '</div>'
+        return f'<label style="display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: 18px; border: {"1.5px solid " + EMBER_T if on else "1px solid " + LINE2}; background: {"rgba(192,75,40,0.14)" if on else SURF}; cursor: pointer"><input class="sr" type="radio" name="vis" {"checked" if on else ""}><span style="display: flex; align-items: center; gap: 10px"><span style="width: 36px; height: 36px; border-radius: 50%; background: {SURF2}; display: flex; align-items: center; justify-content: center; color: {TEXT}">{icon(ic, 18)}</span><span style="flex: 1; font-size: 17px; font-weight: 700">{title}</span><span aria-hidden="true" style="width: 22px; height: 22px; border-radius: 50%; border: 2px solid {EMBER_T if on else LINE2}; display: flex; align-items: center; justify-content: center">{dot}</span></span><ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 5px">{bullets}</ul></label>'
+    return '<div role="radiogroup" aria-label="Profile visibility" style="display: flex; flex-direction: column; gap: 10px">' + card('pub', 'users', 'Public', ['Anyone can see your profile, picks and lists', 'People can follow you straight away']) + card('priv', 'lock', 'Private', ['People can still find you by name', 'Your picks, lists and home city are only for followers you approve', 'Your picks still help the map, without your name', 'Lists you share by link still show you']) + '</div>'
 
 
 out('OnbPhoto.dc.html', onb('Profile photo', 6, 'OnbLocation.dc.html', 'OnbFirstPick.dc.html', 'Put a face to the plate.', 'Optional, but people follow faces.',
@@ -1139,9 +1141,9 @@ out('NotificationSettings.dc.html', screen('Notification settings', topbar('Noti
 out('Privacy.dc.html', screen('Privacy and safety', topbar('Privacy & safety', 'Settings.dc.html') + f'''
 <div style="flex: 1; display: flex; flex-direction: column; gap: 16px; padding: 4px 20px 0">
 <div style="display: flex; flex-direction: column; gap: 10px">{label("Profile visibility")}{vis_cards("pub")}<p style="margin: 0; font-size: 13px; color: {DIM}">Everyone starts public.</p></div>
-<div>{toggle("Show my home city", "", True)}</div>
-{sgroup("Safety", srow("users", "Blocked accounts", HASH, "0") + srow("eye", "Muted words"))}
-{sgroup("Your data", srow("download", "Download my data") + srow("trash", "Delete account", HASH, danger=True))}
+<div>{toggle("Show my home city", "Shown on your profile.", True)}</div>
+{sgroup("Safety", srow("users", "Blocked accounts", "Blocked.dc.html", "0"))}
+{sgroup("Your data", srow("download", "Download my data") + srow("trash", "Delete account", "DeleteAccount.dc.html", danger=True))}
 </div>'''))
 
 out('SharedList.dc.html', shared_list())
@@ -1239,15 +1241,88 @@ out('WebDesktop.dc.html', web_desktop())
 
 
 # =====================================================================
+# PHASE 7: TRUST & SAFETY (draft boards, built in the existing style)
+# =====================================================================
+REASONS = ['Spam or fake', 'Offensive or hateful', 'Harassment or bullying', 'Someone’s private information', 'Owner or staff, not disclosed', 'Something else']
+
+def sheet_shell(label_, inner, gap=16):
+    return f"""<div aria-hidden="true" style="position: absolute; inset: 0; background: rgba(0,0,0,0.55)"></div>
+<section aria-label="{label_}" style="position: absolute; left: 0; right: 0; bottom: 0; background: {SURF}; border-radius: 28px 28px 0 0; border-top: 1px solid {LINE2}; padding: 10px 20px 34px; display: flex; flex-direction: column; gap: {gap}px">
+<span aria-hidden="true" style="align-self: center; width: 40px; height: 5px; border-radius: 3px; background: {LINE2}"></span>
+{inner}
+</section>"""
+
+def other_profile_under():
+    return profile_head('alli', False, 'Spice level: nuclear.', 'Saskatoon, SK', (567, 203, 9)) + ptabs(0, False, ('3', '6', '')) + pfilters('All', [('All', HASH), ('Saskatoon', HASH), ('Indian', HASH), ('Spicy', HASH), ('Mexico City', HASH)]) + f'<div style="flex: 1; padding: 0 20px 0"><ul style="margin: 0; padding: 0; list-style: none">{slot_row(1, "biryani")}{slot_row(2, "khaosoi")}</ul></div>'
+
+def opt_row(ic, t, danger=False):
+    c = DANGER if danger else TEXT
+    return f'<li><a href="#" style="display: flex; align-items: center; gap: 14px; min-height: 54px; padding: 0 4px; border-bottom: 1px solid {LINE}; color: {c}">{icon(ic, 20, DANGER if danger else MUTED)}<span style="flex: 1; font-size: 15px; font-weight: 600">{t}</span></a></li>'
+
+def more_options():
+    return screen('More options', other_profile_under() + sheet_shell('More options', f'<ul style="margin: 0; padding: 0; list-style: none">{opt_row("flag", "Report @allimercer")}{opt_row("block", "Block @allimercer", True)}</ul>{btn("Cancel", "OtherProfile.dc.html", "ghost")}'), pad_top=True)
+out('MoreOptions.dc.html', more_options())
+
+def reason_row(t, on=False):
+    bg = 'background: rgba(192,75,40,0.14);' if on else 'background: transparent;'
+    chk = icon('check', 20, EMBER_T) if on else ''
+    return f'<li><button type="button" role="radio" aria-checked="{"true" if on else "false"}" style="width: 100%; display: flex; align-items: center; justify-content: space-between; min-height: 54px; padding: 0 14px; border: 0; border-bottom: 1px solid {LINE}; {bg} color: {TEXT}; font-family: {SANS}; font-size: 15px; font-weight: 600; text-align: left; cursor: pointer; box-sizing: border-box">{t}{chk}</button></li>'
+
+def report_sheet():
+    reasons = ''.join(reason_row(r, r == 'Harassment or bullying') for r in REASONS)
+    inner = f"""<div style="display: flex; flex-direction: column; gap: 6px"><h1 style="margin: 0; font-family: {SERIF}; font-style: italic; font-weight: 300; font-size: 28px; line-height: 1.1">Report @allimercer</h1><p style="margin: 0; font-size: 14px; line-height: 1.5; color: {MUTED}">Reports are private. Nobody is told who sent them.</p></div>
+<ul role="radiogroup" aria-label="Reason" style="margin: 0; padding: 0; list-style: none">{reasons}</ul>
+<label class="sr" for="rd">Add details (optional)</label><textarea id="rd" rows="2" placeholder="Add details (optional)" style="min-height: 88px; padding: 14px; border-radius: 14px; background: {SURF2}; border: 0; color: {TEXT}; font-family: {SANS}; font-size: 15px; resize: none; outline: none; box-sizing: border-box"></textarea>
+{btn("Send report", "OtherProfile.dc.html", "primary")}"""
+    return screen('Report sheet', other_profile_under() + sheet_shell('Report', inner, 14))
+out('Report.dc.html', report_sheet())
+
+def blocked_accounts():
+    def row(u):
+        n, h, _, _ = USERS[u]
+        return f'<li style="display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid {LINE}">{av(u, 46)}<span style="flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0"><span style="font-size: 15px; font-weight: 700">{n}</span><span style="font-size: 13px; color: {MUTED}">@{h}</span></span><button type="button" style="height: 36px; padding: 0 16px; border-radius: 999px; border: 1px solid {LINE2}; background: transparent; color: {TEXT}; font-family: {SANS}; font-size: 13px; font-weight: 700">Unblock</button></li>'
+    return screen('Blocked accounts', topbar('Blocked accounts', 'Privacy.dc.html') + f'<div style="flex: 1; padding: 6px 20px 0"><ul style="margin: 0; padding: 0; list-style: none">{row("alli")}{row("dev")}</ul></div>')
+out('Blocked.dc.html', blocked_accounts())
+
+def delete_account():
+    digits = ['4', '8', '1', '9', '2', '6']
+    boxes = ''.join(f'<input aria-label="Digit {i+1}" inputmode="numeric" maxlength="1" value="{d}" style="width: 48px; height: 60px; border-radius: 14px; background: {SURF}; border: 1px solid {LINE2}; color: {TEXT}; text-align: center; font-family: {SANS}; font-size: 24px; font-weight: 700; outline: none; box-sizing: border-box">' for i, d in enumerate(digits))
+    return screen('Delete account', topbar('Delete account', 'Privacy.dc.html') + f'''
+<div style="flex: 1; display: flex; flex-direction: column; gap: 16px; padding: 12px 20px 0">
+<h1 style="margin: 0; font-family: {SERIF}; font-style: italic; font-weight: 300; font-size: 34px; line-height: 1.1">Delete your Final Meal?</h1>
+<p style="margin: 0; font-size: 15px; line-height: 1.5; color: {MUTED}">This deletes your profile, your five, your Honorable Mentions, photos, saves, follows and shared links for good. Links you’ve shared stop working. It can’t be undone.</p>
+<a href="#" style="align-self: flex-start; padding: 4px 0; font-size: 14px; font-weight: 700; color: {EMBER_T}">Download my data first</a>
+<div style="display: flex; flex-direction: column; gap: 16px; padding-top: 8px">
+<p style="margin: 0; font-size: 15px; line-height: 1.5; color: {TEXT}">Enter the 6-digit code we sent to josie@example.com.</p>
+<div style="display: flex; justify-content: space-between">{boxes}</div>
+<span style="font-size: 14px; color: {DIM}">Resend in 0:24</span>
+<a href="Welcome.dc.html" style="display: flex; align-items: center; justify-content: center; height: 54px; border-radius: 14px; box-sizing: border-box; font-size: 15px; font-weight: 700; letter-spacing: 0.01em; background: {DANGER}; color: {BG}">Delete my account</a>
+</div></div>''')
+out('DeleteAccount.dc.html', delete_account())
+
+def web_report():
+    reasons = ''.join(reason_row(r, r == 'Spam or fake') for r in REASONS)
+    return screen('Web report dialog', web_header(False) + f"""
+<div aria-hidden="true" style="flex: 1; padding: 16px 20px; opacity: 0.25; display: flex; flex-direction: column; gap: 10px"><span style="font-family: {SERIF}; font-style: italic; font-weight: 300; font-size: 38px">Josie’s Vancouver</span></div>
+{sheet_shell('Report this list', f'''<div style="display: flex; justify-content: space-between; align-items: center"><h1 style="margin: 0; font-family: {SERIF}; font-style: italic; font-weight: 300; font-size: 28px; line-height: 1.1">Report this list</h1>{iconbtn("x", "WebList.dc.html", "Close")}</div>
+<p style="margin: 0; font-size: 14px; line-height: 1.5; color: {MUTED}">Reports are private. Nobody is told who sent them.</p>
+<ul role="radiogroup" aria-label="Reason" style="margin: 0; padding: 0; list-style: none">{reasons}</ul>
+<label class="sr" for="wd">Add details (optional)</label><textarea id="wd" rows="2" placeholder="Add details (optional)" style="min-height: 72px; padding: 14px; border-radius: 14px; background: {SURF2}; border: 0; color: {TEXT}; font-family: {SANS}; font-size: 15px; resize: none; outline: none; box-sizing: border-box"></textarea>
+{btn("Send report", "WebList.dc.html", "primary")}''', 12)}
+""", pad_top=False)
+out('WebReport.dc.html', web_report())
+
+
+# =====================================================================
 # CANVAS INDEX
 # =====================================================================
 rows = [
  ('onb', 'Welcome & sign-up', [('Splash', '01 Splash'), ('Welcome', 'Welcome'), ('OnbEmail', 'Email'), ('OnbOtp', 'Email code'), ('OnbName', 'Name'), ('OnbUsername', 'Username'), ('OnbLocation', 'Home city'), ('OnbPhoto', '09 Photo'), ('OnbFirstPick', '10 The hard part'), ('OnbAddFirst', '11 First pick'), ('OnbTransition', 'Loading'), ('FirstLand', 'First landing')]),
  ('core', 'Feed, adding & discovering', [('Feed', 'Feed'), ('FeedAd', 'Feed — Honorable + ad'), ('FeedEmpty', 'Feed — empty'), ('AddDish', '15 Add a dish'), ('AddDishTags', 'Add a dish — tags open'), ('TagSearch', 'Find a tag'), ('Swap', '17 Swap (list full)'), ('PickDetail', '18 Pick detail'), ('Discover', 'Discover map'), ('DiscoverHM', 'Discover — Honorable selected'), ('DiscoverFilters', '20 Filters'), ('DiscoverSearch', '21 Discover search'), ('Search', '22 People search'), ('Notifications', '23 Activity'), ('Saved', '24 Saved')]),
  ('share', 'Sharing lists', [('ShareHub', '25 Share — what to share'), ('ShareList', '26 Share — city list (link)'), ('ShareImage', '27 Share — food type (image)'), ('ShareCard', '28 Share — Final Meal (image)'), ('SharedList', '29 Friend opens a shared list')]),
- ('web', 'Shared lists on the web (no app needed)', [('WebList', '30 Web — list view'), ('WebMap', '31 Web — map view'), ('WebSignup', '32 Web — join prompt'), ('WebDesktop', '33 Web — desktop')]),
+ ('web', 'Shared lists on the web (no app needed)', [('WebList', '30 Web — list view'), ('WebMap', '31 Web — map view'), ('WebSignup', '32 Web — join prompt'), ('WebDesktop', '33 Web — desktop'), ('WebReport', 'Web — report a list (draft)')]),
  ('social', 'Profile & social', [('Profile', 'Profile — Final Meal'), ('ProfileHM', 'Profile — Honorable, Vancouver (by restaurant)'), ('ProfileMap', 'Profile — Map, Sushi filter'), ('MyLists', 'Your lists'), ('MyList', 'Your Vancouver list'), ('OtherProfile', '37 Someone else'), ('Followers', '38 Followers')]),
- ('settings', 'Settings & account', [('Settings', 'Settings'), ('RemoveAds', 'Remove ads — $5'), ('EditProfile', '40 Edit profile'), ('NotificationSettings', '41 Notifications'), ('Privacy', '42 Privacy & safety')]),
+ ('settings', 'Settings & account', [('Settings', 'Settings'), ('RemoveAds', 'Remove ads — $5'), ('EditProfile', '40 Edit profile'), ('NotificationSettings', '41 Notifications'), ('Privacy', '42 Privacy & safety'), ('MoreOptions', 'More options (draft)'), ('Report', 'Report sheet (draft)'), ('Blocked', 'Blocked accounts (draft)'), ('DeleteAccount', 'Delete account (draft)')]),
 ]
 boards = {'Main.dc.html': {'x': 0, 'y': 0, 'w': 1280, 'h': 900, 'title': 'Brand foundations'}, 'Wordmark.dc.html': {'x': 1360, 'y': 0, 'w': 1280, 'h': 900, 'title': 'Wordmark explorations'}}
 order = ['Main.dc.html', 'Wordmark.dc.html']
