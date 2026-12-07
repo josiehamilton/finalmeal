@@ -243,7 +243,7 @@ describe('Delete account', () => {
       alertButton('Delete your account for good?', 'Delete').onPress?.();
     });
     const call = add.mock.calls.find((c) => c[0] === 'hardwareBackPress');
-    expect(call?.[1]()).toBe(true);
+    expect(call?.[1](undefined as never)).toBe(true);
     await act(async () => fail?.(new TypeError('Network request failed')));
     expect(remove).toHaveBeenCalled();
     add.mockRestore();
