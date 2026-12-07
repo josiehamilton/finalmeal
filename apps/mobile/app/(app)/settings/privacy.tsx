@@ -1,13 +1,15 @@
-import { useRouter } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { friendlyMessage, updateMyProfile } from '@finalmeal/api';
+import { friendlyMessage, getBlockedAccounts, updateMyProfile } from '@finalmeal/api';
 import type { ProfilePatch } from '@finalmeal/api';
 import { colors, typeScale } from '@finalmeal/ui-tokens';
 import { ScreenHeader } from '../../../src/components/ScreenHeader';
+import { SettingsRow } from '../../../src/components/SettingsRow';
 import { VisibilityCards } from '../../../src/components/VisibilityCards';
 import type { Visibility } from '../../../src/components/VisibilityCards';
+import { useDownloadMyData } from '../../../src/lib/export-file';
 import { fontFamily } from '../../../src/lib/fonts';
 import { getSupabase } from '../../../src/lib/supabase';
 import { useSession } from '../../../src/providers/SessionProvider';
@@ -21,6 +23,26 @@ export default function Privacy() {
   const [error, setError] = useState<string | null>(null);
   // One save at a time, so a rollback can never undo a newer choice.
   const saving = useRef(false);
+  // How many people are blocked; null until known, and again if the count cannot be read.
+  const [blockedCount, setBlockedCount] = useState<number | null>(null);
+  const downloadData = useDownloadMyData();
+
+  // Reloads when you come back from Blocked accounts, so the count follows an unblock.
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false;
+      getBlockedAccounts(getSupabase())
+        .then((list) => {
+          if (!cancelled) setBlockedCount(list.length);
+        })
+        .catch(() => {
+          if (!cancelled) setBlockedCount(null);
+        });
+      return () => {
+        cancelled = true;
+      };
+    }, []),
+  );
 
   async function save(patch: ProfilePatch, rollback: () => void) {
     if (saving.current) return;
@@ -83,6 +105,36 @@ export default function Privacy() {
             {error}
           </Text>
         ) : null}
+        <View style={styles.section}>
+          <Text style={styles.sectionLabel}>Safety</Text>
+          <SettingsRow
+            icon="users"
+            label="Blocked accounts"
+            value={blockedCount === null ? undefined : String(blockedCount)}
+            onPress={() => router.push('/settings/blocked')}
+          />
+        </View>
+        <View style={styles.section}>
+          <Text style={styles.sectionLabel}>Your data</Text>
+          <SettingsRow
+            icon="download"
+            label="Download my data"
+            value={downloadData.busy ? 'Preparing…' : undefined}
+            disabled={downloadData.busy}
+            onPress={() => void downloadData.download()}
+          />
+          <SettingsRow
+            icon="trash"
+            label="Delete account"
+            danger
+            onPress={() => router.push('/settings/delete-account')}
+          />
+          {downloadData.error ? (
+            <Text style={styles.error} accessibilityRole="alert">
+              {downloadData.error}
+            </Text>
+          ) : null}
+        </View>
       </ScrollView>
     </SafeAreaView>
   );

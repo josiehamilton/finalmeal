@@ -1,15 +1,25 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
-import { updateMyProfile } from '@finalmeal/api';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import * as Sharing from 'expo-sharing';
+import { ApiError, exportMyData, getBlockedAccounts, updateMyProfile } from '@finalmeal/api';
 import Privacy from '../../app/(app)/settings/privacy';
 import { makeProfile } from '../test-support/profile';
+import { makeExport } from '../test-support/export';
 
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
-jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
+jest.mock('expo-router', () => ({
+  useRouter: () => mockRouter,
+  useFocusEffect: (cb: () => void) => {
+    jest.requireActual<typeof import('react')>('react').useEffect(cb, [cb]);
+  },
+}));
 jest.mock('@finalmeal/api', () => ({
   ...jest.requireActual('@finalmeal/api'),
   updateMyProfile: jest.fn(),
+  getBlockedAccounts: jest.fn(),
+  exportMyData: jest.fn(),
 }));
 jest.mock('../lib/supabase', () => ({ getSupabase: () => ({ fake: 'client' }) }));
+jest.mock('../lib/link-origin', () => ({ appLinkOrigin: () => 'https://finalmeal.app' }));
 const mockRefresh = jest.fn();
 let mockProfile = makeProfile();
 jest.mock('../providers/SessionProvider', () => ({
@@ -22,6 +32,15 @@ jest.mock('../providers/SessionProvider', () => ({
   }),
 }));
 const mockUpdate = jest.mocked(updateMyProfile);
+const mockBlocked = jest.mocked(getBlockedAccounts);
+const mockExport = jest.mocked(exportMyData);
+const blockedAri = {
+  id: 'u3',
+  username: 'arimitchell',
+  displayName: 'Ari Mitchell',
+  avatarUrl: null,
+  blockedAt: '2026-12-01T00:00:00Z',
+};
 
 const publicCard = () => screen.getByRole('radio', { name: /^Public/ });
 const privateCard = () => screen.getByRole('radio', { name: /^Private/ });
@@ -33,6 +52,8 @@ describe('Privacy & safety', () => {
     mockProfile = makeProfile();
     mockUpdate.mockResolvedValue(makeProfile());
     mockRefresh.mockResolvedValue(null);
+    mockBlocked.mockResolvedValue([]);
+    mockExport.mockResolvedValue(makeExport());
   });
 
   it('shows the decided copy', async () => {
@@ -51,8 +72,87 @@ describe('Privacy & safety', () => {
     ]) {
       expect(screen.getByText(line)).toBeOnTheScreen();
     }
-    expect(screen.queryByText('Safety')).toBeNull();
-    expect(screen.queryByText('Your data')).toBeNull();
+  });
+
+  it('has Safety and Your data sections, and never Muted words', async () => {
+    await render(<Privacy />);
+    expect(screen.getByText('Safety')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: /Blocked accounts/ })).toBeOnTheScreen();
+    expect(screen.getByText('Your data')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: /Download my data/ })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: /Delete account/ })).toBeOnTheScreen();
+    expect(screen.queryByText('Muted words')).toBeNull();
+  });
+
+  it('shows how many people are blocked, once it is known', async () => {
+    mockBlocked.mockResolvedValue([blockedAri]);
+    await render(<Privacy />);
+    expect(await screen.findByText('1')).toBeOnTheScreen();
+    expect(mockBlocked).toHaveBeenCalledWith({ fake: 'client' });
+  });
+
+  it('shows no count while it loads or when it fails', async () => {
+    mockBlocked.mockReturnValue(new Promise(() => {}));
+    await render(<Privacy />);
+    expect(screen.queryByText('0')).toBeNull();
+    expect(screen.queryByText('1')).toBeNull();
+  });
+
+  it('shows no count and no error when the blocked list will not load', async () => {
+    mockBlocked.mockRejectedValue(new TypeError('Network request failed'));
+    await render(<Privacy />);
+    await act(async () => {});
+    expect(screen.queryByText('0')).toBeNull();
+    expect(screen.queryByText('Can’t reach the kitchen right now.')).toBeNull();
+  });
+
+  it('opens Blocked accounts and Delete account', async () => {
+    await render(<Privacy />);
+    await fireEvent.press(screen.getByRole('button', { name: /Blocked accounts/ }));
+    expect(mockRouter.push).toHaveBeenCalledWith('/settings/blocked');
+    await fireEvent.press(screen.getByRole('button', { name: /Delete account/ }));
+    expect(mockRouter.push).toHaveBeenCalledWith('/settings/delete-account');
+  });
+
+  it('downloads the data: Preparing… meanwhile, then the share sheet gets the file', async () => {
+    jest.useFakeTimers({
+      now: new Date(2026, 11, 7, 12, 0, 0),
+      doNotFake: [
+        'setTimeout',
+        'clearTimeout',
+        'setInterval',
+        'clearInterval',
+        'setImmediate',
+        'nextTick',
+      ],
+    });
+    try {
+      let finish: (() => void) | undefined;
+      mockExport.mockReturnValue(new Promise((resolve) => (finish = () => resolve(makeExport()))));
+      await render(<Privacy />);
+      await fireEvent.press(screen.getByRole('button', { name: /Download my data/ }));
+      expect(mockExport).toHaveBeenCalledWith({ fake: 'client' }, 'https://finalmeal.app');
+      expect(screen.getByText('Preparing…')).toBeOnTheScreen();
+      expect(screen.getByRole('button', { name: /Download my data/ })).toBeDisabled();
+      await act(async () => finish?.());
+      expect(screen.queryByText('Preparing…')).toBeNull();
+      expect(Sharing.shareAsync).toHaveBeenCalledWith(
+        'file:///cache/final-meal-josiehamilton-2026-12-07.json',
+        expect.objectContaining({ mimeType: 'application/json' }),
+      );
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('shows the daily-limit copy when the download is refused', async () => {
+    mockExport.mockRejectedValue(new ApiError('limit', 'export_limit'));
+    await render(<Privacy />);
+    await fireEvent.press(screen.getByRole('button', { name: /Download my data/ }));
+    expect(
+      await screen.findByText('You’ve downloaded your data a few times today. Try again tomorrow.'),
+    ).toBeOnTheScreen();
+    expect(Sharing.shareAsync).not.toHaveBeenCalled();
   });
 
   it('reflects the saved visibility and home-city setting', async () => {

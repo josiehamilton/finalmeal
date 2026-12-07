@@ -4,3 +4,13 @@ jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(() => Promise.resolve(true)) }));
+// The share sheet and the file API have no implementation under Jest (the new File/Paths API).
+jest.mock('expo-sharing', () => ({ shareAsync: jest.fn(() => Promise.resolve()) }));
+jest.mock('expo-file-system', () => ({
+  Paths: { cache: { uri: 'file:///cache/' } },
+  File: jest.fn().mockImplementation((_dir, name) => ({
+    uri: `file:///cache/${name}`,
+    create: jest.fn(),
+    write: jest.fn(() => Promise.resolve()),
+  })),
+}));

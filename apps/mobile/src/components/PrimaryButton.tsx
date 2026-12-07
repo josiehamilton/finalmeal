@@ -11,8 +11,8 @@ interface PrimaryButtonProps {
   busy?: boolean;
   /** Tells a screen reader a call is in flight while the label stays put (an optimistic button). */
   announceBusy?: boolean;
-  /** `ghost` is the outlined button; `secondary` is the raised-ash button used beside a primary. */
-  variant?: 'primary' | 'ghost' | 'secondary';
+  /** `ghost` is the outlined button; `secondary` is the raised-ash button used beside a primary; `danger` is the destructive one (Delete my account). */
+  variant?: 'primary' | 'ghost' | 'secondary' | 'danger';
   icon?: ReactNode;
   /** `compact` is the 40-point button used beside other content, such as Edit profile. */
   size?: 'regular' | 'compact';
@@ -31,7 +31,8 @@ export function PrimaryButton({
   testID,
 }: PrimaryButtonProps) {
   const inactive = disabled || busy;
-  const labelColor = variant === 'primary' ? colors.white : colors.bone;
+  const labelColor =
+    variant === 'primary' ? colors.white : variant === 'danger' ? colors.night : colors.bone;
   return (
     <Pressable
       testID={testID}
@@ -75,6 +76,7 @@ const styles = StyleSheet.create({
   primary: { backgroundColor: colors.ember },
   ghost: { borderWidth: 1, borderColor: colors.lineStrong },
   secondary: { backgroundColor: colors.ashRaised },
+  danger: { backgroundColor: colors.danger },
   disabled: { opacity: 0.4 },
   pressed: { opacity: 0.85 },
   content: { flexDirection: 'row', alignItems: 'center', gap: 8 },
@@ -90,4 +92,5 @@ const variantStyle = {
   primary: styles.primary,
   ghost: styles.ghost,
   secondary: styles.secondary,
+  danger: styles.danger,
 } as const;

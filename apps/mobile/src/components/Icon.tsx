@@ -142,6 +142,13 @@ const GLYPHS = {
       <Path d="M4 22v-7" />
     </>
   ),
+  download: (
+    <>
+      <Path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+      <Path d="m7 10 5 5 5-5M12 15V3" />
+    </>
+  ),
+  trash: <Path d="M3 6h18M8 6V4h8v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />,
   block: (
     <>
       <Circle cx={12} cy={12} r={10} />

@@ -13,9 +13,18 @@ interface SettingsRowProps {
   onPress?: () => void;
   /** Paints the row in the danger colour and drops the chevron (Log out). */
   danger?: boolean;
+  /** Ignores taps (a row whose action is running). */
+  disabled?: boolean;
 }
 
-export function SettingsRow({ icon, label, value, onPress, danger = false }: SettingsRowProps) {
+export function SettingsRow({
+  icon,
+  label,
+  value,
+  onPress,
+  danger = false,
+  disabled = false,
+}: SettingsRowProps) {
   const tint = danger ? colors.danger : colors.smoke;
   const content = (
     <>
@@ -31,7 +40,13 @@ export function SettingsRow({ icon, label, value, onPress, danger = false }: Set
   );
   if (!onPress) return <View style={styles.row}>{content}</View>;
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={styles.row}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={styles.row}
+    >
       {content}
     </Pressable>
   );
