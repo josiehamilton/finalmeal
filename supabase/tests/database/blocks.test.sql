@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(34);
+select plan(43);
 
 -- Blocks (Phase 7, Task 2): written only through block_user / unblock_user, which also end every
 -- follow between the two. Runs on the dev seed: Josie ...0001, Mike ...0002, Ari ...0003,
@@ -14,11 +14,36 @@ returns void language sql as $$
     json_build_object('sub', p_uid, 'role', 'authenticated')::text, true);
 $$;
 
+-- Follow activities (and, through the fan-out trigger, their notifications) between Josie and
+-- Ari in both directions, plus Mike's follow of Josie as a control. Backdated, so nothing the
+-- functions write later can be mistaken for them.
+insert into public.activities (actor_id, type, target_user_id, created_at) values
+  ('00000000-0000-4000-8000-000000000001', 'followed', '00000000-0000-4000-8000-000000000003', now() - interval '2 days'),
+  ('00000000-0000-4000-8000-000000000003', 'followed', '00000000-0000-4000-8000-000000000001', now() - interval '2 days'),
+  ('00000000-0000-4000-8000-000000000001', 'follow_requested', '00000000-0000-4000-8000-000000000003', now() - interval '2 days'),
+  ('00000000-0000-4000-8000-000000000003', 'follow_accepted', '00000000-0000-4000-8000-000000000001', now() - interval '2 days'),
+  ('00000000-0000-4000-8000-000000000002', 'followed', '00000000-0000-4000-8000-000000000001', now() - interval '2 days');
+-- The fan-out trigger is deferred to commit: fire it now.
+set constraints all immediate;
+set constraints all deferred;
+
 create temp table t_before as
-  select (select count(*) from public.activities) as acts,
-         (select count(*) from public.notifications) as notes,
-         (select count(*) from public.push_outbox) as pushes;
-grant select on t_before to authenticated;
+  select (select count(*) from public.follows) as follows_n,
+         (select array_agg(id) from public.activities) as acts,
+         (select array_agg(id) from public.notifications) as notes,
+         (select array_agg(id) from public.push_outbox) as pushes;
+create temp table t_pair_acts as
+  select id from public.activities
+  where type in ('followed', 'follow_requested', 'follow_accepted')
+    and ((actor_id = '00000000-0000-4000-8000-000000000001' and target_user_id = '00000000-0000-4000-8000-000000000003')
+      or (actor_id = '00000000-0000-4000-8000-000000000003' and target_user_id = '00000000-0000-4000-8000-000000000001'));
+create temp table t_mike_act as
+  select id from public.activities
+  where actor_id = '00000000-0000-4000-8000-000000000002' and type = 'followed'
+    and target_user_id = '00000000-0000-4000-8000-000000000001';
+grant select on t_before, t_pair_acts, t_mike_act to authenticated;
+select ok((select count(*) from public.notifications where activity_id in (select id from t_pair_acts)) > 0,
+  'precondition: the pair''s follow activities have notifications');
 
 -- ===== Structure =====
 select has_function('public', 'block_user', array['uuid'], 'block_user exists');
@@ -38,10 +63,12 @@ select is((select count(*)::int from public.follows
   'every follow between Josie and Ari is gone, both directions');
 select is((select count(*)::int from public.follows
   where '00000000-0000-4000-8000-000000000002' in (follower_id, followee_id)), 2,
-  'Mike''s follows with Josie are untouched');
+  'Mike''s follows with Josie (the rows Josie can see) are untouched');
+create temp table t_josie_follows as select count(*)::int as n from public.follows;
 select lives_ok($$select public.block_user('00000000-0000-4000-8000-000000000003')$$, 'blocking again is fine');
 select is((select count(*)::int from public.blocks), 1, 'still one blocks row');
-select is((select count(*)::int from public.follows), 7, 'a repeat changes no follows (7 involve Josie)');
+select is((select count(*)::int from public.follows), (select n from t_josie_follows),
+  'a repeat changes no follows (all the rows Josie can see)');
 
 select throws_ok($$select public.block_user('00000000-0000-4000-8000-000000000001')$$,
   'P0001', 'cannot_block_self', 'cannot block yourself');
@@ -90,16 +117,39 @@ select is((select count(*)::int from public.follows
 select test_login('00000000-0000-4000-8000-000000000003');
 select is((select count(*)::int from public.get_profile('00000000-0000-4000-8000-000000000001')), 1,
   'Ari sees Josie''s profile again');
+select is((select count(*)::int from public.get_my_notifications()
+  where actor_id = '00000000-0000-4000-8000-000000000001'
+    and type in ('followed', 'follow_requested', 'follow_accepted')), 0,
+  'after unblocking, Ari has no follow notification from Josie');
+select test_login('00000000-0000-4000-8000-000000000001');
+select is((select count(*)::int from public.get_my_notifications()
+  where actor_id = '00000000-0000-4000-8000-000000000003'
+    and type in ('followed', 'follow_requested', 'follow_accepted')), 0,
+  'after unblocking, Josie has no follow notification from Ari');
+select test_login('00000000-0000-4000-8000-000000000003');
 select test_login('00000000-0000-4000-8000-000000000001');
 select lives_ok($$select public.block_user('00000000-0000-4000-8000-000000000003')$$, 'Josie blocks Ari again');
 
--- ===== Nothing is written for either person =====
+-- ===== Superuser view: what is left and what was written =====
 reset role;
+select is((select count(*)::int from public.follows), (select follows_n::int from t_before) - 3,
+  'only the three follows between Josie and Ari and Sam and Priya are gone');
+select is((select count(*)::int from public.follows
+  where '00000000-0000-4000-8000-000000000002' in (follower_id, followee_id)), 2,
+  'Mike''s follows are untouched (checked as superuser)');
+select is((select count(*)::int from public.activities where id in (select id from t_pair_acts)), 0,
+  'the follow activities between Josie and Ari are gone');
+select is((select count(*)::int from public.notifications where activity_id in (select id from t_pair_acts)), 0,
+  'their notifications are gone');
+select is((select count(*)::int from public.push_outbox where activity_id in (select id from t_pair_acts)), 0,
+  'their queued pushes are gone');
+select is((select count(*)::int from public.activities where id in (select id from t_mike_act)), 1,
+  'Mike''s follow activity is kept');
 select is((select (count(*) = 0) from (
-  select (select count(*) from public.activities) - acts as a,
-         (select count(*) from public.notifications) - notes as n,
-         (select count(*) from public.push_outbox) - pushes as p
-  from t_before) d where a <> 0 or n <> 0 or p <> 0), true,
+  select id from public.activities where not (id = any (select unnest(acts) from t_before))
+  union all select id from public.notifications where not (id = any (select unnest(notes) from t_before))
+  union all select id from public.push_outbox
+    where not (id = any (coalesce((select pushes from t_before), '{}')))) d), true,
   'block, unblock and block again wrote no activities, notifications or pushes');
 
 select * from finish();

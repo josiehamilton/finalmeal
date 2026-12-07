@@ -47,14 +47,17 @@ describe('blocking people', () => {
     const a = await newPerson();
     const b = await newPerson();
     await addAPick(b.client);
+    await addAPick(a.client);
     await followUser(a.client, b.id);
     expect((await getProfilePicks(a.client, b.id)).length).toBe(1);
+    expect((await getProfilePicks(b.client, a.id)).length).toBe(1);
 
     await blockUser(b.client, a.id);
 
     expect(await getProfile(a.client, b.id)).toBeNull();
     expect(await getProfile(b.client, a.id)).toBeNull();
     expect(await getProfilePicks(a.client, b.id)).toEqual([]);
+    expect(await getProfilePicks(b.client, a.id)).toEqual([]);
     await expect(followUser(a.client, b.id)).rejects.toMatchObject({ code: 'profile_unavailable' });
     expect((await getBlockedAccounts(b.client)).map((p) => p.id)).toEqual([a.id]);
     expect(await getBlockedAccounts(a.client)).toEqual([]);
