@@ -118,7 +118,7 @@
   cursor: pointer;
 }
 
-.send:disabled {
+.send[aria-disabled='true'] {
   opacity: 0.4;
   cursor: default;
 }
@@ -128,20 +128,4 @@
   font-size: 13px;
   font-weight: 500;
   color: var(--fm-danger);
-}
-
-@media (min-width: 640px) {
-  .layer {
-    align-items: center;
-  }
-
-  .sheet {
-    max-height: 90dvh;
-    border-radius: var(--fm-radius-sheet);
-    border: 1px solid var(--fm-line-strong);
-  }
-
-  .handle {
-    display: none;
-  }
 }

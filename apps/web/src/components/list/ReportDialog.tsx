@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   REPORT_COPY,
@@ -29,6 +29,7 @@ const COUNTER_FROM = 400;
 export function ReportDialog({ listId, onClose }: ReportDialogProps) {
   const dialog = useRef<HTMLDivElement>(null);
   const inFlight = useRef(false);
+  const doneButton = useRef<HTMLButtonElement>(null);
   const [reason, setReason] = useState<ReportReason | null>(null);
   const [details, setDetails] = useState('');
   const [busy, setBusy] = useState(false);
@@ -37,6 +38,11 @@ export function ReportDialog({ listId, onClose }: ReportDialogProps) {
   const onKeyDown = useDialog(dialog, onClose);
   const title = reportTitle('list');
   const headingId = 'report-dialog-title';
+
+  // The Send button goes away once the report is sent; keep focus inside the dialog.
+  useEffect(() => {
+    if (sent) doneButton.current?.focus();
+  }, [sent]);
 
   async function send() {
     if (!reason || !canSendReport(reason, busy)) return;
@@ -75,7 +81,7 @@ export function ReportDialog({ listId, onClose }: ReportDialogProps) {
         {sent ? (
           <>
             <p className={styles.sub}>{reportDoneBody()}</p>
-            <button type="button" className={styles.send} onClick={onClose}>
+            <button ref={doneButton} type="button" className={styles.send} onClick={onClose}>
               Done
             </button>
           </>
@@ -117,7 +123,7 @@ export function ReportDialog({ listId, onClose }: ReportDialogProps) {
             <button
               type="button"
               className={styles.send}
-              disabled={!canSendReport(reason, busy)}
+              aria-disabled={!canSendReport(reason, busy)}
               onClick={() => void send()}
             >
               {REPORT_COPY.send}

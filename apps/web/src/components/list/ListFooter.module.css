@@ -34,3 +34,8 @@
   outline-offset: 3px;
   border-radius: 2px;
 }
+
+.reserved {
+  font-size: 13px;
+  visibility: hidden;
+}

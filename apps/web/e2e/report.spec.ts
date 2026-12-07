@@ -115,6 +115,65 @@ test('a signed-in viewer reports straight away, and Escape closes the dialog', a
   await expect(dialog).toHaveCount(0);
 });
 
+test('works from the keyboard, keeps focus, and closes by Escape, Close or the backdrop', async ({
+  page,
+  context,
+}) => {
+  const owner = await freshPerson('Olive Owner');
+  await addPickAt(owner, 'Test Noodles', 'final');
+  const { slug } = await shareEverything(owner, 'Olive’s list');
+  const viewer = await freshPerson('Vic Viewer');
+  const stored = await storedSession(viewer);
+  await context.addInitScript(([k, v]) => localStorage.setItem(k!, v!), [stored.key, stored.value]);
+
+  await page.goto(`/l/${slug}`);
+  const opener = page.getByRole('button', { name: 'Report this list' });
+  await opener.focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Report this list' });
+  await expect(dialog).toBeVisible();
+
+  // Close button, then a reason, then the details, then Send: all by keyboard.
+  await expect(dialog.getByRole('button', { name: 'Close' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(dialog.getByRole('radio', { name: 'Spam or fake' })).toBeFocused();
+  await page.keyboard.press('Space');
+  await expect(dialog.getByRole('radio', { name: 'Spam or fake' })).toBeChecked();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  const send = dialog.getByRole('button', { name: 'Send report' });
+  await expect(send).toBeFocused();
+  await page.keyboard.press('Enter');
+
+  // Focus lands on Done, so Escape still works and the result is announced from inside the dialog.
+  const done = page.getByRole('dialog', { name: 'Thanks for telling us.' });
+  await expect(done.getByRole('button', { name: 'Done' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(opener).toBeFocused();
+
+  // Close returns focus to the opener too.
+  await opener.click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(opener).toBeFocused();
+
+  // So does a click on the backdrop.
+  await opener.click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.mouse.click(5, 5);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('Close on the sign-up sheet returns focus to Report this list', async ({ page }) => {
+  await page.goto('/l/josies-vancouver');
+  const opener = page.getByRole('button', { name: 'Report this list' });
+  await opener.click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(opener).toBeFocused();
+});
+
 test('the owner sees no Report this list', async ({ page, context }) => {
   const owner = await freshPerson('Olive Owner');
   await addPickAt(owner, 'Test Noodles', 'final');
@@ -122,9 +181,11 @@ test('the owner sees no Report this list', async ({ page, context }) => {
   const stored = await storedSession(owner);
   await context.addInitScript(([k, v]) => localStorage.setItem(k!, v!), [stored.key, stored.value]);
 
+  // The page is only settled once the signed-in re-read has come back; until then nothing is shown.
+  const reread = page.waitForResponse((r) => r.url().includes('/rest/v1/rpc/get_shared_list?'));
   await page.goto(`/l/${slug}`);
+  await reread;
+  await expect(page.getByRole('button', { name: 'Log out' })).toBeVisible();
   await expect(page.getByText('© Final Meal')).toBeVisible();
-  // Give the signed-in re-read time to settle, then check again.
-  await expect(page.getByRole('button', { name: 'Follow', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Report this list' })).toHaveCount(0);
 });

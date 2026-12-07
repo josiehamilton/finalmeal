@@ -125,7 +125,8 @@ export function ListBody({
   const picks = reread.status === 'ok' ? reread.picks : serverPicks;
   // A signed-in viewer's owner flag is only known after the re-read; until then show neither Save nor Follow.
   const unsettled = signedIn && !rereadDone;
-  const isOwner = signedIn && list.viewerIsOwner;
+  // The re-read says so, and so does the session itself (a failed re-read must not show an owner Report).
+  const isOwner = signedIn && (list.viewerIsOwner || session.profile?.id === list.owner.id);
   // `?report=1` (back from /join) is one-time too: the dialog opens below once we know who is looking.
   useEffect(() => {
     if (session.status === 'loading') return;
@@ -146,6 +147,7 @@ export function ListBody({
     setReportPending(false);
   }, []);
 
+  const settling = unsettled || session.status === 'loading';
   const isSaved = useCallback(
     (pick: SharedListPick) => savedOverride[pick.id] ?? pick.saved,
     [savedOverride],
@@ -368,7 +370,8 @@ export function ListBody({
         )}
         <div className={styles.footerSlot}>
           <ListFooter
-            onReport={isOwner || unsettled || session.status === 'loading' ? undefined : onReport}
+            onReport={isOwner || settling ? undefined : onReport}
+            reserveReport={settling && !isOwner}
           />
         </div>
       </div>
