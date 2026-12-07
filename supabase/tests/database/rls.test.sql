@@ -63,8 +63,8 @@ insert into public.notifications (id, user_id, activity_id) values
    '60000000-0000-0000-0000-000000000001'),
   ('70000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-00000000000b',
    '60000000-0000-0000-0000-000000000001');
-insert into public.reports (reporter_id, target_type, target_id, reason) values
-  ('00000000-0000-0000-0000-00000000000c', 'pick', '30000000-0000-0000-0000-00000000000a', 'seed report');
+insert into public.reports (reporter_id, target_type, target_id, reason, details) values
+  ('00000000-0000-0000-0000-00000000000c', 'pick', '30000000-0000-0000-0000-00000000000a', 'spam', 'seed report');
 
 -- ===== Signed out (anon) =====
 set local role anon;
@@ -96,7 +96,7 @@ select is((select count(*)::int from public.follows), 0, 'anon cannot see follow
 select is((select count(*)::int from public.activities), 0, 'anon cannot see activities');
 select is((select count(*)::int from public.notifications), 0, 'anon cannot see notifications');
 select is((select count(*)::int from public.saves), 0, 'anon cannot see saves');
-select is((select count(*)::int from public.reports), 0, 'anon cannot see reports');
+select throws_ok($$select count(*) from public.reports$$, '42501', null, 'anon cannot read reports');
 
 -- ===== Signed in as B =====
 reset role;
@@ -127,7 +127,7 @@ select is((select count(*)::int from public.saves), 0, 'B cannot see A''s saves'
 select is((select count(*)::int from public.blocks), 0, 'B cannot see A''s blocks');
 select is((select count(*)::int from public.push_tokens), 0, 'B cannot see A''s push tokens');
 select is((select count(*)::int from public.device_attestations), 0, 'B cannot see A''s attestations');
-select is((select count(*)::int from public.reports), 0, 'B cannot read reports');
+select throws_ok($$select count(*) from public.reports$$, '42501', null, 'B cannot read reports');
 
 -- Writes against A's rows touch nothing (checked from A's side further down)
 -- Phase 3 closed direct writes to picks and pick_tags (the pick functions are the only way in),
@@ -227,16 +227,16 @@ select throws_ok($$delete from public.blocks where blocker_id = '00000000-0000-0
 select is((select count(*)::int from public.push_tokens), 1, 'A sees A''s push tokens');
 select is((select count(*)::int from public.device_attestations), 1, 'A sees A''s attestations');
 
--- Reports are write-only
-select lives_ok($$
+-- Reports are filed only through report_content: no direct reads or writes
+select throws_ok($$
   insert into public.reports (reporter_id, target_type, target_id, reason)
   values ('00000000-0000-0000-0000-00000000000a', 'pick', '30000000-0000-0000-0000-00000000000b', 'spam')
-$$, 'A can file a report');
-select is((select count(*)::int from public.reports), 0, 'A cannot read reports back, even their own');
+$$, '42501', null, 'A cannot file a report by inserting directly');
+select throws_ok($$select count(*) from public.reports$$, '42501', null, 'A cannot read reports back, even their own');
 select throws_ok($$
   insert into public.reports (reporter_id, target_type, target_id, reason)
   values ('00000000-0000-0000-0000-00000000000b', 'pick', '30000000-0000-0000-0000-00000000000b', 'spam')
-$$, '42501', null, 'A cannot file a report as B');
+$$, '42501', null, 'A cannot file a report as B directly either');
 
 -- Ownership cannot be transferred
 select throws_ok($$update public.picks set user_id = '00000000-0000-0000-0000-00000000000b' where id = '30000000-0000-0000-0000-00000000000a'$$,

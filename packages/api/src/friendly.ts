@@ -26,6 +26,8 @@ const COPY = {
   list_not_found: 'This list isn’t available.',
   list_limit: 'You’ve made a lot of lists today. Try again tomorrow.',
   invalid_list_title: 'Give the list a name (up to 80 characters).',
+  report_limit: 'You’ve sent a lot of reports today. Try again tomorrow.',
+  report_target_unavailable: 'That isn’t available any more.',
   network: 'Can’t reach the kitchen right now.',
   unknown: 'Something went wrong. Try again.',
 } as const;
@@ -53,6 +55,7 @@ export function friendlyMessage(e: unknown): string {
     case 'cannot_block_self':
     case 'invalid_push_token':
     case 'invalid_list_filter':
+    case 'invalid_report':
       return COPY.unknown;
     default:
       return COPY[code];

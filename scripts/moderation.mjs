@@ -1,0 +1,167 @@
+// The moderation tool: `pnpm mod -- <command>`. There is no admin dashboard in the MVP; this
+// calls the service-only mod_* SQL functions (migration 20261207120000_reports.sql).
+//
+//   reports [open|actioned|dismissed]    list reports, newest first
+//   resolve <report-id> actioned|dismissed
+//   flag @user [note]                    set the person's trust level to flagged
+//   unflag @user [note]                  back to new (re-checked at once)
+//   list-off <slug>                      turn a shared list off
+//   trust-refresh                        run the hourly trust sweep now
+//   whois @user                          trust level and the last 5 trust events
+//
+// Connects with DATABASE_URL, or the local stack's database URL from `supabase status -o json`.
+// Prints the database host it talks to, never a password.
+import { execFileSync } from 'node:child_process';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+export const USAGE = `Usage: pnpm mod -- <command>
+  reports [open|actioned|dismissed]
+  resolve <report-id> actioned|dismissed
+  flag @user [note]
+  unflag @user [note]
+  list-off <slug>
+  trust-refresh
+  whois @user`;
+
+const STATUSES = ['open', 'actioned', 'dismissed'];
+const bare = (name) => name.replace(/^@/, '');
+
+/** { command, args } for a valid command line, otherwise { error }. */
+export function parseModCommand(argv) {
+  const [command, ...rest] = argv;
+  if (!command) return { error: USAGE };
+  switch (command) {
+    case 'reports': {
+      const status = rest[0] ?? 'open';
+      if (!STATUSES.includes(status) || rest.length > 1) return { error: USAGE };
+      return { command, args: [status] };
+    }
+    case 'resolve':
+      if (rest.length !== 2 || !['actioned', 'dismissed'].includes(rest[1]))
+        return { error: USAGE };
+      return { command, args: [rest[0], rest[1]] };
+    case 'flag':
+    case 'unflag': {
+      if (rest.length < 1 || bare(rest[0]) === '') return { error: USAGE };
+      const note = rest.slice(1).join(' ');
+      return { command, args: note ? [bare(rest[0]), note] : [bare(rest[0])] };
+    }
+    case 'list-off':
+      if (rest.length !== 1) return { error: USAGE };
+      return { command, args: [rest[0]] };
+    case 'trust-refresh':
+      if (rest.length) return { error: USAGE };
+      return { command, args: [] };
+    case 'whois':
+      if (rest.length !== 1 || bare(rest[0]) === '') return { error: USAGE };
+      return { command, args: [bare(rest[0])] };
+    default:
+      return { error: USAGE };
+  }
+}
+
+function localDatabaseUrl() {
+  const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+  let stdout;
+  try {
+    stdout = execFileSync(resolve(root, 'node_modules/.bin/supabase'), ['status', '-o', 'json'], {
+      cwd: root,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+  } catch {
+    throw new Error('could not read local Supabase status. Is it running? Try: pnpm db:start');
+  }
+  const start = stdout.indexOf('{');
+  const end = stdout.lastIndexOf('}');
+  const url = start === -1 ? undefined : JSON.parse(stdout.slice(start, end + 1)).DB_URL;
+  if (!url) throw new Error('Supabase status has no DB_URL. Try: pnpm db:start');
+  return url;
+}
+
+async function run(sql, parsed) {
+  const { command, args } = parsed;
+  switch (command) {
+    case 'reports': {
+      const rows =
+        await sql`select * from public.mod_list_reports(${args[0]}::public.report_status, 100)`;
+      if (rows.length === 0) return console.log(`No ${args[0]} reports.`);
+      console.table(
+        rows.map((r) => ({
+          id: r.id,
+          when: r.created_at.toISOString().slice(0, 16).replace('T', ' '),
+          reason: r.reason,
+          target: `${r.target_type}: ${r.target_label ?? '(gone)'}`,
+          owner: r.owner_username ? `@${r.owner_username}` : '',
+          by: r.reporter_username ? `@${r.reporter_username}` : '(deleted)',
+          details: r.details ?? '',
+        })),
+      );
+      return;
+    }
+    case 'resolve':
+      await sql`select public.mod_resolve_report(${args[0]}::uuid, ${args[1]}::public.report_status)`;
+      return console.log(`Report ${args[0]} marked ${args[1]}.`);
+    case 'flag':
+      await sql`select public.mod_set_trust(${args[0]}, 'flagged', ${args[1] ?? null})`;
+      return console.log(`@${args[0]} is flagged.`);
+    case 'unflag': {
+      await sql`select public.mod_set_trust(${args[0]}, 'new', ${args[1] ?? null})`;
+      const [row] = await sql`select trust_level from public.mod_whois(${args[0]}) limit 1`;
+      return console.log(`@${args[0]} is unflagged (now ${row.trust_level}).`);
+    }
+    case 'list-off':
+      await sql`select public.mod_turn_off_list(${args[0]})`;
+      return console.log(`List ${args[0]} is turned off.`);
+    case 'trust-refresh': {
+      const [row] = await sql`select public.refresh_trust_levels() as promoted`;
+      return console.log(`Trust sweep done: ${row.promoted} promoted to trusted.`);
+    }
+    case 'whois': {
+      const rows = await sql`select * from public.mod_whois(${args[0]})`;
+      console.log(
+        `@${args[0]}: ${rows[0].trust_level} (joined ${rows[0].created_at.toISOString().slice(0, 10)})`,
+      );
+      const events = rows.filter((r) => r.event_at);
+      if (events.length === 0) return console.log('No trust events.');
+      console.table(
+        events.map((r) => ({
+          when: r.event_at.toISOString().slice(0, 16).replace('T', ' '),
+          change: `${r.from_level} -> ${r.to_level}`,
+          reason: r.reason,
+          note: r.note ?? '',
+        })),
+      );
+      return;
+    }
+  }
+}
+
+async function main() {
+  const parsed = parseModCommand(process.argv.slice(2).filter((a) => a !== '--'));
+  if ('error' in parsed) {
+    console.error(parsed.error);
+    process.exit(1);
+  }
+  let url;
+  try {
+    url = process.env.DATABASE_URL || localDatabaseUrl();
+  } catch (e) {
+    console.error(`mod: ${e.message}`);
+    process.exit(1);
+  }
+  const { default: postgres } = await import('postgres');
+  const sql = postgres(url, { max: 1, onnotice: () => {} });
+  try {
+    console.log(`Database: ${new URL(url).host}`);
+    await run(sql, parsed);
+  } catch (e) {
+    console.error(`mod: ${e.message}`);
+    process.exitCode = 1;
+  } finally {
+    await sql.end();
+  }
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main();

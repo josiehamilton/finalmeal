@@ -797,9 +797,11 @@ export type Database = {
       reports: {
         Row: {
           created_at: string;
+          details: string | null;
           id: string;
-          reason: string;
-          reporter_id: string;
+          reason: Database['public']['Enums']['report_reason'];
+          reporter_id: string | null;
+          resolved_at: string | null;
           status: Database['public']['Enums']['report_status'];
           target_id: string;
           target_type: Database['public']['Enums']['report_target'];
@@ -807,18 +809,22 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           created_at?: string;
+          details?: string | null;
           id?: string;
-          reason: string;
-          reporter_id: string;
+          reason: Database['public']['Enums']['report_reason'];
+          reporter_id?: string | null;
+          resolved_at?: string | null;
           status?: Database['public']['Enums']['report_status'];
           target_id: string;
           target_type: Database['public']['Enums']['report_target'];
         };
         Update: {
           created_at?: string;
+          details?: string | null;
           id?: string;
-          reason?: string;
-          reporter_id?: string;
+          reason?: Database['public']['Enums']['report_reason'];
+          reporter_id?: string | null;
+          resolved_at?: string | null;
           status?: Database['public']['Enums']['report_status'];
           target_id?: string;
           target_type?: Database['public']['Enums']['report_target'];
@@ -1075,6 +1081,7 @@ export type Database = {
       _blocked_with: { Args: { p_viewer: string }; Returns: string[] };
       _can_see: { Args: { p_owner: string; p_viewer: string }; Returns: boolean };
       _check_pick_photo: { Args: { p_path: string; p_uid: string }; Returns: undefined };
+      _check_report_threshold: { Args: { p_user: string }; Returns: undefined };
       _claim_final_slot: {
         Args: { p_replace_slot: number; p_uid: string };
         Returns: Record<string, unknown>;
@@ -1245,6 +1252,10 @@ export type Database = {
           body: string;
           title: string;
         }[];
+      };
+      _report_target_owner: {
+        Args: { p_id: string; p_type: Database['public']['Enums']['report_target'] };
+        Returns: string;
       };
       _resolve_dish: {
         Args: { p_dish_id: string; p_dish_name: string; p_place_id: string };
@@ -1855,6 +1866,46 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      mod_list_reports: {
+        Args: { p_limit?: number; p_status?: Database['public']['Enums']['report_status'] };
+        Returns: {
+          created_at: string;
+          details: string;
+          id: string;
+          owner_username: string;
+          reason: Database['public']['Enums']['report_reason'];
+          reporter_username: string;
+          status: Database['public']['Enums']['report_status'];
+          target_id: string;
+          target_label: string;
+          target_type: Database['public']['Enums']['report_target'];
+        }[];
+      };
+      mod_resolve_report: {
+        Args: { p_id: string; p_status: Database['public']['Enums']['report_status'] };
+        Returns: undefined;
+      };
+      mod_set_trust: {
+        Args: {
+          p_level: Database['public']['Enums']['trust_level'];
+          p_note?: string;
+          p_username: string;
+        };
+        Returns: undefined;
+      };
+      mod_turn_off_list: { Args: { p_slug: string }; Returns: undefined };
+      mod_whois: {
+        Args: { p_username: string };
+        Returns: {
+          created_at: string;
+          event_at: string;
+          from_level: Database['public']['Enums']['trust_level'];
+          note: string;
+          reason: string;
+          to_level: Database['public']['Enums']['trust_level'];
+          trust_level: Database['public']['Enums']['trust_level'];
+        }[];
+      };
       move_final: {
         Args: { p_pick_id: string; p_to_slot: number };
         Returns: {
@@ -2015,6 +2066,15 @@ export type Database = {
       refresh_trust_levels: { Args: Record<PropertyKey, never>; Returns: number };
       register_push_token: { Args: { p_platform: string; p_token: string }; Returns: undefined };
       remove_pick: { Args: { p_pick_id: string }; Returns: undefined };
+      report_content: {
+        Args: {
+          p_details?: string;
+          p_reason: Database['public']['Enums']['report_reason'];
+          p_target_id: string;
+          p_target_type: Database['public']['Enums']['report_target'];
+        };
+        Returns: string;
+      };
       respond_follow_request: {
         Args: { p_accept: boolean; p_follower_id: string };
         Returns: undefined;
@@ -2242,6 +2302,8 @@ export type Database = {
       pick_tier: 'final' | 'honorable';
       place_source: 'overture' | 'custom';
       profile_visibility: 'public' | 'private';
+      report_reason:
+        'spam' | 'offensive' | 'harassment' | 'private_info' | 'undisclosed_owner' | 'other';
       report_status: 'open' | 'actioned' | 'dismissed';
       report_target: 'pick' | 'profile' | 'list' | 'place';
       tag_kind: 'food_type' | 'dietary' | 'personal';
@@ -2375,6 +2437,14 @@ export const Constants = {
       pick_tier: ['final', 'honorable'],
       place_source: ['overture', 'custom'],
       profile_visibility: ['public', 'private'],
+      report_reason: [
+        'spam',
+        'offensive',
+        'harassment',
+        'private_info',
+        'undisclosed_owner',
+        'other',
+      ],
       report_status: ['open', 'actioned', 'dismissed'],
       report_target: ['pick', 'profile', 'list', 'place'],
       tag_kind: ['food_type', 'dietary', 'personal'],

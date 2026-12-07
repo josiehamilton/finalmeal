@@ -190,6 +190,10 @@ If `pnpm dev` can't reach the database, run `pnpm db:start` first.
 
 The integration tests create real sign-ups and leave those people behind in the local database. Run `pnpm db:reset` after them and before `pnpm db:test` or `pnpm test:e2e`, which expect exactly the sample people.
 
+## Moderation
+
+There is no admin dashboard. `pnpm mod -- <command>` talks to the database directly: `reports [open|actioned|dismissed]`, `resolve <report-id> actioned|dismissed`, `flag @user [note]`, `unflag @user [note]`, `list-off <slug>`, `trust-refresh` and `whois @user`. It uses the local database by default, or `DATABASE_URL` when set, and prints which host it is talking to. See `docs/ops/supabase.md` ("Reports and moderation").
+
 ## Local tools
 
 - **Studio** (browse the database): http://127.0.0.1:54323

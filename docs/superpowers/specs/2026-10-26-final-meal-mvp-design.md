@@ -35,7 +35,7 @@ Feed ads + paid ad removal (pricing decided after the cost model), story-image s
 | Places | Overture Maps places (public, no account; Apache 2.0, CDLA Permissive 2.0 and CC0 by source; monthly releases) imported into our own database; custom place fallback (name + street address or "no fixed address" + city; public businesses only) |
 | Dish identity | Suggest existing dishes at the place while typing; normalise and fuzzy-match names; merges keep each person's original wording |
 | Sign-in | Email code, Apple, Google. No phone at sign-up; phone verification only as a step-up for flagged accounts |
-| Authenticity | Core requirement: device attestation, trusted-only counts and rankings, pattern checks, owner disclosure, reporting |
+| Authenticity | Core requirement: device attestation, trusted-only counts and rankings, pattern checks, owner disclosure, reporting. The MVP's one pattern check is the report rule: 3 different trusted reporters with open reports in 30 days flag an account automatically |
 | Sharing | Link-first; lists are live saved filters; links open the app if installed, otherwise the web |
 | Visibility | Everyone starts Public; Private is a setting |
 | Optional fields | Photo, note and tags are all optional |
@@ -106,7 +106,7 @@ All tables use UUID primary keys and `created_at`/`updated_at` timestamps. Row-l
 | `save_push_log` | `actor_id`, `pick_id`, `last_pushed_at` | remembers the last "saved your pick" push so save, unsave, save again does not push the owner twice in 24 hours; no client access |
 | `device_attestations` | `user_id`, `platform`, `result`, `checked_at` | feeds trust; written only by the `attest-device` Edge Function (service role), at most 10 rows per person per 24 hours |
 | `trust_events` | `user_id`, `from_level`, `to_level`, `reason` (`rule`/`reports`/`moderator`), `note`, `created_at` | log of every trust level change; no client can read it |
-| `reports` | `reporter_id`, `target_type` (`pick`/`profile`/`list`/`place`), `target_id`, `reason`, `status` | |
+| `reports` | `reporter_id` (null once the reporter's account is deleted), `target_type` (`pick`/`profile`/`list`/`place`), `target_id`, `reason` (`spam`/`offensive`/`harassment`/`private_info`/`undisclosed_owner`/`other`), `details` (optional, ≤ 500 characters), `status` (`open`/`actioned`/`dismissed`), `resolved_at`, `created_at` | filed only through `report_content` (one open report per reporter and target, 20 a day); no client can read or write the table; moderated with `pnpm mod` |
 
 **Derived data:**
 
@@ -119,7 +119,7 @@ All tables use UUID primary keys and `created_at`/`updated_at` timestamps. Row-l
 - They become `trusted` when all of these hold: account age ≥ 3 days, a profile photo or bio, at least 2 picks at 2 different places, attestation passed (on mobile; one `passed` `device_attestations` row), and not flagged.
 - **When it is evaluated:** a `new` account is re-checked straight away by triggers when it adds a pick, changes its bio or photo, or gets an attestation row, and once an hour by the `refresh-trust-levels` `pg_cron` job (`refresh_trust_levels()`), which is what lets "3 days old" pass on its own. Each promotion writes a `trust_events` row.
 - **Sticky:** a `trusted` account stays trusted (even if it later removes picks) unless it is flagged. A flagged account is never promoted by a trigger or the sweep; unflagging returns it to `new` and re-evaluates it at once.
-- `flagged` is set by reports or pattern checks. Flagged accounts are excluded from counts and can be asked for step-up phone verification.
+- `flagged` is set by reports (3 different `trusted` reporters with open reports against the person, their picks or lists in the last 30 days; new accounts' reports never count) or by a moderator (`pnpm mod`). Flagged accounts are excluded from counts and can be asked for step-up phone verification.
 - A brand-new account's picks still show on its own profile, in its shared lists and in its followers' feeds. They just don't move counts, Nearby or trending.
 
 ## 5. Key flows

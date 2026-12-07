@@ -72,6 +72,8 @@ export { getFollowingFeed, getNearbyFeed, getPlacePickers } from './feed';
 export type { FeedCursor, FeedItem, FeedKind } from './feed';
 export { blockUser, getBlockedAccounts, unblockUser } from './blocks';
 export type { BlockedAccount } from './blocks';
+export { reportContent } from './reports';
+export type { ReportInput } from './reports';
 export { getMySaves, saveDish, unsaveDish } from './saves';
 export type { SavedDish } from './saves';
 export {

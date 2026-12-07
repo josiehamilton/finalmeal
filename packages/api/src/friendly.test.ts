@@ -37,6 +37,9 @@ const COPY: Array<[string, string]> = [
   ['list_limit', 'You’ve made a lot of lists today. Try again tomorrow.'],
   ['invalid_list_title', 'Give the list a name (up to 80 characters).'],
   ['invalid_list_filter', 'Something went wrong. Try again.'],
+  ['report_limit', 'You’ve sent a lot of reports today. Try again tomorrow.'],
+  ['report_target_unavailable', 'That isn’t available any more.'],
+  ['invalid_report', 'Something went wrong. Try again.'],
 ];
 
 describe('friendlyMessage', () => {
