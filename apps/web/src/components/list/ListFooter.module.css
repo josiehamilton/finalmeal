@@ -16,3 +16,21 @@
     justify-content: space-between;
   }
 }
+
+/* Looks like the board's footer link: plain 13 px text, no button chrome. */
+.report {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  color: var(--fm-smoke);
+  cursor: pointer;
+}
+
+.report:focus-visible {
+  outline: 2px solid var(--fm-ember-glow);
+  outline-offset: 3px;
+  border-radius: 2px;
+}

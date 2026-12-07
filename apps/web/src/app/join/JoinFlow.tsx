@@ -135,7 +135,7 @@ export function JoinFlow({ next, action }: JoinFlowProps) {
       setBusy(false);
       return;
     }
-    router.replace(`${target}?joined=${result}`);
+    router.replace(`${target}?joined=${result}${pending.kind === 'report' ? '&report=1' : ''}`);
   }
 
   async function sendCode() {

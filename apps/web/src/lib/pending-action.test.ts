@@ -11,6 +11,7 @@ describe('parseAction / encodeAction', () => {
     for (const a of [
       { kind: 'save', dishId: DISH, pickId: PICK },
       { kind: 'follow', userId: USER },
+      { kind: 'report' },
       { kind: 'join' },
     ] as const) {
       expect(parseAction(encodeAction(a))).toEqual(a);
@@ -18,6 +19,7 @@ describe('parseAction / encodeAction', () => {
     expect(encodeAction({ kind: 'save', dishId: DISH, pickId: PICK })).toBe(`save.${DISH}.${PICK}`);
     expect(encodeAction({ kind: 'follow', userId: USER })).toBe(`follow.${USER}`);
     expect(encodeAction({ kind: 'join' })).toBe('join');
+    expect(encodeAction({ kind: 'report' })).toBe('report');
   });
 
   it('turns anything malformed into join', () => {
@@ -62,6 +64,12 @@ describe('runPendingAction', () => {
       'saved',
     );
     expect(rpc).toHaveBeenCalledWith('save_dish', { p_dish_id: DISH, p_via_pick_id: PICK });
+  });
+
+  it('leaves a report for the dialog, calling nothing', async () => {
+    const { client, rpc } = clientWith(null);
+    expect(await runPendingAction(client, { kind: 'report' })).toBe('none');
+    expect(rpc).not.toHaveBeenCalled();
   });
 
   it('follows a public account', async () => {

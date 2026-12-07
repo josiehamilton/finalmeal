@@ -18,6 +18,7 @@ import { ListHeader } from './ListHeader';
 import { LivePill } from './LivePill';
 import { MapBar } from './MapBar';
 import { PinCard } from './PinCard';
+import { ReportDialog } from './ReportDialog';
 import { SignupSheet } from './SignupSheet';
 import { TagFilterRow } from './TagFilterRow';
 import { ViewToggle } from './ViewToggle';
@@ -41,6 +42,8 @@ interface ListBodyProps {
   updated: string;
   /** `?joined=` from /join: what finishing sign-up did, shown once as a notice. */
   joined?: PendingResult | null;
+  /** `?report=1` from /join: open the report dialog once the viewer is known. */
+  reportOnArrival?: boolean;
 }
 
 const KEEP: Reread = { status: 'keep' };
@@ -71,6 +74,7 @@ export function ListBody({
   view,
   updated,
   joined = null,
+  reportOnArrival = false,
 }: ListBodyProps) {
   const session = useWebSession();
   const signedIn = session.status === 'signed_in';
@@ -82,6 +86,8 @@ export function ListBody({
   const [followed, setFollowed] = useState<FollowState | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [notice] = useState(joined);
+  const [reporting, setReporting] = useState(false);
+  const [reportPending, setReportPending] = useState(reportOnArrival);
   const [tag, setTag] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const wide = useWide();
@@ -120,6 +126,26 @@ export function ListBody({
   // A signed-in viewer's owner flag is only known after the re-read; until then show neither Save nor Follow.
   const unsettled = signedIn && !rereadDone;
   const isOwner = signedIn && list.viewerIsOwner;
+  // `?report=1` (back from /join) is one-time too: the dialog opens below once we know who is looking.
+  useEffect(() => {
+    if (session.status === 'loading') return;
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has('report')) return;
+    url.searchParams.delete('report');
+    window.history.replaceState(
+      window.history.state,
+      '',
+      `${url.pathname}${url.search}${url.hash}`,
+    );
+  }, [session.status]);
+
+  // Open from the footer, or on arrival with `report=1` for someone signed in who is not the owner.
+  const reportOpen = signedIn && !isOwner && (reporting || (reportPending && !unsettled));
+  const closeReport = useCallback(() => {
+    setReporting(false);
+    setReportPending(false);
+  }, []);
+
   const isSaved = useCallback(
     (pick: SharedListPick) => savedOverride[pick.id] ?? pick.saved,
     [savedOverride],
@@ -163,6 +189,11 @@ export function ListBody({
       setProblem(friendlyMessage(e));
     }
   }, [signedIn, list.owner.id]);
+
+  const onReport = useCallback(() => {
+    if (signedIn) setReporting(true);
+    else setSheet({ kind: 'report' });
+  }, [signedIn]);
 
   const onLogout = useCallback(async () => {
     await session.signOut();
@@ -225,7 +256,7 @@ export function ListBody({
     <>
       <div
         className={styles.page}
-        inert={sheet && !signedIn ? true : undefined}
+        inert={(sheet && !signedIn) || reportOpen ? true : undefined}
         data-view={activeView}
         data-card={selected ? 'true' : 'false'}
       >
@@ -336,12 +367,15 @@ export function ListBody({
           </>
         )}
         <div className={styles.footerSlot}>
-          <ListFooter />
+          <ListFooter
+            onReport={isOwner || unsettled || session.status === 'loading' ? undefined : onReport}
+          />
         </div>
       </div>
       {sheet && !signedIn ? (
         <SignupSheet first={first} slug={list.slug} action={sheet} onClose={() => setSheet(null)} />
       ) : null}
+      {reportOpen ? <ReportDialog listId={list.id} onClose={closeReport} /> : null}
     </>
   );
 }

@@ -58,12 +58,14 @@ export default async function SharedListPage({ params, searchParams }: PageProps
   const view = query.view === 'map' ? 'map' : 'list';
   const rawJoined = Array.isArray(query.joined) ? query.joined[0] : query.joined;
   const joined = rawJoined && JOINED.includes(rawJoined) ? (rawJoined as PendingResult) : null;
+  const rawReport = Array.isArray(query.report) ? query.report[0] : query.report;
   return (
     <ListBody
       list={result.list}
       picks={result.picks}
       view={view}
       joined={joined}
+      reportOnArrival={rawReport === '1'}
       updated={updatedAgo(result.list.updatedAt, new Date())}
     />
   );

@@ -30,7 +30,7 @@ test.describe('a shared list on a phone', () => {
     await expect(page.getByRole('button', { name: 'Create your Final Meal' })).toBeVisible();
     await expect(seen(page, '© Final Meal')).toBeVisible();
     await expect(page.getByText('Terms')).toHaveCount(0);
-    await expect(page.getByText('Report this list')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Report this list' })).toBeVisible();
   });
 
   test('groups picks by restaurant, Final Meal first, with a directions link', async ({ page }) => {

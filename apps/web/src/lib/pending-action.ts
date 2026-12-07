@@ -6,16 +6,18 @@ import { slugFromPath } from '@finalmeal/core';
 export type PendingAction =
   | { kind: 'save'; dishId: string; pickId: string }
   | { kind: 'follow'; userId: string }
+  | { kind: 'report' }
   | { kind: 'join' };
 
 export type PendingResult = 'saved' | 'followed' | 'requested' | 'none';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** `save.<dishId>.<pickId>`, `follow.<userId>` or `join`: the `do` parameter of `/join`. */
+/** `save.<dishId>.<pickId>`, `follow.<userId>`, `report` or `join`: the `do` parameter of `/join`. */
 export function encodeAction(a: PendingAction): string {
   if (a.kind === 'save') return `save.${a.dishId}.${a.pickId}`;
   if (a.kind === 'follow') return `follow.${a.userId}`;
+  if (a.kind === 'report') return 'report';
   return 'join';
 }
 
@@ -28,6 +30,7 @@ export function parseAction(s: string | null): PendingAction {
   if (parts.length === 2 && parts[0] === 'follow' && UUID.test(parts[1]!)) {
     return { kind: 'follow', userId: parts[1]! };
   }
+  if (parts.length === 1 && parts[0] === 'report') return { kind: 'report' };
   return { kind: 'join' };
 }
 
@@ -49,5 +52,6 @@ export async function runPendingAction(
     const state = await followUser(client, a.userId);
     return state === 'requested' ? 'requested' : 'followed';
   }
+  // `report` has nothing to run: the list page opens its dialog on return.
   return 'none';
 }

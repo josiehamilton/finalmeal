@@ -25,6 +25,18 @@ export function localEnv(): { url: string; key: string } {
   return { url: values.NEXT_PUBLIC_SUPABASE_URL ?? '', key: values.NEXT_PUBLIC_SUPABASE_KEY ?? '' };
 }
 
+/**
+ * The local stack's service-role key, read from the same file as `packages/api`'s helper (which
+ * Playwright's loader cannot import: it uses `import.meta`). For checking what was written; never app code.
+ */
+export function serviceRoleKey(): string {
+  const file = join(__dirname, '../../../../packages/api/.env.test.local');
+  const match = /^\s*SUPABASE_SERVICE_ROLE_KEY\s*=\s*(.*?)\s*$/m.exec(readFileSync(file, 'utf8'));
+  if (!match?.[1])
+    throw new Error('packages/api/.env.test.local has no SUPABASE_SERVICE_ROLE_KEY.');
+  return match[1];
+}
+
 export const suffix = () => Math.random().toString(16).slice(2, 12);
 
 export function plainClient(): FinalMealClient {
