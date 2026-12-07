@@ -30,7 +30,12 @@ Deno.serve(async (request) => {
     headers: { apikey: serviceKey, Authorization: authorization },
   });
   if (!who.ok) return json({ error: 'unauthorized' }, 401);
-  const userId = ((await who.json()) as { id?: string }).id;
+  let userId: string | undefined;
+  try {
+    userId = ((await who.json()) as { id?: string }).id;
+  } catch {
+    return json({ error: 'unauthorized' }, 401);
+  }
   if (!userId) return json({ error: 'unauthorized' }, 401);
 
   if (!isFreshSignIn(jwtPayload(authorization), Math.floor(Date.now() / 1000))) {
@@ -41,6 +46,13 @@ Deno.serve(async (request) => {
     const deps = { fetch, url, serviceKey };
     await removeUserFiles(deps, userId);
     await deleteAuthUser(deps, userId);
+    // An upload already in flight may have landed after the first sweep: sweep once more. Best
+    // effort; the account is already gone, so a failure here never fails the request.
+    try {
+      await removeUserFiles(deps, userId);
+    } catch (error) {
+      console.error('delete-account second sweep failed', error);
+    }
     return json({ deleted: true });
   } catch (error) {
     console.error('delete-account failed', error);

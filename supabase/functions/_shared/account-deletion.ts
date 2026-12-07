@@ -55,19 +55,23 @@ export async function removeUserFiles(deps: DeletionDeps, userId: string): Promi
         body: JSON.stringify({ prefix: `${userId}/`, limit: BATCH, offset: 0 }),
       });
       if (!listed.ok) throw new Error(`list ${bucket} failed: ${listed.status}`);
-      const entries = (await listed.json()) as { name?: unknown }[];
+      const entries = (await listed.json()) as { name?: unknown; id?: unknown }[];
+      if (entries.length === 0) break;
+      // Folder entries (id null) are not files and a delete would not remove them: skip them.
       const prefixes = entries
-        .map((e) => e.name)
-        .filter((n): n is string => typeof n === 'string' && n !== '')
-        .map((n) => `${userId}/${n}`);
-      if (prefixes.length === 0) break;
+        .filter((e) => e.id !== null && typeof e.name === 'string' && e.name !== '')
+        .map((e) => `${userId}/${e.name as string}`);
+      if (prefixes.length === 0) throw new Error(`no progress in ${bucket}: only folders listed`);
       const deleted = await deps.fetch(`${deps.url}/storage/v1/object/${bucket}`, {
         method: 'DELETE',
         headers: headers(deps.serviceKey),
         body: JSON.stringify({ prefixes }),
       });
       if (!deleted.ok) throw new Error(`delete from ${bucket} failed: ${deleted.status}`);
-      removed += prefixes.length;
+      const gone = (await deleted.json()) as unknown;
+      const count = Array.isArray(gone) ? gone.length : 0;
+      if (count === 0) throw new Error(`no progress in ${bucket}: delete removed nothing`);
+      removed += count;
     }
   }
   return removed;

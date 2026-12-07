@@ -96,7 +96,7 @@ describe('delete-account (local Supabase)', () => {
   });
 
   it('refuses a signed-out client', async () => {
-    await expect(deleteMyAccount(newTestClient())).rejects.toBeInstanceOf(ApiError);
+    await expect(deleteMyAccount(newTestClient())).rejects.toMatchObject({ code: 'unknown' });
   });
 
   it('deletes the account, its files and its links for good', async () => {
@@ -123,9 +123,7 @@ describe('delete-account (local Supabase)', () => {
   it('stops the old token writing anything', async () => {
     await expect(
       shareList(client, { filter: { scope: 'final_five' }, title: 'Ghost' }),
-    ).rejects.toMatchObject({
-      code: expect.stringMatching(/^(not_authenticated|profile_not_found|42501)$/),
-    });
+    ).rejects.toMatchObject({ code: 'profile_not_found' });
     await expect(uploadMyAvatar(client, jpeg())).rejects.toBeInstanceOf(ApiError);
     const photo = await client.storage.from('pick-photos').upload(`${uid}/pick-1.jpg`, jpeg(), {
       contentType: 'image/jpeg',

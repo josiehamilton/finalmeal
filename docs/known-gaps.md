@@ -92,10 +92,10 @@ Each item names the phase that closes it.
 - Show "Places data © Overture Maps Foundation" and the source licences in the About screen and web footer (text in `docs/third-party/overture-places-NOTICE.txt`).
 - Run the global places import in prod: `DATABASE_URL=<direct connection string> pnpm db:import-places -- --upsert --all` (see "Places" in `docs/ops/supabase.md`).
 - Refresh the places import monthly in production (a schedule, or by hand). Overture keeps only the last two monthly releases online, so a missed run means re-importing from a newer release.
+- **Phase 8:** real device attestation (App Attest / Play Integrity). Until it ships, hosted stacks use the `none` verifier, so nobody becomes trusted and trusted-only counts stay at zero in production.
+- **Phase 8:** Google Play needs a web page where people can ask to delete their account (the in-app deletion is built; the store also wants a public web path).
+- **Phase 8:** Email a confirmation when an account is deleted (needs the production email sender).
 
 ## Merging places-overture and phase-6-sharing (done 2026-12-07)
 
 Merged on `phase-6-sharing` before it went to `main`: the web footer credits Overture, spec section 8 item 4 keeps both texts, and the Skewers test lookup adds `and source = 'custom'`. Still true for production: on any database not rebuilt with `db reset`, apply migrations with `--include-all` (Phase 6 migrations `20261126...` sort before `20261205090000`).
-- **Phase 8:** real device attestation (App Attest / Play Integrity). Until it ships, hosted stacks use the `none` verifier, so nobody becomes trusted and trusted-only counts stay at zero in production.
-- **Phase 8:** Google Play needs a web page where people can ask to delete their account (the in-app deletion is built; the store also wants a public web path).
-- **Phase 8:** Email a confirmation when an account is deleted (needs the production email sender).

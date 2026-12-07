@@ -69,13 +69,16 @@ describe('removeUserFiles', () => {
         const n = Math.min(100, files[list[1]]);
         return respond(
           200,
-          Array.from({ length: n }, (_, i) => ({ name: `f${i}` })),
+          Array.from({ length: n }, (_, i) => ({ name: `f${i}`, id: `id${i}` })),
         );
       }
       const del = path.match(/^\/storage\/v1\/object\/([^/]+)$/);
       assert.equal(init.method, 'DELETE');
       files[del[1]] -= body.prefixes.length;
-      return respond(200, []);
+      return respond(
+        200,
+        body.prefixes.map((name) => ({ name })),
+      );
     };
     const removed = await removeUserFiles(
       { fetch: fakeFetch, url: 'http://x', serviceKey: 'k' },
@@ -89,6 +92,54 @@ describe('removeUserFiles', () => {
     assert.equal(deletes[0].body.prefixes[0], 'u1/f0');
     const list = calls.find((c) => c.method === 'POST');
     assert.deepEqual(list.body, { prefix: 'u1/', limit: 100, offset: 0 });
+  });
+  test('rejects when a delete removes nothing, instead of looping', async () => {
+    const { removeUserFiles } = await load();
+    const fakeFetch = async (url) =>
+      new URL(url).pathname.includes('/list/')
+        ? respond(200, [{ name: 'a.jpg', id: 'x' }])
+        : respond(200, []);
+    await assert.rejects(
+      removeUserFiles({ fetch: fakeFetch, url: 'http://x', serviceKey: 'k' }, 'u1'),
+      /no progress/,
+    );
+  });
+  test('skips folder entries (id null) and rejects a listing of only those', async () => {
+    const { removeUserFiles } = await load();
+    const deleted = [];
+    const mixed = async (url, init) => {
+      if (new URL(url).pathname.includes('/list/avatars')) {
+        return respond(
+          200,
+          deleted.length
+            ? []
+            : [
+                { name: 'sub', id: null },
+                { name: 'a.jpg', id: 'x' },
+              ],
+        );
+      }
+      if (new URL(url).pathname.includes('/list/')) return respond(200, []);
+      const { prefixes } = JSON.parse(init.body);
+      deleted.push(...prefixes);
+      return respond(
+        200,
+        prefixes.map((name) => ({ name })),
+      );
+    };
+    assert.equal(
+      await removeUserFiles({ fetch: mixed, url: 'http://x', serviceKey: 'k' }, 'u1'),
+      1,
+    );
+    assert.deepEqual(deleted, ['u1/a.jpg']);
+    const onlyFolders = async (url) =>
+      new URL(url).pathname.includes('/list/')
+        ? respond(200, [{ name: 'sub', id: null }])
+        : respond(200, []);
+    await assert.rejects(
+      removeUserFiles({ fetch: onlyFolders, url: 'http://x', serviceKey: 'k' }, 'u1'),
+      /no progress/,
+    );
   });
   test('throws on a 500', async () => {
     const { removeUserFiles } = await load();

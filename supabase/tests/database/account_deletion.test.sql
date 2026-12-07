@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(16);
+select plan(17);
 
 -- Account deletion (Phase 7, Task 6). Runs on the dev seed: Josie ...0001 (4 shared lists: josies-vancouver,
 -- josies-sushi, josies-ramen, josies-old-list), Mike ...0002 (saved Josie's Pork Gyro). Rolls back.
@@ -24,27 +24,35 @@ select ok(not has_table_privilege('authenticated', 'public.retired_list_slugs', 
 
 delete from auth.users where id = '00000000-0000-4000-8000-000000000001';
 
--- Nothing in public references Josie any more (every foreign key to profiles, found from the catalog).
+-- Nothing in public holds Josie's id any more: every uuid column of every base table is scanned, so
+-- a person-id column with no foreign key (which a cascade would never clean) is caught too. The one
+-- exception is reports.target_id: reports about them are kept as is (ids and reasons only).
 do $$
 declare
   r record;
   v_n integer;
   v_bad text := '';
+  v_seen integer := 0;
 begin
   for r in
-    select c.conrelid::regclass as tbl, a.attname as col
-    from pg_constraint c
-    join pg_attribute a on a.attrelid = c.conrelid and a.attnum = any (c.conkey)
-    where c.contype = 'f' and c.confrelid = 'public.profiles'::regclass
-      and c.connamespace = 'public'::regnamespace
+    select c.table_name, c.column_name
+    from information_schema.columns c
+    join information_schema.tables t
+      on t.table_schema = c.table_schema and t.table_name = c.table_name
+    where c.table_schema = 'public' and t.table_type = 'BASE TABLE' and c.data_type = 'uuid'
+      and not (c.table_name = 'reports' and c.column_name = 'target_id')
   loop
-    execute format('select count(*) from %s where %I = %L', r.tbl, r.col, '00000000-0000-4000-8000-000000000001')
+    v_seen := v_seen + 1;
+    execute format('select count(*) from public.%I where %I = %L', r.table_name, r.column_name,
+      '00000000-0000-4000-8000-000000000001')
       into v_n;
-    if v_n > 0 then v_bad := v_bad || r.tbl::text || '.' || r.col || ' '; end if;
+    if v_n > 0 then v_bad := v_bad || r.table_name || '.' || r.column_name || ' '; end if;
   end loop;
   perform set_config('t.leftovers', v_bad, true);
+  perform set_config('t.scanned', v_seen::text, true);
 end $$;
-select is(current_setting('t.leftovers'), '', 'no row in public references Josie through a foreign key');
+select cmp_ok(current_setting('t.scanned')::int, '>=', 50, 'the scan visited at least 50 uuid columns');
+select is(current_setting('t.leftovers'), '', 'no uuid column in public holds Josie''s id (except reports.target_id)');
 select is((select count(*)::int from public.profiles where id = '00000000-0000-4000-8000-000000000001'), 0, 'the profile is gone');
 select is((select count(*)::int from public.picks where user_id = '00000000-0000-4000-8000-000000000001'), 0, 'her picks are gone');
 select is((select count(*)::int from public.shared_lists where owner_id = '00000000-0000-4000-8000-000000000001'), 0, 'her lists are gone');
