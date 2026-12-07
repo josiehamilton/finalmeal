@@ -1263,6 +1263,7 @@ export type Database = {
         };
       };
       apply_tag_vocabulary: { Args: Record<PropertyKey, never>; Returns: undefined };
+      block_user: { Args: { p_user_id: string }; Returns: undefined };
       city_fold: { Args: { input: string }; Returns: string };
       city_label: {
         Args: {
@@ -1516,6 +1517,16 @@ export type Database = {
           slot: number;
           tags: Json;
           tier: Database['public']['Enums']['pick_tier'];
+        }[];
+      };
+      get_blocked_accounts: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          avatar_path: string;
+          blocked_at: string;
+          display_name: string;
+          id: string;
+          username: string;
         }[];
       };
       get_my_lists: {
@@ -2103,6 +2114,7 @@ export type Database = {
         }[];
       };
       tag_slug: { Args: { input: string }; Returns: string };
+      unblock_user: { Args: { p_user_id: string }; Returns: undefined };
       unfollow_user: { Args: { p_user_id: string }; Returns: undefined };
       unread_notification_count: { Args: Record<PropertyKey, never>; Returns: number };
       unregister_push_token: { Args: { p_token: string }; Returns: undefined };

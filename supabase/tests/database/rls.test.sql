@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(88);
+select plan(90);
 
 -- Start from an empty database: the dev seed is deleted here and comes back
 -- when this transaction rolls back.
@@ -220,6 +220,10 @@ select is((select count(*)::int from public.shared_lists where slug = 'a-inactiv
   1, 'A can see A''s inactive shared list');
 select is((select count(*)::int from public.saves), 1, 'A sees A''s saves');
 select is((select count(*)::int from public.blocks), 1, 'A sees A''s blocks');
+select throws_ok($$insert into public.blocks (blocker_id, blocked_id) values ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b')$$,
+  '42501', null, 'A cannot insert a block directly (use block_user)');
+select throws_ok($$delete from public.blocks where blocker_id = '00000000-0000-0000-0000-00000000000a'$$,
+  '42501', null, 'A cannot delete a block directly (use unblock_user)');
 select is((select count(*)::int from public.push_tokens), 1, 'A sees A''s push tokens');
 select is((select count(*)::int from public.device_attestations), 1, 'A sees A''s attestations');
 

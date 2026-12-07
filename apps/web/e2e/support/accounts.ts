@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   addPick,
+  blockUser,
   createCustomPlace,
   createFinalMealClient,
   createMyProfile,
@@ -87,12 +88,9 @@ export async function shareEverything(person: Person, title: string): Promise<{ 
   return { slug: list.slug };
 }
 
-/** `blocker` blocks `blocked` (the same write the app makes: an own row in `blocks`). */
+/** `blocker` blocks `blocked` (the same call the app makes). */
 export async function block(blocker: Person, blocked: Person): Promise<void> {
-  const { error } = await blocker.client
-    .from('blocks')
-    .insert({ blocker_id: blocker.id, blocked_id: blocked.id });
-  if (error) throw new Error(`Could not block: ${error.message}`);
+  await blockUser(blocker.client, blocked.id);
 }
 
 /**

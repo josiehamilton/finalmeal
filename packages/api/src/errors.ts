@@ -28,6 +28,7 @@ export type FriendlyCode =
   | 'dish_not_found'
   | 'profile_unavailable'
   | 'cannot_follow_self'
+  | 'cannot_block_self'
   | 'invalid_push_token'
   | 'list_not_found'
   | 'list_limit'
@@ -63,6 +64,7 @@ const FRIENDLY_CODES: ReadonlySet<string> = new Set<FriendlyCode>([
   'dish_not_found',
   'profile_unavailable',
   'cannot_follow_self',
+  'cannot_block_self',
   'invalid_push_token',
   'list_not_found',
   'list_limit',
@@ -153,6 +155,7 @@ const DOMAIN_MESSAGES: ReadonlySet<string> = new Set([
   'dish_not_found',
   'profile_unavailable',
   'cannot_follow_self',
+  'cannot_block_self',
   'invalid_push_token',
   'list_not_found',
   'list_limit',

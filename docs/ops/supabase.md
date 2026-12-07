@@ -223,7 +223,7 @@ Migration: `20261027000454_rls_baseline.sql`; tests: `supabase/tests/database/rl
 | `pick_tags` | read when the tag and the pick are visible (`pick_tags_select_visible`) | same; no direct writes (use `add_pick` / `update_pick`) |
 | `follows` | none | read only the rows you are in (`follows_select_own`); no direct writes (use `follow_user`, `unfollow_user`, `respond_follow_request`; see Follows and people) |
 | `saves` | none | read own (`saves_select_own`); no direct writes (use `save_dish` / `unsave_dish`; see Saves and feeds) |
-| `blocks` | none | all operations, own rows only |
+| `blocks` | none | read own (`blocks_select_own`); no direct writes (use `block_user` / `unblock_user` / `get_blocked_accounts`; see Blocks) |
 | `push_tokens` | none | read own; no direct writes (use `register_push_token` / `unregister_push_token`; see Notifications and push) |
 | `notification_preferences` | none | read own; update only the four `push_*` columns on own (no insert or delete) |
 | `push_outbox`, `follow_push_log`, `save_push_log` | none | none (all privileges revoked; only `service_role` and the security-definer functions touch them) |
@@ -252,6 +252,17 @@ Migration: `20261207090000_private_reads.sql`; tests: `supabase/tests/database/p
 - **`dish_stats`.** All client privileges revoked. As a security-invoker view it would count per viewer; no client reads it, and the definer functions that use it are unaffected.
 - **TRUNCATE.** Revoked from `anon` and `authenticated` on every public table, and `alter default privileges in schema public revoke truncate on tables from anon, authenticated` keeps later tables the same.
 - **Writing tests.** Reads of the full profile row or of `dish_stats` in pgTAP need a superuser or a throwaway `security definer` helper (see `profiles.test.sql`, `feed.test.sql`).
+
+### Blocks
+
+Migration: `20261207100000_blocks.sql`; tests: `supabase/tests/database/blocks.test.sql`, `packages/api/src/blocks.integration.test.ts`, and the changed assertions in `rls.test.sql`.
+
+- **Written only through functions.** `blocks_own` is dropped; `blocks_select_own` (`blocker_id = auth.uid()`) is the only policy, and `INSERT`, `UPDATE`, `DELETE` are revoked from `anon` and `authenticated` (a direct write fails with `42501`). The blocked person cannot see the row.
+- **`public.block_user(p_user_id)`** (security definer, `authenticated` only, returns void). Raises `not_authenticated` (`42501`), `cannot_block_self`, `profile_not_found` (the caller has no profile) or `profile_unavailable` (no such profile). It takes `follow_user`'s advisory lock (`hashtextextended('follow_user:' || uid, 0)`) for both people, smaller uuid first, so a follow by either side cannot slip in between; then inserts the block (`on conflict do nothing`, so it is idempotent) and deletes every `follows` row between the two in either direction (active or requested). It writes no activity, notification or push.
+- **`public.unblock_user(p_user_id)`** (same grants): deletes the caller's block row if any. It never restores follows.
+- **`public.get_blocked_accounts()`** (stable, `authenticated` only): `id, username, display_name, avatar_path, blocked_at` for the people the caller blocked, newest first.
+- **API:** `blockUser`, `unblockUser`, `getBlockedAccounts` in `packages/api/src/blocks.ts`; the new error code `cannot_block_self`.
+- **Tests that insert into `blocks`** as the superuser (most pgTAP files) are unaffected; web e2e uses `blockUser` through `apps/web/e2e/support/accounts.ts`.
 
 ### Profile writes
 

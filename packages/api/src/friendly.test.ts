@@ -31,6 +31,7 @@ const COPY: Array<[string, string]> = [
   ['dish_not_found', 'That dish isn’t there any more.'],
   ['profile_unavailable', 'This profile isn’t available.'],
   ['cannot_follow_self', 'Something went wrong. Try again.'],
+  ['cannot_block_self', 'Something went wrong. Try again.'],
   ['invalid_push_token', 'Something went wrong. Try again.'],
   ['list_not_found', 'This list isn’t available.'],
   ['list_limit', 'You’ve made a lot of lists today. Try again tomorrow.'],

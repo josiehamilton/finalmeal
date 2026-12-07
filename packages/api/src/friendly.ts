@@ -50,6 +50,7 @@ export function friendlyMessage(e: unknown): string {
     case 'profile_not_found':
     case 'invalid_tag':
     case 'cannot_follow_self':
+    case 'cannot_block_self':
     case 'invalid_push_token':
     case 'invalid_list_filter':
       return COPY.unknown;

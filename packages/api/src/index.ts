@@ -70,6 +70,8 @@ export { getDishesInView, getPicksInView, normalizeBounds, searchDishes } from '
 export type { DiscoverDish, DiscoverPlace, LatLng, MapBounds } from './discover';
 export { getFollowingFeed, getNearbyFeed, getPlacePickers } from './feed';
 export type { FeedCursor, FeedItem, FeedKind } from './feed';
+export { blockUser, getBlockedAccounts, unblockUser } from './blocks';
+export type { BlockedAccount } from './blocks';
 export { getMySaves, saveDish, unsaveDish } from './saves';
 export type { SavedDish } from './saves';
 export {

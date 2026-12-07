@@ -97,6 +97,7 @@ describe('throwIfError', () => {
     'dish_not_found',
     'profile_unavailable',
     'cannot_follow_self',
+    'cannot_block_self',
     'invalid_push_token',
     'list_not_found',
     'list_limit',
