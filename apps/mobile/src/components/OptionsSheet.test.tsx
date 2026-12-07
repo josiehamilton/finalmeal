@@ -25,4 +25,13 @@ describe('OptionsSheet', () => {
     await render(<OptionsSheet visible={false} options={[]} onClose={jest.fn()} />);
     expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
   });
+
+  it('closes on a backdrop tap and on the system back gesture', async () => {
+    const onClose = jest.fn();
+    await render(<OptionsSheet visible options={[]} onClose={onClose} />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    screen.root!.props.onRequestClose();
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
 });

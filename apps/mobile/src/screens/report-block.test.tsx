@@ -15,7 +15,6 @@ import {
 import OtherProfile from '../../app/(app)/u/[id]';
 import PickDetail from '../../app/(app)/pick/[id]';
 import SharedList from '../../app/(app)/l/[slug]';
-import { PLACE } from '../test-support/add-dish';
 import { makeAlli } from '../test-support/people';
 import { makeProfile } from '../test-support/profile';
 import { makePickDetail } from '../test-support/saves';
@@ -24,6 +23,25 @@ import { makeSharedListPicks, makeSharedListView } from '../test-support/shared-
 import { clearFollowStates } from '../state/follow-store';
 import { clearSaveStates } from '../state/save';
 
+const mockModals = { mounted: 0 };
+jest.mock('react-native/Libraries/Modal/Modal', () => {
+  const React = jest.requireActual<typeof import('react')>('react');
+  const Actual = jest.requireActual('react-native/Libraries/Modal/Modal');
+  const Real = Actual.default ?? Actual;
+  return {
+    __esModule: true,
+    default: function CountedModal(props: { visible?: boolean }) {
+      React.useEffect(() => {
+        mockModals.mounted++;
+        return () => {
+          mockModals.mounted--;
+        };
+      }, []);
+      return props.visible === false ? null : React.createElement(Real, props);
+    },
+  };
+});
+const mockRedirect = jest.fn();
 const mockRouter = {
   push: jest.fn(),
   replace: jest.fn(),
@@ -37,7 +55,10 @@ jest.mock('expo-router', () => ({
   useRouter: () => mockRouter,
   useLocalSearchParams: () => mockParams,
   usePathname: () => '/pick/pk-mike',
-  Redirect: () => null,
+  Redirect: ({ href }: { href: string }) => {
+    mockRedirect(href);
+    return null;
+  },
   useFocusEffect: (cb: () => void) => {
     jest.requireActual<typeof import('react')>('react').useEffect(cb, [cb]);
   },
@@ -67,6 +88,10 @@ const mockBlock = jest.mocked(blockUser);
 
 const ARI = makeAlli({ id: 'u-ari', username: 'arimitchell', displayName: 'Ari Mitchell' });
 
+/** How many Modal components are mounted right now, visible or not (the mock drops a hidden one from the output). */
+function modalCount() {
+  return mockModals.mounted;
+}
 async function settle() {
   await act(async () => {});
 }
@@ -114,10 +139,12 @@ describe('More options on a profile', () => {
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeOnTheScreen();
   });
 
-  it('is not there on your own profile', async () => {
+  it('is not there on your own profile: the screen redirects to You before anything loads', async () => {
     mockParams = { id: 'u1' };
     await render(<OtherProfile />);
     await settle();
+    expect(mockRedirect).toHaveBeenCalledWith('/you');
+    expect(jest.mocked(getProfile)).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: 'More options' })).toBeNull();
   });
 });
@@ -342,12 +369,13 @@ describe('More options on a pick', () => {
     });
   });
 
-  it('has no More options on your own pick', async () => {
-    jest.mocked(getPickDetail).mockResolvedValue(
-      makePickDetail({ isMine: true, pick: { ...makePickDetail().pick, place: PLACE } }),
-    );
+  it('has no More options on your own pick (which has its own actions)', async () => {
+    const own = makePickDetail({ isMine: true });
+    jest.mocked(getPickDetail).mockResolvedValue(own);
+    jest.mocked(getMyPicks).mockResolvedValue([own.pick]);
     await render(<PickDetail />);
     await settle();
+    expect(screen.getByRole('button', { name: 'More actions' })).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'More options' })).toBeNull();
   });
 });
@@ -386,5 +414,68 @@ describe('More options on a shared list', () => {
     await render(<SharedList />);
     await settle();
     expect(screen.queryByRole('button', { name: 'More options' })).toBeNull();
+  });
+});
+
+describe('one sheet at a time', () => {
+  beforeEach(() => {
+    mockParams = { id: 'pk-mike' };
+    jest.mocked(getPickDetail).mockResolvedValue(makePickDetail());
+  });
+
+  it('never mounts two Modals: the menu turns into the report form in place', async () => {
+    await render(<PickDetail />);
+    await settle();
+    expect(modalCount()).toBeLessThanOrEqual(1);
+    await openMenu();
+    expect(modalCount()).toBeLessThanOrEqual(1);
+    await fireEvent.press(screen.getByRole('button', { name: 'Report this pick' }));
+    expect(modalCount()).toBeLessThanOrEqual(1);
+    expect(screen.getByRole('radio', { name: 'Spam or fake' })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Block @mikebrennan' })).toBeNull();
+  });
+
+  it('closes the menu before the block alert', async () => {
+    await render(<PickDetail />);
+    await settle();
+    await openMenu();
+    await fireEvent.press(screen.getByRole('button', { name: 'Block @mikebrennan' }));
+    expect(screen.queryByRole('button', { name: 'Report this pick' })).toBeNull();
+    expect(lastAlert().title).toBe('Block @mikebrennan?');
+  });
+
+  it('puts an error under Send report, in a keyboard avoider, with the light italic title', async () => {
+    mockReport.mockRejectedValue(new ApiError('limit', 'report_limit'));
+    await render(<PickDetail />);
+    await settle();
+    await openMenu();
+    await fireEvent.press(screen.getByRole('button', { name: 'Report this pick' }));
+    expect(screen.getByTestId('keyboard-avoider')).toBeOnTheScreen();
+    expect(screen.getByText('Report this pick')).toHaveStyle({
+      fontFamily: 'Newsreader_300Light_Italic',
+    });
+    await fireEvent.press(screen.getByRole('radio', { name: 'Spam or fake' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Send report' }));
+    await settle();
+    const tree = JSON.stringify(screen.toJSON());
+    const error = tree.indexOf('Try again tomorrow.');
+    expect(error).toBeGreaterThan(-1);
+    expect(error).toBeGreaterThan(tree.lastIndexOf('"Send report"'));
+  });
+
+  it('closes the sheet after a block from the done step', async () => {
+    await render(<PickDetail />);
+    await settle();
+    await openMenu();
+    await fireEvent.press(screen.getByRole('button', { name: 'Report this pick' }));
+    await fireEvent.press(screen.getByRole('radio', { name: 'Spam or fake' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Send report' }));
+    await settle();
+    await fireEvent.press(screen.getByRole('button', { name: 'Block @mikebrennan' }));
+    await act(async () => {
+      lastAlert().buttons[1]!.onPress?.();
+    });
+    expect(mockBlock).toHaveBeenCalledWith(CLIENT, 'u-mike');
+    expect(screen.queryByText('Thanks for telling us.')).toBeNull();
   });
 });

@@ -4,8 +4,9 @@ import type { ReportTarget } from '@finalmeal/core';
 import { colors } from '@finalmeal/ui-tokens';
 import { useBlock } from '../state/block';
 import { Icon } from './Icon';
-import { OptionsSheet } from './OptionsSheet';
-import { ReportSheet } from './ReportSheet';
+import { OptionsRows } from './OptionsSheet';
+import { ReportForm } from './ReportSheet';
+import { SheetShell } from './SheetShell';
 import type { ReportSheetTarget } from './ReportSheet';
 
 export interface ReportOption {
@@ -32,6 +33,10 @@ export function MoreOptionsButton({ reports, owner, overlay = false }: MoreOptio
   const [menu, setMenu] = useState(false);
   const [target, setTarget] = useState<ReportSheetTarget | null>(null);
   const { confirmBlock } = useBlock();
+  const close = () => {
+    setMenu(false);
+    setTarget(null);
+  };
 
   return (
     <>
@@ -43,35 +48,38 @@ export function MoreOptionsButton({ reports, owner, overlay = false }: MoreOptio
       >
         <Icon name="more" size={21} color={colors.bone} />
       </Pressable>
-      <OptionsSheet
-        visible={menu}
-        onClose={() => setMenu(false)}
-        options={[
-          ...reports.map((r) => ({
-            label: r.label,
-            icon: 'flag' as const,
-            onPress: () => {
-              setMenu(false);
-              setTarget({
-                type: r.type,
-                id: r.id,
-                ownerId: owner.id,
-                ownerUsername: owner.username,
-              });
-            },
-          })),
-          {
-            label: `Block @${owner.username}`,
-            icon: 'block' as const,
-            danger: true,
-            onPress: () => {
-              setMenu(false);
-              confirmBlock(owner);
-            },
-          },
-        ]}
-      />
-      {target ? <ReportSheet target={target} onClose={() => setTarget(null)} /> : null}
+      {/* One window: the menu's rows give way to the report form, never a second Modal on top. */}
+      <SheetShell visible={menu || target !== null} onClose={close}>
+        {target ? (
+          <ReportForm target={target} onClose={close} />
+        ) : (
+          <OptionsRows
+            onClose={close}
+            options={[
+              ...reports.map((r) => ({
+                label: r.label,
+                icon: 'flag' as const,
+                onPress: () =>
+                  setTarget({
+                    type: r.type,
+                    id: r.id,
+                    ownerId: owner.id,
+                    ownerUsername: owner.username,
+                  }),
+              })),
+              {
+                label: `Block @${owner.username}`,
+                icon: 'block' as const,
+                danger: true,
+                onPress: () => {
+                  close();
+                  confirmBlock(owner);
+                },
+              },
+            ]}
+          />
+        )}
+      </SheetShell>
     </>
   );
 }

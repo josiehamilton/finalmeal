@@ -47,4 +47,17 @@ describe('useReport', () => {
     expect(result.current.sent).toBe(true);
     expect(result.current.error).toBeNull();
   });
+
+  it('sends once when send is called twice before the first answer', async () => {
+    let release: () => void = () => {};
+    jest.mocked(reportContent).mockReturnValue(new Promise<void>((resolve) => (release = resolve)));
+    const { result } = await renderHook(() => useReport(target));
+    await act(async () => result.current.setReason('spam'));
+    await act(async () => {
+      void result.current.send();
+      void result.current.send();
+    });
+    await act(async () => release());
+    expect(reportContent).toHaveBeenCalledTimes(1);
+  });
 });
