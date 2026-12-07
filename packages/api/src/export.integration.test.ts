@@ -36,6 +36,9 @@ describe('exportMyData', () => {
   });
 
   it('refuses a signed-out client', async () => {
-    await expect(exportMyData(newTestClient(), 'http://localhost:3000')).rejects.toBeTruthy();
+    await expect(exportMyData(newTestClient(), 'http://localhost:3000')).rejects.toMatchObject({
+      name: 'ApiError',
+      code: '42501',
+    });
   });
 });

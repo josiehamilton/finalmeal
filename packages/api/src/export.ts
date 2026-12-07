@@ -31,7 +31,18 @@ interface ExportSharedList {
   title: string;
   slug: string;
   note: string | null;
-  filter: unknown;
+  /**
+   * The list's filter with tags by name: `scope`, `cities`, `tiers` as stored, plus `food_types`,
+   * `dietary` and `personal_tags` (names) when the list filters by them.
+   */
+  filter: {
+    scope?: string;
+    cities?: string[];
+    tiers?: string[];
+    food_types?: string[];
+    dietary?: string[];
+    personal_tags?: string[];
+  };
   is_active: boolean;
   created_at: string;
   link: string;

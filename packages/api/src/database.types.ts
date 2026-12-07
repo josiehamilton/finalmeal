@@ -1250,6 +1250,7 @@ export type Database = {
         Args: { p_user: string };
         Returns: Database['public']['Enums']['trust_level'];
       };
+      _export_list_filter: { Args: { p_filter: Json; p_uid: string }; Returns: Json };
       _feed_card: {
         Args: { p_pick_id: string; p_viewer: string };
         Returns: {

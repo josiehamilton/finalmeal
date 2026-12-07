@@ -17,6 +17,9 @@ insert into public.reports (reporter_id, target_type, target_id, reason)
 values ('00000000-0000-4000-8000-000000000001', 'profile', '00000000-0000-4000-8000-000000000002', 'spam'),
        ('00000000-0000-4000-8000-000000000002', 'profile', '00000000-0000-4000-8000-000000000001', 'other');
 
+-- A data export row, so the uuid scan below really covers data_exports.
+insert into public.data_exports (user_id) values ('00000000-0000-4000-8000-000000000001');
+
 select has_table('public', 'retired_list_slugs', 'retired_list_slugs exists');
 select ok(not has_table_privilege('authenticated', 'public.retired_list_slugs', 'select'), 'authenticated cannot read retired slugs');
 select ok(not has_table_privilege('anon', 'public.retired_list_slugs', 'select'), 'anon cannot read retired slugs');

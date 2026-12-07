@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(29);
+select plan(35);
 
 -- Data export (Phase 7, Task 7). Runs on the dev seed: Josie ...0001 (17 picks, 4 personal tags,
 -- 4 shared lists, follows Mike (active) and Priya (requested)), Mike ...0002. Rolls back.
@@ -51,12 +51,32 @@ select ok((select j -> 'shared_lists' from ex) @> '[{"is_active":false}]'::jsonb
 select isnt((select j #>> '{profile,bio}' from ex), null, 'the bio is set');
 select ok(not (select jsonb_path_exists(j, '$.**.trust_level') from ex), 'no trust_level anywhere');
 select ok(not (select jsonb_path_exists(j, '$.**.id') from ex), 'no id keys anywhere');
+select ok(not (select jsonb_path_exists(j, '$.** ? (@.type() == "string" && @ like_regex "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")') from ex),
+  'no uuid-looking string anywhere in the export');
+select is((select l -> 'filter' -> 'food_types' from ex, jsonb_array_elements(j -> 'shared_lists') l where l ->> 'slug' = 'josies-sushi'),
+  '["Sushi"]'::jsonb, 'the sushi list names its food type');
+select ok(not (select l -> 'filter' ? 'food_type_tag_ids' from ex, jsonb_array_elements(j -> 'shared_lists') l where l ->> 'slug' = 'josies-sushi'),
+  'and has no food_type_tag_ids key');
 
--- Mike sees none of Josie's personal tags.
+-- Mike sees none of Josie's personal tags, even if corrupt data links one to his pick.
+reset role;
+alter table public.pick_tags disable trigger pick_tags_check_owner;
+insert into public.pick_tags (pick_id, tag_id)
+select (select id from public.picks where user_id = '00000000-0000-4000-8000-000000000002' limit 1),
+       (select id from public.tags where owner_id = '00000000-0000-4000-8000-000000000001' and name = 'Late night');
+alter table public.pick_tags enable trigger pick_tags_check_owner;
+set local role authenticated;
 select public.test_login('00000000-0000-4000-8000-000000000002');
 select is((select jsonb_path_exists(public.export_my_data(), '$.**.name ? (@ == "Late night")')), false,
   'Mike''s export has none of Josie''s personal tags');
 select is((select jsonb_array_length(public.export_my_data() -> 'personal_tags')), 0, 'Mike has no personal tags');
+create temp table mx as select public.export_my_data() as j;
+grant select on mx to authenticated;
+select is((select jsonb_array_length(j -> 'saves') from mx), 1, 'Mike has one save');
+select is((select array_agg(k order by k) from mx, jsonb_object_keys(j #> '{saves,0}') k),
+  array['dish', 'place', 'saved_at'], 'a save has exactly dish, place and saved_at');
+select is((select j #>> '{saves,0,dish}' || ' / ' || (j #>> '{saves,0,place}') from mx), 'Pork Gyro / Skewers',
+  'it is the Pork Gyro at Skewers');
 
 -- Limit: Josie's first call is in the table; Mike has made two. Josie makes four more (5 total), the sixth fails.
 reset role;
