@@ -41,7 +41,7 @@ const mockShare = jest.mocked(shareList);
 const mockCopy = jest.mocked(Clipboard.setStringAsync);
 
 const VANCOUVER: ListFilter = { scope: 'custom', cities: ['Vancouver|BC|CA'] };
-const LINK = 'https://finalmeal.example/l/josies-vancouver';
+const LINK = 'https://finalmeal.app/l/josies-vancouver';
 const f = (filter: ListFilter) => encodeListFilter(filter);
 
 function ownedList(overrides: Partial<OwnedList> = {}): OwnedList {
@@ -218,7 +218,7 @@ describe('Share a list', () => {
     expect(
       screen.getByText('+ Miku, Lotus Noodle Bar, Hearth Bakery. New Vancouver picks join automatically.'),
     ).toBeOnTheScreen();
-    expect(screen.getByText('finalmeal.example/l/josies-vancouver')).toBeOnTheScreen();
+    expect(screen.getByText('finalmeal.app/l/josies-vancouver')).toBeOnTheScreen();
     // The link does not exist yet, so there is no Live pill.
     expect(screen.queryByText('Live')).toBeNull();
     // No story images this phase.
@@ -296,7 +296,7 @@ describe('Share a list', () => {
     ]);
     await render(<ShareListScreen />);
     expect(await screen.findByDisplayValue('Vancouver eats')).toBeOnTheScreen();
-    expect(screen.getByText('finalmeal.example/l/vancouver-eats')).toBeOnTheScreen();
+    expect(screen.getByText('finalmeal.app/l/vancouver-eats')).toBeOnTheScreen();
   });
 
   it('ignores a turned-off list with the same filter', async () => {
@@ -308,7 +308,7 @@ describe('Share a list', () => {
   it('does not guess the random end of a private person’s link', async () => {
     mockProfile = makeProfile({ visibility: 'private' });
     await render(<ShareListScreen />);
-    expect(await screen.findByText('finalmeal.example/l/josies-vancouver-…')).toBeOnTheScreen();
+    expect(await screen.findByText('finalmeal.app/l/josies-vancouver-…')).toBeOnTheScreen();
   });
 
   it('copies the link: shares with the filter and typed title, copies, then reads Copied', async () => {
@@ -338,10 +338,10 @@ describe('Share a list', () => {
     mockProfile = makeProfile({ visibility: 'private' });
     mockShare.mockResolvedValue(ownedList({ slug: 'josies-vancouver-a1b2c3d4' }));
     await render(<ShareListScreen />);
-    await screen.findByText('finalmeal.example/l/josies-vancouver-…');
+    await screen.findByText('finalmeal.app/l/josies-vancouver-…');
     await fireEvent.press(screen.getByRole('button', { name: 'Copy link' }));
-    expect(await screen.findByText('finalmeal.example/l/josies-vancouver-a1b2c3d4')).toBeOnTheScreen();
-    expect(mockCopy).toHaveBeenCalledWith('https://finalmeal.example/l/josies-vancouver-a1b2c3d4');
+    expect(await screen.findByText('finalmeal.app/l/josies-vancouver-a1b2c3d4')).toBeOnTheScreen();
+    expect(mockCopy).toHaveBeenCalledWith('https://finalmeal.app/l/josies-vancouver-a1b2c3d4');
   });
 
   it('sends the link through the share sheet', async () => {
@@ -397,11 +397,11 @@ describe('Share a list', () => {
 
   it('shows the preview link without Live until the list exists, then the real link with Live', async () => {
     await render(<ShareListScreen />);
-    expect(await screen.findByText('finalmeal.example/l/josies-vancouver')).toBeOnTheScreen();
+    expect(await screen.findByText('finalmeal.app/l/josies-vancouver')).toBeOnTheScreen();
     expect(screen.queryByText('Live')).toBeNull();
     mockShare.mockResolvedValue(ownedList({ slug: 'josies-vancouver-2' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Send' }));
-    expect(await screen.findByText('finalmeal.example/l/josies-vancouver-2')).toBeOnTheScreen();
+    expect(await screen.findByText('finalmeal.app/l/josies-vancouver-2')).toBeOnTheScreen();
     expect(screen.getByText('Live')).toBeOnTheScreen();
   });
 

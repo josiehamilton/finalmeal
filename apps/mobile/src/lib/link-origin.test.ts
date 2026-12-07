@@ -12,7 +12,7 @@ describe('appLinkOrigin', () => {
   it('is the link domain when the env is unset', () => {
     delete process.env.EXPO_PUBLIC_LINK_ORIGIN;
     jest.replaceProperty(Platform, 'OS', 'ios');
-    expect(appLinkOrigin()).toBe('https://finalmeal.example');
+    expect(appLinkOrigin()).toBe('https://finalmeal.app');
   });
 
   it('uses the env origin, without any path', () => {
@@ -24,7 +24,7 @@ describe('appLinkOrigin', () => {
   it('falls back to the domain for a value that is not an http(s) URL', () => {
     process.env.EXPO_PUBLIC_LINK_ORIGIN = 'javascript:alert(1)';
     jest.replaceProperty(Platform, 'OS', 'ios');
-    expect(appLinkOrigin()).toBe('https://finalmeal.example');
+    expect(appLinkOrigin()).toBe('https://finalmeal.app');
   });
 
   it('reaches the computer at 10.0.2.2 on the Android emulator', () => {
@@ -36,6 +36,6 @@ describe('appLinkOrigin', () => {
   it('leaves the real domain alone on Android', () => {
     delete process.env.EXPO_PUBLIC_LINK_ORIGIN;
     jest.replaceProperty(Platform, 'OS', 'android');
-    expect(appLinkOrigin()).toBe('https://finalmeal.example');
+    expect(appLinkOrigin()).toBe('https://finalmeal.app');
   });
 });

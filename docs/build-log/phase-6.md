@@ -140,3 +140,5 @@ Final fix wave re-review (opus): A–F all addressed, 0 Critical/Important; 4 ne
 - Parked — spec §5.3 reads as if Android App Links also exclude /preview (only the Apple file does) — Ruling: wording only; image fetches aren't navigations — cost if wrong: none.
 Final review: out-of-scope (deferred): spec §4 saves row still says "only through save_dish / unsave_dish" (save_list writes saves since Task 3); ops runbook's first save_list bullet still states the old via rule (amended by the next bullet)
 Phase 6 finished 2026-12-06: whole-branch review and its fix wave done, branch pushed. Waiting on Josie's OK to merge into main. Device checks pending an idle Mac.
+
+Merged into `main` 2026-12-07 (fast-forward 2277cda..9605170) after merging main's Overture places switch into the branch; all local checks and CI green.

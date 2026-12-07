@@ -68,7 +68,7 @@ describe('FeedEmpty', () => {
       await fireEvent.press(screen.getByRole('button', { name: 'Invite friends' }));
       expect(share).toHaveBeenCalledWith({
         message:
-          'I’m choosing my Final Meal: five dishes, forever. Come pick yours: https://finalmeal.example',
+          'I’m choosing my Final Meal: five dishes, forever. Come pick yours: https://finalmeal.app',
       });
       share.mockRestore();
     });

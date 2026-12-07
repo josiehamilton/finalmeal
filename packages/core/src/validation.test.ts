@@ -53,6 +53,6 @@ describe('constants', () => {
     ]);
     expect(FINAL_MEAL_SIZE).toBe(5);
     expect(ONBOARDING_STEPS).toBe(6);
-    expect(LINK_DOMAIN).toBe('finalmeal.example');
+    expect(LINK_DOMAIN).toBe('finalmeal.app');
   });
 });

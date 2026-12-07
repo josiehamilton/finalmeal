@@ -1,5 +1,5 @@
-/** The one place the share-link domain lives. Change it when Josie buys a domain. */
-export const LINK_DOMAIN = 'finalmeal.example';
+/** The one place the share-link domain lives. Local stacks override the origin, not this value. */
+export const LINK_DOMAIN = 'finalmeal.app';
 
 /**
  * The origin share links use: the override's origin (no path, query or credentials) when it is an http(s) URL,
@@ -23,7 +23,7 @@ export function listUrl(origin: string, slug: string): string {
   return `${origin}/l/${slug}`;
 }
 
-/** A URL without its scheme: `finalmeal.example/l/josies-vancouver`. */
+/** A URL without its scheme: `finalmeal.app/l/josies-vancouver`. */
 export function displayLink(url: string): string {
   return url.replace(/^[a-z][a-z0-9+.-]*:\/\//i, '');
 }

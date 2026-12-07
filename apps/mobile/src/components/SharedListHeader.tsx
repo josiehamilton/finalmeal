@@ -65,7 +65,6 @@ const styles = StyleSheet.create({
   meta: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   counts: { fontFamily: fontFamily.ui, fontSize: 13, color: colors.smoke },
   note: {
-    marginTop: 8,
     paddingVertical: 12,
     paddingHorizontal: 14,
     borderRadius: 14,

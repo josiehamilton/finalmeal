@@ -34,14 +34,14 @@ describe('ShareOptionChip', () => {
 
 describe('LinkRow', () => {
   it('shows Live and the link without its scheme', async () => {
-    await render(<LinkRow url="https://finalmeal.example/l/josies-vancouver" />);
+    await render(<LinkRow url="https://finalmeal.app/l/josies-vancouver" />);
     expect(screen.getByText('Live')).toBeOnTheScreen();
-    expect(screen.getByText('finalmeal.example/l/josies-vancouver')).toBeOnTheScreen();
+    expect(screen.getByText('finalmeal.app/l/josies-vancouver')).toBeOnTheScreen();
   });
 
   it('leaves Live out for a link that does not exist yet', async () => {
-    await render(<LinkRow url="https://finalmeal.example/l/x" live={false} />);
+    await render(<LinkRow url="https://finalmeal.app/l/x" live={false} />);
     expect(screen.queryByText('Live')).toBeNull();
-    expect(screen.getByText('finalmeal.example/l/x')).toBeOnTheScreen();
+    expect(screen.getByText('finalmeal.app/l/x')).toBeOnTheScreen();
   });
 });

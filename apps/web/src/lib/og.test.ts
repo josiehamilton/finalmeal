@@ -34,11 +34,11 @@ describe('ogContent', () => {
   ];
 
   it('builds the eyebrow, title, meta and link', () => {
-    const c = ogContent(view('Josie’s Vancouver'), picks, 'https://finalmeal.example');
+    const c = ogContent(view('Josie’s Vancouver'), picks, 'https://finalmeal.app');
     expect(c.eyebrow).toBe('@josiehamilton shared a list');
     expect(c.title).toBe('Josie’s Vancouver');
     expect(c.meta).toBe('8 picks at 6 spots');
-    expect(c.link).toBe('finalmeal.example/l/josies-vancouver');
+    expect(c.link).toBe('finalmeal.app/l/josies-vancouver');
   });
 
   it('shows the first five picks, with slot numbers for Final Meals only', () => {
@@ -55,7 +55,7 @@ describe('ogContent', () => {
 
   it('cuts a long title to 60 characters with an ellipsis', () => {
     const long = 'a'.repeat(80);
-    const c = ogContent(view(long), [], 'https://finalmeal.example');
+    const c = ogContent(view(long), [], 'https://finalmeal.app');
     expect([...c.title]).toHaveLength(60);
     expect(c.title.endsWith('…')).toBe(true);
     expect(ogContent(view('b'.repeat(60)), [], 'https://x.test').title).toBe('b'.repeat(60));

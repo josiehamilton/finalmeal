@@ -2,27 +2,27 @@ import { describe, expect, it } from 'vitest';
 import { LINK_DOMAIN, displayLink, linkOrigin, listUrl, slugFromPath } from './links';
 
 describe('links', () => {
-  it('has one domain value', () => expect(LINK_DOMAIN).toBe('finalmeal.example'));
+  it('has one domain value', () => expect(LINK_DOMAIN).toBe('finalmeal.app'));
   it('uses the default origin without an override', () => {
-    expect(linkOrigin()).toBe('https://finalmeal.example');
-    expect(linkOrigin(null)).toBe('https://finalmeal.example');
-    expect(linkOrigin('')).toBe('https://finalmeal.example');
+    expect(linkOrigin()).toBe('https://finalmeal.app');
+    expect(linkOrigin(null)).toBe('https://finalmeal.app');
+    expect(linkOrigin('')).toBe('https://finalmeal.app');
   });
   it('uses an http(s) override without a trailing slash', () => {
     expect(linkOrigin('http://localhost:3000/')).toBe('http://localhost:3000');
     expect(linkOrigin('https://example.org')).toBe('https://example.org');
   });
   it('ignores other schemes and junk', () => {
-    expect(linkOrigin('javascript:alert(1)')).toBe('https://finalmeal.example');
-    expect(linkOrigin('not a url')).toBe('https://finalmeal.example');
+    expect(linkOrigin('javascript:alert(1)')).toBe('https://finalmeal.app');
+    expect(linkOrigin('not a url')).toBe('https://finalmeal.app');
   });
   it('keeps only the origin of an override', () => {
     expect(linkOrigin('https://u:p@evil.com/x?y#')).toBe('https://evil.com');
   });
   it('builds and displays list urls', () => {
-    const url = listUrl('https://finalmeal.example', 'josies-vancouver');
-    expect(url).toBe('https://finalmeal.example/l/josies-vancouver');
-    expect(displayLink(url)).toBe('finalmeal.example/l/josies-vancouver');
+    const url = listUrl('https://finalmeal.app', 'josies-vancouver');
+    expect(url).toBe('https://finalmeal.app/l/josies-vancouver');
+    expect(displayLink(url)).toBe('finalmeal.app/l/josies-vancouver');
     expect(displayLink('http://localhost:3000/l/abc')).toBe('localhost:3000/l/abc');
   });
   it('reads a slug from a path', () => {

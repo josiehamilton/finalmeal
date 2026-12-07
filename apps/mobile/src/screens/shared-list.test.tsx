@@ -191,7 +191,7 @@ describe('a shared list (someone else’s)', () => {
     await show();
     await fireEvent.press(screen.getByRole('button', { name: 'Share this list' }));
     expect(Share.share).toHaveBeenCalledWith({
-      message: 'Josie’s Vancouver on Final Meal: https://finalmeal.example/l/josies-vancouver',
+      message: 'Josie’s Vancouver on Final Meal: https://finalmeal.app/l/josies-vancouver',
     });
   });
 });

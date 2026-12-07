@@ -75,7 +75,7 @@ Sign-in codes expire after 10 minutes, and you can ask for a new one every 30 se
 2. Open the list on the web: `http://localhost:3000/l/josies-vancouver`. It shows the list, a `Map` view, and a link preview image. Saving, following and `Join free` open a small web sign-up (email, code, name, handle) that finishes the save or follow.
 3. Open a link in the app: `xcrun simctl openurl booted "exp://127.0.0.1:8081/--/l/josies-vancouver"` on iOS, or `adb shell am start -W -a android.intent.action.VIEW -d "exp://10.0.2.2:8081/--/l/josies-vancouver" host.exp.exponent` on Android. The owner sees `Edit list` (rename, add a note, turn the link off and on); anyone else can save dishes one by one, `Save all`, or follow the owner.
 4. You › Your lists has a `Shared links` section at the top, then the city, food-type and tag cards. Discover › Search finds public lists under `Shared lists`.
-5. Outside a local stack, links say `finalmeal.example` until Josie picks a real domain. Opening a link straight into the installed app (Universal Links / App Links) comes in Phase 8.
+5. Outside a local stack, links say `finalmeal.app` (DNS comes in Phase 8). Opening a link straight into the installed app (Universal Links / App Links) comes in Phase 8.
 
 Seeded logins: `josiehamilton@example.com` (public, has followers and saves), `priyashah@example.com` (private, with pending follow requests from Josie and Sam). Others: `arimitchell`, `mikebrennan`, `allimercer`, `devpatel`, `samokafor` at `@example.com`.
 

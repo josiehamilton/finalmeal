@@ -264,7 +264,7 @@ Each phase gets its own implementation plan and ends with something Josie can tr
 | Docker Desktop running when we start | 1 |
 | OK to install Android Studio + emulator | 3 (iOS-only until then) |
 | Answers to the open product questions below | before the phase that uses them |
-| A domain name | 6 (locally, links use `localhost`) |
+| A domain name | 6 (done: finalmeal.app; locally, links use `localhost`) |
 | Apple Developer + Google Play accounts; Supabase, Vercel, Expo and Sentry accounts | 8 |
 
 ## 13. Open product questions
@@ -274,5 +274,5 @@ Each has a default, so building isn't blocked.
 1. **Profile filter style.** Decided (Claude's call, 2026-10-27; may change): the chip row under the tabs, as on the canvas, shown only once someone has picks.
 2. **Private members.** Decided 2026-10-27 (see 5.5).
 3. **Ads.** Frequency and sales channel; after the MVP.
-4. **Link domain.** Josie bought **finalmeal.app** on 2026-12-05 (registered at Cloudflare). Share links are built from one value, `LINK_DOMAIN` in `packages/core/src/links.ts`; it held the placeholder `finalmeal.example` until Phase 6 merged, and Claude swaps in the real domain right after that merge. Local stacks override the origin with `http://localhost:3000`.
+4. **Link domain.** Josie bought **finalmeal.app** on 2026-12-05 (registered at Cloudflare). Share links are built from one value, `LINK_DOMAIN` in `packages/core/src/links.ts`; it now holds `finalmeal.app` (swapped in after Phase 6 merged). Local stacks override the origin with `http://localhost:3000`.
 5. **App icon and splash.** A placeholder ember skull on night for now; Josie will design the real ones later.
