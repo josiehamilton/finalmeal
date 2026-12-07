@@ -11,14 +11,6 @@ jest.mock('@finalmeal/api', () => ({
 }));
 jest.mock('./supabase', () => ({ getSupabase: () => ({ fake: 'client' }) }));
 jest.mock('./link-origin', () => ({ appLinkOrigin: () => 'https://finalmeal.app' }));
-jest.mock('../providers/SessionProvider', () => ({
-  useSession: () => ({
-    session: {},
-    profile: jest.requireActual('../test-support/profile').makeProfile(),
-    loading: false,
-    error: null,
-  }),
-}));
 const mockExport = jest.mocked(exportMyData);
 const mockShare = jest.mocked(Sharing.shareAsync);
 const mockFile = jest.mocked(File);
@@ -29,7 +21,12 @@ describe('saveAndShareExport', () => {
   it('writes pretty JSON to the cache folder and shares that file as JSON', async () => {
     const data = makeExport();
     await saveAndShareExport(data, 'final-meal-josiehamilton-2026-12-07.json');
-    const file = mockFile.mock.results[0]?.value as { uri: string; write: jest.Mock };
+    const file = mockFile.mock.results[0]?.value as {
+      uri: string;
+      write: jest.Mock;
+      create: jest.Mock;
+    };
+    expect(file.create).toHaveBeenCalledWith({ overwrite: true });
     expect(mockFile).toHaveBeenCalledWith(
       expect.anything(),
       'final-meal-josiehamilton-2026-12-07.json',
@@ -67,6 +64,20 @@ describe('useDownloadMyData', () => {
     );
     expect(result.current.busy).toBe(false);
     expect(result.current.error).toBeNull();
+  });
+
+  it('names the file after the username in the export itself', async () => {
+    mockExport.mockResolvedValue(
+      makeExport({ profile: { ...makeExport().profile, username: 'someoneelse' } }),
+    );
+    const { result } = await renderHook(() => useDownloadMyData());
+    await act(async () => {
+      await result.current.download();
+    });
+    expect(mockFile).toHaveBeenCalledWith(
+      expect.anything(),
+      'final-meal-someoneelse-2026-12-07.json',
+    );
   });
 
   it('is busy while preparing, and a second call in the same moment does nothing', async () => {

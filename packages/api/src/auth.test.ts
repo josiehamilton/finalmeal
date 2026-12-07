@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { checkSession, sendEmailCode, signOut, verifyEmailCode } from './auth';
+import { checkAccountGone, checkSession, sendEmailCode, signOut, verifyEmailCode } from './auth';
 import { ApiError } from './errors';
 import type { FinalMealClient } from './client';
 
@@ -177,5 +177,47 @@ describe('checkSession', () => {
       getUser: vi.fn().mockRejectedValue(new TypeError('fetch failed')),
     });
     await expect(checkSession(throws)).resolves.toBe('unknown');
+  });
+});
+
+describe('checkAccountGone', () => {
+  const user = (result: unknown) => fakeClient({ getUser: vi.fn().mockResolvedValue(result) });
+
+  it('says present when the server still knows the person', async () => {
+    await expect(
+      checkAccountGone(user({ data: { user: { id: 'u1' } }, error: null })),
+    ).resolves.toBe('present');
+  });
+
+  it.each([
+    [403, 'user_not_found'],
+    [404, 'user_not_found'],
+    [404, undefined],
+  ])('says gone only when the user no longer exists (%s %s)', async (status, code) => {
+    const error = { name: 'AuthApiError', message: 'x', status, code };
+    await expect(checkAccountGone(user({ data: { user: null }, error }))).resolves.toBe('gone');
+  });
+
+  it.each([
+    [{ name: 'AuthApiError', message: 'x', status: 403, code: 'session_not_found' }],
+    [{ name: 'AuthApiError', message: 'x', status: 401, code: 'bad_jwt' }],
+    [{ name: 'AuthApiError', message: 'x', status: 400, code: 'refresh_token_not_found' }],
+    [{ name: 'AuthSessionMissingError', message: 'x', status: 400 }],
+  ])('says session_gone when only the session is gone: %j', async (error) => {
+    await expect(checkAccountGone(user({ data: { user: null }, error }))).resolves.toBe(
+      'session_gone',
+    );
+  });
+
+  it.each([
+    [{ name: 'AuthRetryableFetchError', message: 'fetch failed', status: 0 }],
+    [{ name: 'AuthApiError', message: 'boom', status: 500, code: 'unexpected_failure' }],
+  ])('says unknown for %j', async (error) => {
+    await expect(checkAccountGone(user({ data: { user: null }, error }))).resolves.toBe('unknown');
+  });
+
+  it('says unknown when the call throws', async () => {
+    const throws = fakeClient({ getUser: vi.fn().mockRejectedValue(new Error('offline')) });
+    await expect(checkAccountGone(throws)).resolves.toBe('unknown');
   });
 });

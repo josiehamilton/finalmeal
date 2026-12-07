@@ -5,7 +5,7 @@ export { ApiError, throwIfError } from './errors';
 export type { ExistingPick } from './errors';
 export type { FriendlyCode } from './errors';
 export { friendlyCode, friendlyMessage } from './friendly';
-export { checkSession, sendEmailCode, signOut, verifyEmailCode } from './auth';
+export { checkAccountGone, checkSession, sendEmailCode, signOut, verifyEmailCode } from './auth';
 export {
   createMyProfile,
   finishOnboarding,

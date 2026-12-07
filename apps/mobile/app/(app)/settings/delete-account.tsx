@@ -4,7 +4,7 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   ApiError,
-  checkSession,
+  checkAccountGone,
   deleteMyAccount,
   friendlyCode,
   friendlyMessage,
@@ -46,6 +46,7 @@ export default function DeleteAccount() {
   const verified = useRef(false);
   // Held in a ref so a second tap in the same moment cannot start a second deletion.
   const deletingRef = useRef(false);
+  const checkingRef = useRef(false);
 
   useBlockBack(deleting);
   useBlockSwipeBack(deleting);
@@ -79,14 +80,18 @@ export default function DeleteAccount() {
     }
   }
 
-  async function finishDeleted() {
+  /** Signs out on this device only; the sign-in gate then shows Welcome. */
+  async function leave(): Promise<boolean> {
     try {
-      // This device only: the account is already gone, so there is nothing to revoke elsewhere.
       await signOut(getSupabase(), 'local');
+      return true;
     } catch {
-      // The account is deleted either way; the session goes with its next check.
+      // Still signed in on this device, though the account may be gone: go to Welcome ourselves.
+      deletingRef.current = false;
+      setDeleting(false);
+      router.replace('/welcome');
+      return false;
     }
-    Alert.alert('Your account is deleted.');
   }
 
   async function runDelete() {
@@ -97,9 +102,15 @@ export default function DeleteAccount() {
     try {
       await deleteMyAccount(getSupabase());
     } catch (e) {
-      // A lost response: the deletion went through, so the retry is refused. Gone counts as done.
-      const gone = friendlyCode(e) === 'unknown' && (await checkSession(getSupabase())) === 'gone';
-      if (!gone) {
+      // A lost response: the deletion went through, so the retry is refused.
+      const lost =
+        friendlyCode(e) === 'unknown' ? await checkAccountGone(getSupabase()) : 'present';
+      if (lost === 'session_gone') {
+        // The session is gone but nothing proves the account is: sign out without claiming it.
+        await leave();
+        return;
+      }
+      if (lost !== 'gone') {
         setError(friendlyMessage(e));
         if (friendlyCode(e) === 'reauth_required') {
           verified.current = false;
@@ -111,7 +122,7 @@ export default function DeleteAccount() {
         return;
       }
     }
-    await finishDeleted();
+    if (await leave()) Alert.alert('Your account is deleted.');
   }
 
   function askToDelete() {
@@ -122,11 +133,12 @@ export default function DeleteAccount() {
   }
 
   async function checkCode() {
-    if (checking || deleting || !email) return;
+    if (checkingRef.current || deletingRef.current || !email) return;
     if (verified.current) {
       askToDelete();
       return;
     }
+    checkingRef.current = true;
     setChecking(true);
     setError(null);
     try {
@@ -135,9 +147,11 @@ export default function DeleteAccount() {
     } catch (e) {
       setError(friendlyMessage(e));
       setCode('');
+      checkingRef.current = false;
       setChecking(false);
       return;
     }
+    checkingRef.current = false;
     setChecking(false);
     askToDelete();
   }

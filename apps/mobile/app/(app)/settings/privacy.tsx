@@ -105,7 +105,7 @@ export default function Privacy() {
             {error}
           </Text>
         ) : null}
-        <View style={styles.section}>
+        <View style={styles.listSection}>
           <Text style={styles.sectionLabel}>Safety</Text>
           <SettingsRow
             icon="users"
@@ -114,7 +114,7 @@ export default function Privacy() {
             onPress={() => router.push('/settings/blocked')}
           />
         </View>
-        <View style={styles.section}>
+        <View style={styles.listSection}>
           <Text style={styles.sectionLabel}>Your data</Text>
           <SettingsRow
             icon="download"
@@ -144,6 +144,8 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.night },
   content: { gap: 16, paddingHorizontal: 20, paddingTop: 4, paddingBottom: 24 },
   section: { gap: 10 },
+  // A label over settings rows: the board and Settings use 4 here.
+  listSection: { gap: 4 },
   sectionLabel: {
     fontFamily: fontFamily.uiBold,
     fontSize: typeScale.label.size,

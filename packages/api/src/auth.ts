@@ -59,3 +59,24 @@ export async function checkSession(client: FinalMealClient): Promise<'valid' | '
     return 'unknown';
   }
 }
+
+/**
+ * After a deletion whose answer was lost: does the account still exist? 'gone' only when the server
+ * says the user no longer exists (a 403 `user_not_found` or a 404). A session that is gone for any
+ * other reason (revoked, expired) is 'session_gone', which is not proof the account was deleted.
+ * A network failure, a timeout or a server error is 'unknown'.
+ */
+export async function checkAccountGone(
+  client: FinalMealClient,
+): Promise<'gone' | 'session_gone' | 'present' | 'unknown'> {
+  try {
+    const { data, error } = await client.auth.getUser();
+    if (!error) return data.user ? 'present' : 'session_gone';
+    const status = error.status ?? 0;
+    if (status === 404 || (status === 403 && error.code === 'user_not_found')) return 'gone';
+    if (error.name === 'AuthSessionMissingError') return 'session_gone';
+    return status === 400 || status === 401 || status === 403 ? 'session_gone' : 'unknown';
+  } catch {
+    return 'unknown';
+  }
+}

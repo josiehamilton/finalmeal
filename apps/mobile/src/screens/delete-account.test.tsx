@@ -1,10 +1,10 @@
-import { Alert } from 'react-native';
+import { Alert, BackHandler } from 'react-native';
 import type { AlertButton } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import * as Sharing from 'expo-sharing';
 import {
   ApiError,
-  checkSession,
+  checkAccountGone,
   deleteMyAccount,
   exportMyData,
   sendEmailCode,
@@ -29,7 +29,7 @@ jest.mock('@finalmeal/api', () => ({
   verifyEmailCode: jest.fn(),
   deleteMyAccount: jest.fn(),
   signOut: jest.fn(),
-  checkSession: jest.fn(),
+  checkAccountGone: jest.fn(),
   exportMyData: jest.fn(),
 }));
 jest.mock('../lib/supabase', () => ({ getSupabase: () => ({ fake: 'client' }) }));
@@ -47,7 +47,7 @@ const mockSend = jest.mocked(sendEmailCode);
 const mockVerify = jest.mocked(verifyEmailCode);
 const mockDelete = jest.mocked(deleteMyAccount);
 const mockSignOut = jest.mocked(signOut);
-const mockCheck = jest.mocked(checkSession);
+const mockCheck = jest.mocked(checkAccountGone);
 const mockExport = jest.mocked(exportMyData);
 const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
 
@@ -75,7 +75,7 @@ describe('Delete account', () => {
     mockVerify.mockResolvedValue(undefined);
     mockDelete.mockResolvedValue(undefined);
     mockSignOut.mockResolvedValue(undefined);
-    mockCheck.mockResolvedValue('valid');
+    mockCheck.mockResolvedValue('present');
     mockExport.mockResolvedValue(makeExport());
   });
 
@@ -198,6 +198,7 @@ describe('Delete account', () => {
     expect(mockSetOptions).toHaveBeenLastCalledWith({ gestureEnabled: false });
     await act(async () => fail?.(new TypeError('Network request failed')));
     expect(screen.getByRole('button', { name: 'Back' })).toBeEnabled();
+    expect(mockSetOptions).toHaveBeenLastCalledWith({ gestureEnabled: true });
     expect(await screen.findByText('Can’t reach the kitchen right now.')).toBeOnTheScreen();
     expect(mockSignOut).not.toHaveBeenCalled();
   });
@@ -231,9 +232,58 @@ describe('Delete account', () => {
     expect(alert).toHaveBeenLastCalledWith('Your account is deleted.');
   });
 
+  it('blocks the Android back button while deleting, and lets it through again after a failure', async () => {
+    const remove = jest.fn();
+    const add = jest.spyOn(BackHandler, 'addEventListener').mockReturnValue({ remove });
+    let fail: ((e: unknown) => void) | undefined;
+    mockDelete.mockReturnValue(new Promise<void>((_, reject) => (fail = reject)));
+    await reachConfirmation();
+    expect(add).not.toHaveBeenCalledWith('hardwareBackPress', expect.any(Function));
+    await act(async () => {
+      alertButton('Delete your account for good?', 'Delete').onPress?.();
+    });
+    const call = add.mock.calls.find((c) => c[0] === 'hardwareBackPress');
+    expect(call?.[1]()).toBe(true);
+    await act(async () => fail?.(new TypeError('Network request failed')));
+    expect(remove).toHaveBeenCalled();
+    add.mockRestore();
+  });
+
+  it('two taps on Delete my account in one moment check the code once', async () => {
+    let finish: (() => void) | undefined;
+    mockVerify.mockReturnValue(new Promise<void>((resolve) => (finish = resolve)));
+    await render(<DeleteAccount />);
+    await press('Email me a code');
+    await fireEvent.changeText(screen.getByTestId('code-input'), '123456');
+    const button = screen.getByRole('button', { name: 'Delete my account' });
+    await act(async () => {
+      fireEvent.press(button);
+      fireEvent.press(button);
+    });
+    expect(mockVerify).toHaveBeenCalledTimes(1);
+    await act(async () => finish?.());
+  });
+
+  it('a lost response where only the session is gone signs out without saying it is deleted', async () => {
+    mockDelete.mockRejectedValue(new ApiError('401', 'unknown'));
+    mockCheck.mockResolvedValue('session_gone');
+    await reachConfirmation();
+    await act(async () => alertButton('Delete your account for good?', 'Delete').onPress?.());
+    expect(mockSignOut).toHaveBeenCalledWith({ fake: 'client' }, 'local');
+    expect(alert).not.toHaveBeenCalledWith('Your account is deleted.');
+  });
+
+  it('if signing out fails after the deletion, Back is free again and it goes to Welcome', async () => {
+    mockSignOut.mockRejectedValue(new TypeError('Network request failed'));
+    await reachConfirmation();
+    await act(async () => alertButton('Delete your account for good?', 'Delete').onPress?.());
+    expect(mockRouter.replace).toHaveBeenCalledWith('/welcome');
+    expect(screen.getByRole('button', { name: 'Back' })).toBeEnabled();
+  });
+
   it('an unknown failure with the account still there shows the unknown copy', async () => {
     mockDelete.mockRejectedValue(new ApiError('boom', 'unknown'));
-    mockCheck.mockResolvedValue('valid');
+    mockCheck.mockResolvedValue('present');
     await reachConfirmation();
     await act(async () => alertButton('Delete your account for good?', 'Delete').onPress?.());
     expect(await screen.findByText('Something went wrong. Try again.')).toBeOnTheScreen();

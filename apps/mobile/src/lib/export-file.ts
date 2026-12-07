@@ -3,7 +3,6 @@ import * as Sharing from 'expo-sharing';
 import { useCallback, useRef, useState } from 'react';
 import { exportFileName, exportMyData, friendlyMessage } from '@finalmeal/api';
 import type { FinalMealExport } from '@finalmeal/api';
-import { useSession } from '../providers/SessionProvider';
 import { appLinkOrigin } from './link-origin';
 import { getSupabase } from './supabase';
 
@@ -30,8 +29,6 @@ export interface DownloadMyData {
 
 /** Download my data, shared by Privacy & safety and Delete account. */
 export function useDownloadMyData(): DownloadMyData {
-  const { profile } = useSession();
-  const username = profile?.username ?? 'me';
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const running = useRef(false);
@@ -43,14 +40,14 @@ export function useDownloadMyData(): DownloadMyData {
     setError(null);
     try {
       const data = await exportMyData(getSupabase(), appLinkOrigin());
-      await saveAndShareExport(data, exportFileName(username, new Date()));
+      await saveAndShareExport(data, exportFileName(data.profile.username, new Date()));
     } catch (e) {
       setError(friendlyMessage(e));
     } finally {
       running.current = false;
       setBusy(false);
     }
-  }, [username]);
+  }, []);
 
   return { busy, error, download };
 }

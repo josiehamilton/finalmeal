@@ -91,9 +91,10 @@ describe('Privacy & safety', () => {
     expect(mockBlocked).toHaveBeenCalledWith({ fake: 'client' });
   });
 
-  it('shows no count while it loads or when it fails', async () => {
+  it('shows no count while it loads', async () => {
     mockBlocked.mockReturnValue(new Promise(() => {}));
     await render(<Privacy />);
+    expect(screen.getByText('Safety')).toBeOnTheScreen();
     expect(screen.queryByText('0')).toBeNull();
     expect(screen.queryByText('1')).toBeNull();
   });
@@ -102,6 +103,7 @@ describe('Privacy & safety', () => {
     mockBlocked.mockRejectedValue(new TypeError('Network request failed'));
     await render(<Privacy />);
     await act(async () => {});
+    expect(screen.getByText('Safety')).toBeOnTheScreen();
     expect(screen.queryByText('0')).toBeNull();
     expect(screen.queryByText('Can’t reach the kitchen right now.')).toBeNull();
   });

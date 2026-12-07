@@ -68,11 +68,21 @@ describe('Blocked accounts', () => {
     expect(screen.getByText('You haven’t blocked anyone.')).toBeOnTheScreen();
   });
 
-  it('keeps the row when Cancel is chosen or the unblock fails', async () => {
+  it('keeps the row and unblocks nothing when Cancel is chosen', async () => {
+    await render(<Blocked />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Unblock @arimitchell' }));
+    await act(async () => alertButton('Cancel').onPress?.());
+    expect(mockUnblock).not.toHaveBeenCalled();
+    expect(screen.getByText('Ari Mitchell')).toBeOnTheScreen();
+  });
+
+  it('keeps the row and shows the failure when the unblock fails', async () => {
     mockUnblock.mockRejectedValue(new TypeError('Network request failed'));
     await render(<Blocked />);
     await fireEvent.press(await screen.findByRole('button', { name: 'Unblock @arimitchell' }));
     await act(async () => alertButton('Unblock').onPress?.());
+    expect(mockUnblock).toHaveBeenCalledTimes(1);
+    expect(alert).toHaveBeenLastCalledWith('Can’t reach the kitchen right now.');
     expect(screen.getByText('Ari Mitchell')).toBeOnTheScreen();
   });
 
