@@ -1,25 +1,18 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import {
-  createMyProfile,
-  getMyPicks,
-  getMyProfile,
-  getProfilePicks,
-  getFoundationStats,
-} from './index';
+import { createMyProfile, getMyPicks, getMyProfile, getProfilePicks } from './index';
 import type { FinalMealClient } from './index';
-import { apiUrl, newTestClient, randomSuffix, signUpFreshUser } from './test-support/env';
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import {
+  anonKey,
+  apiUrl,
+  newTestClient,
+  randomSuffix,
+  restCount,
+  serviceRoleKey,
+  signUpFreshUser,
+} from './test-support/env';
 
 const PRIYA = '00000000-0000-4000-8000-000000000007';
 const JOSIE = '00000000-0000-4000-8000-000000000001';
-
-function anonKey(): string {
-  const file = fileURLToPath(new URL('../.env.test.local', import.meta.url));
-  const match = /^\s*SUPABASE_KEY\s*=\s*(.*?)\s*$/m.exec(readFileSync(file, 'utf8'));
-  if (!match?.[1]) throw new Error('SUPABASE_KEY missing from packages/api/.env.test.local');
-  return match[1];
-}
 
 /** A raw PostgREST call, the way a script with the anon key (or someone's token) would make it. */
 async function rest(path: string, token?: string): Promise<{ status: number; body: unknown }> {
@@ -95,10 +88,13 @@ describe('private accounts and blocks on the tables themselves (local Supabase)'
     expect(josie.every((p) => p.tags.every((t) => t.kind !== 'personal'))).toBe(true);
   });
 
-  it('counts only public people’s picks for a signed-out visitor', async () => {
-    const stats = await getFoundationStats(newTestClient());
-    const priyaPicks = await rest(`picks?user_id=eq.${PRIYA}&select=id`);
-    expect(priyaPicks.body).toEqual([]);
-    expect(stats.picks).toBeGreaterThanOrEqual(32);
+  it('counts only public people\u2019s picks for a signed-out visitor', async () => {
+    const priyaTotal = await restCount(`picks?user_id=eq.${PRIYA}&select=id`, serviceRoleKey());
+    expect(priyaTotal).toBeGreaterThanOrEqual(2);
+    // Anon sees none of Priya's picks, and leaving her out changes nothing: she was never counted.
+    expect(await restCount(`picks?user_id=eq.${PRIYA}&select=id`, anonKey())).toBe(0);
+    const all = await restCount('picks?select=id', anonKey());
+    const withoutPriya = await restCount(`picks?user_id=neq.${PRIYA}&select=id`, anonKey());
+    expect(all).toBe(withoutPriya);
   });
 });

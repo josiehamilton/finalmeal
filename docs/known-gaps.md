@@ -70,6 +70,7 @@ Each item names the phase that closes it.
 
 ## Phase 8: launch
 
+- `picks_select_visible` calls `private.can_see` per row, so a whole-table anon count (`getFoundationStats`) checks every pick; revisit before any public screen counts all picks at scale.
 - List search scans every live list per query with no index or query-length cap; add a trigram index and a cap before launch.
 - Set `NEXT_PUBLIC_LINK_ORIGIN=https://finalmeal.app` on Vercel and the app's build (the code default is already finalmeal.app).
 - `Open in app` on the web opens the sign-up sheet; once the app is in the stores it should try the app first.

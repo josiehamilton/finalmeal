@@ -38,6 +38,29 @@ export function newTestClient(): FinalMealClient {
   });
 }
 
+/** The local stack's anon key, for raw REST calls that act like a script with only the public key. */
+export function anonKey(): string {
+  const key = readEnvFile(ENV_FILE).SUPABASE_KEY;
+  if (!key) {
+    throw new Error(
+      'packages/api/.env.test.local is missing SUPABASE_KEY. Run pnpm env:local with Supabase running.',
+    );
+  }
+  return key;
+}
+
+/** A head count of rows through PostgREST with the given key (RLS applies unless it is the service role). */
+export async function restCount(path: string, key: string): Promise<number> {
+  const response = await fetch(`${apiUrl()}/rest/v1/${path}`, {
+    method: 'HEAD',
+    headers: { apikey: key, authorization: `Bearer ${key}`, prefer: 'count=exact' },
+  });
+  const range = response.headers.get('content-range') ?? '';
+  const total = Number(range.split('/')[1]);
+  if (!Number.isFinite(total)) throw new Error(`No count for ${path}: ${response.status} ${range}`);
+  return total;
+}
+
 /** The local stack's service-role key, for tests that call service-only endpoints. Never use it in app code. */
 export function serviceRoleKey(): string {
   const key = readEnvFile(ENV_FILE).SUPABASE_SERVICE_ROLE_KEY;

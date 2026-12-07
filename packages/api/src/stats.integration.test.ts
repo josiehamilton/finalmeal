@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { ApiError, createFinalMealClient, getFoundationStats, throwIfError } from './index';
 import type { FinalMealClient } from './index';
+import { restCount, serviceRoleKey } from './test-support/env';
 
 const ENV_FILE = fileURLToPath(new URL('../.env.test.local', import.meta.url));
 
@@ -43,13 +44,20 @@ describe('against local Supabase (seeded)', () => {
     expect(stats.people).toBeGreaterThanOrEqual(6);
     expect(stats.places).toBeGreaterThanOrEqual(14);
     expect(stats.dishes).toBeGreaterThanOrEqual(17);
-    // A signed-out visitor counts only public people's picks since Phase 7 (Priya is private).
+    // A signed-out visitor counts only public people's picks since Phase 7: Priya (private) has
+    // picks, yet none of them count.
     expect(stats.picks).toBeGreaterThanOrEqual(28);
     const priya = await client
       .from('picks')
       .select('id', { count: 'exact', head: true })
       .eq('user_id', '00000000-0000-4000-8000-000000000007');
     expect(priya.count).toBe(0);
+    expect(
+      await restCount(
+        `picks?user_id=eq.00000000-0000-4000-8000-000000000007&select=id`,
+        serviceRoleKey(),
+      ),
+    ).toBeGreaterThanOrEqual(2);
   });
 
   it('rejects an anonymous insert into picks with the RLS error code', async () => {

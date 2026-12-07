@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(43);
+select plan(49);
 
 -- Private accounts and blocks enforced on the tables themselves (Phase 7, Task 1). Runs on the dev
 -- seed: Josie ...0001, Mike ...0002, Ari ...0003, Alli ...0004, Dev ...0005, Sam ...0006 (new),
@@ -105,12 +105,23 @@ select is((select count(*)::int from public.profiles where id = '00000000-0000-4
 reset role;
 select test_login('00000000-0000-4000-8000-000000000002');
 set local role authenticated;
-select is((select count(*)::int from public.picks where user_id in
-    ('00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000003')) > 0, true,
-  'Mike still sees both Josie''s and Ari''s picks');
+select is((select count(*)::int from public.picks where user_id = '00000000-0000-4000-8000-000000000001'),
+  17, 'Mike still sees all 17 of Josie''s picks');
+select is((select count(*)::int from public.picks where user_id = '00000000-0000-4000-8000-000000000003'),
+  4, 'Mike still sees all 4 of Ari''s picks');
 select is((select count(*)::int from public.profiles where id in
     ('00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000003')),
   2, 'Mike still reads both profiles');
+reset role;
+select test_login('00000000-0000-4000-8000-000000000003');
+set local role authenticated;
+select is((select count(*)::int from public.get_profile_picks('00000000-0000-4000-8000-000000000001')),
+  0, 'across the block, get_profile_picks(Josie) as Ari is empty');
+reset role;
+select test_login('00000000-0000-4000-8000-000000000001');
+set local role authenticated;
+select is((select count(*)::int from public.get_profile_picks('00000000-0000-4000-8000-000000000003')),
+  0, 'across the block, get_profile_picks(Ari) as Josie is empty');
 reset role;
 
 -- ===== Profile columns =====
@@ -127,6 +138,7 @@ set local role authenticated;
 select is((select count(*)::int from (select id, username, display_name, avatar_path, visibility from public.profiles) x),
   7, 'Mike reads the five public profile columns of all 7 people');
 select throws_ok($$select bio from public.profiles$$, '42501', null, 'Mike cannot read bio directly');
+select throws_ok($$select home_place_text from public.profiles$$, '42501', null, 'Mike cannot read home_place_text directly');
 select throws_ok($$select trust_level from public.profiles$$, '42501', null, 'Mike cannot read trust_level');
 reset role;
 
@@ -135,6 +147,19 @@ select test_login('00000000-0000-4000-8000-000000000007');
 set local role authenticated;
 select is((select bio || '|' || home_city_label from public.get_my_profile()),
   'Dumplings are a personality.|Vancouver, BC, Canada', 'get_my_profile returns Priya''s bio and city label');
+reset role;
+reset role;
+-- the label is computed from the city, so it follows the city (not the stored home_place_text)
+update public.cities set name = 'Vancouverx' where geoname_id = 6173331;
+select test_login('00000000-0000-4000-8000-000000000007');
+set local role authenticated;
+select is((select home_city_label from public.get_my_profile()), 'Vancouverx, BC, Canada',
+  'get_my_profile computes the label from the city');
+reset role;
+select test_login('00000000-0000-4000-8000-000000000006');
+update public.profiles set home_city_id = null where id = '00000000-0000-4000-8000-000000000006';
+set local role authenticated;
+select is((select home_city_label from public.get_my_profile()), null, 'no home city gives a null label');
 reset role;
 select test_anon();
 set local role anon;
