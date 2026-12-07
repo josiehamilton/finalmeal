@@ -116,9 +116,9 @@ describe('toPlace', () => {
     });
   });
 
-  it('maps an fsq place and keeps nulls', () => {
-    const place = toPlace({ ...ROW, source: 'fsq', area: null, address: null, region: null });
-    expect(place).toMatchObject({ source: 'fsq', area: null, address: null, region: null });
+  it('maps an overture place and keeps nulls', () => {
+    const place = toPlace({ ...ROW, source: 'overture', area: null, address: null, region: null });
+    expect(place).toMatchObject({ source: 'overture', area: null, address: null, region: null });
     expect(place.label).toBe('Vancouver');
   });
 

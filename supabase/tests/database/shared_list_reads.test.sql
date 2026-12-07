@@ -70,8 +70,8 @@ select ok(not has_function_privilege('anon', 'public.get_my_notifications(timest
 -- Skewers is a custom spot Josie made, with geocoding bookkeeping the masked read must hide.
 update public.places set created_by = '00000000-0000-4000-8000-000000000001',
   geocode_status = 'pending', geocode_attempts = 2, geocoder = 'test'
-where name = 'Skewers';
-select is((select count(*)::int from public.places where name = 'Skewers' and created_by is not null
+where name = 'Skewers' and source = 'custom';
+select is((select count(*)::int from public.places where name = 'Skewers' and source = 'custom' and created_by is not null
     and geocode_status is not null and geocode_attempts is not null and geocoder is not null), 1,
   'setup: Skewers carries created_by and geocoding fields');
 

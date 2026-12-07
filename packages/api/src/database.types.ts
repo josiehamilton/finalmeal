@@ -2139,7 +2139,7 @@ export type Database = {
         | 'follow_accepted';
       follow_status: 'active' | 'requested';
       pick_tier: 'final' | 'honorable';
-      place_source: 'fsq' | 'custom';
+      place_source: 'overture' | 'custom';
       profile_visibility: 'public' | 'private';
       report_status: 'open' | 'actioned' | 'dismissed';
       report_target: 'pick' | 'profile' | 'list' | 'place';
@@ -2272,7 +2272,7 @@ export const Constants = {
       ],
       follow_status: ['active', 'requested'],
       pick_tier: ['final', 'honorable'],
-      place_source: ['fsq', 'custom'],
+      place_source: ['overture', 'custom'],
       profile_visibility: ['public', 'private'],
       report_status: ['open', 'actioned', 'dismissed'],
       report_target: ['pick', 'profile', 'list', 'place'],

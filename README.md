@@ -85,7 +85,7 @@ The iPhone run on 2026-11-02 stopped early because the Mac was overloaded (each 
 
 **iPhone 17**
 
-1. As `josiehamilton@example.com`, add Khao Soi at Kin Kao as Final Meal. It goes to Swap: replace #4. #4 becomes Honorable and Khao Soi is #4.
+1. As `josiehamilton@example.com`, add Khao Soi at Kin Kao (the Main St one) as Final Meal. It goes to Swap: replace #4. #4 becomes Honorable and Khao Soi is #4.
 2. On a dish: Move up, Directions, Edit the note, Remove (confirm). While Edit or Swap is saving, swiping back should do nothing.
 3. Add a dish at a new spot "Taco Truck" (No fixed address, Vancouver) and another at "Corner Café", `123 Main St`, Vancouver. Add a dish in Tokyo by switching the city.
 4. Promote from Swap, and check that a long dish name's strike-through line looks right.
@@ -130,7 +130,7 @@ Not yet run on a device: the Phase 5 build was checked by the unit, database, AP
 **iPhone 17**
 
 1. Discover opens on Vancouver with the dark map, skull pins and bone dots, the legend, and `<n> picks near Vancouver`. Pan and zoom: pins and the sheet follow. The attribution `ⓘ` shows above the sheet and opens in the browser.
-2. Tap Kin Kao: the pin grows with its ring and `Kin Kao · <n> lists`; the sheet shows Khao Soi with avatars and the tier counts. Tap the map: it clears.
+2. Tap Kin Kao (the Main St one): the pin grows with its ring and `Kin Kao · <n> lists`; the sheet shows Khao Soi with avatars and the tier counts. Tap the map: it clears.
 3. Chips: `Final Meals`, `Honorable`, `Following`. Filters: Sushi + Noodles + Gluten-free, 25 km, then `Show <n> picks`; the Filters dot shows; `Reset`. The slider works in Expo Go.
 4. List view lists every in-view dish; open one.
 5. Search from Discover: `ramen` shows Dishes and Spots; tap Marutama and the map flies there. From the Feed's search icon: People (`al`), Dishes, Spots tabs; follow someone.

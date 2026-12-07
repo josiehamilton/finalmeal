@@ -379,7 +379,7 @@ set local role authenticated;
 select public.test_login('00000000-0000-0000-0000-00000000000c');
 
 select lives_ok($$
-  select public.add_pick((select id from public.places where name = 'Marutama'), null,
+  select public.add_pick((select id from public.places where name = 'Marutama' and source = 'custom'), null,
     'Tonkotsu  Ramen!', 'honorable')
 $$, 'C adds "Tonkotsu  Ramen!" at Marutama');
 select is(
@@ -397,7 +397,7 @@ select public.test_slots_ok('00000000-0000-0000-0000-00000000000c', 'C''s first 
 
 select public.test_login('00000000-0000-0000-0000-00000000000d');
 select lives_ok($$
-  select public.add_pick((select id from public.places where name = 'Marutama'), null,
+  select public.add_pick((select id from public.places where name = 'Marutama' and source = 'custom'), null,
     'tonkotsu ramen', 'final')
 $$, 'D adds "tonkotsu ramen" at Marutama');
 select is(
@@ -410,7 +410,7 @@ select is(
 
 -- "Tonkotsu Ramen (extra chashu)": the 0.85 similarity rule decides
 select lives_ok($$
-  select public.add_pick((select id from public.places where name = 'Marutama'), null,
+  select public.add_pick((select id from public.places where name = 'Marutama' and source = 'custom'), null,
     'Tonkotsu Ramen (extra chashu)', 'honorable')
 $$, 'D adds "Tonkotsu Ramen (extra chashu)"');
 select is(

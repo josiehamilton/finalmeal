@@ -1,16 +1,22 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(76);
+select plan(78);
 
--- Foursquare rows (a real extract may be loaded by the dev seed) would collide with the
--- fixtures below; this is rolled back with the transaction, and no pick refers to an fsq place.
-delete from public.places where source = 'fsq';
+-- Overture rows (a real extract may be loaded by the dev seed) would collide with the
+-- fixtures below; this is rolled back with the transaction, and no pick refers to an overture place.
+delete from public.places where source = 'overture';
 
 -- Uses the dev seed: the 14 canvas places (custom, created_by null), the Vancouver and Tokyo
 -- cities, and Josie (...0001) and Mike (...0002) with profiles.
 
 -- ---------------------------------------------------------------- structure
+select is(enum_range(null::public.place_source)::text, '{overture,custom}', 'place_source is overture and custom');
+select throws_ok(
+  $$insert into public.places (source, name, city, region, country, location)
+    values ('overture', 'No Source Id', 'Vancouver', 'BC', 'CA',
+      extensions.st_setsrid(extensions.st_makepoint(-123.1, 49.2), 4326)::extensions.geography)$$,
+  '23514', null, 'an overture place needs a source_id');
 select has_column('public', 'places', 'address', 'places.address exists');
 select has_column('public', 'places', 'postcode', 'places.postcode exists');
 select col_default_is('public', 'places', 'category_labels', '{}', 'category_labels defaults to empty');
@@ -31,7 +37,7 @@ insert into public.places (source, name, city, region, country, location, closed
 insert into public.places (source, name, city, region, country, location, merged_into_id)
 select 'custom', 'Maru Merged Test', 'Vancouver', 'BC', 'CA',
   extensions.st_setsrid(extensions.st_makepoint(-123.12, 49.28), 4326)::extensions.geography, id
-from public.places where name = 'Marutama';
+from public.places where name = 'Marutama' and source = 'custom';
 -- Five Vancouver places and one Tokyo place that all start with "Zed".
 insert into public.places (source, name, city, region, country, location)
 select 'custom', 'Zed Cafe ' || g, 'Vancouver', 'BC', 'CA',
@@ -49,10 +55,10 @@ from generate_series(1, 55) g;
 insert into public.places (source, name, city, region, country, location) values
   ('custom', 'Sushi Vancouver Test', 'Vancouver', 'BC', 'CA',
    extensions.st_setsrid(extensions.st_makepoint(-123.12, 49.28), 4326)::extensions.geography);
--- A Foursquare place with every new column filled.
+-- An Overture place with every new column filled.
 insert into public.places (source, source_id, name, city, region, country, location, address, postcode,
   category_ids, category_labels)
-values ('fsq', 'fsq-test-1', 'Café Zürich Test', 'Vancouver', 'BC', 'CA',
+values ('overture', 'overture-test-1', 'Café Zürich Test', 'Vancouver', 'BC', 'CA',
   extensions.st_setsrid(extensions.st_makepoint(-123.10, 49.27), 4326)::extensions.geography,
   '1 Test St', 'V6A 1A1', array['cat-1'], array['Café']);
 
@@ -134,27 +140,27 @@ select is(
   'p_lim is capped at 50 rows');
 
 -- ---------------------------------------------------------------- real-world collisions
--- With a Foursquare extract loaded, the canvas places share names and words with real ones.
+-- With an Overture extract loaded, the canvas places share names and words with real ones.
 -- These rows are added after the checks above, so those checks ran on the canvas places alone.
 reset role;
 insert into public.places (source, source_id, name, city, region, country, location, address) values
-  ('fsq', 'collide-1', 'Marutama Ramen', 'Vancouver', 'BC', 'CA',
+  ('overture', 'collide-1', 'Marutama Ramen', 'Vancouver', 'BC', 'CA',
    extensions.st_setsrid(extensions.st_makepoint(-123.1385, 49.2915), 4326)::extensions.geography, '1 Collide St'),
-  ('fsq', 'collide-2', 'Marutama Ra-men Annex', 'Burnaby', 'BC', 'CA',
+  ('overture', 'collide-2', 'Marutama Ra-men Annex', 'Burnaby', 'BC', 'CA',
    extensions.st_setsrid(extensions.st_makepoint(-123.0, 49.25), 4326)::extensions.geography, null),
-  ('fsq', 'collide-3', 'Sushi Mori', 'Tokyo', 'Tokyo', 'JP',
+  ('overture', 'collide-3', 'Sushi Mori', 'Tokyo', 'Tokyo', 'JP',
    extensions.st_setsrid(extensions.st_makepoint(139.71, 35.67), 4326)::extensions.geography, null),
-  ('fsq', 'collide-4', 'Sushi Garden', 'Vancouver', 'BC', 'CA',
+  ('overture', 'collide-4', 'Sushi Garden', 'Vancouver', 'BC', 'CA',
    extensions.st_setsrid(extensions.st_makepoint(-123.13, 49.28), 4326)::extensions.geography, null),
-  ('fsq', 'collide-5', 'Kaoru Ramen', 'Vancouver', 'BC', 'CA',
+  ('overture', 'collide-5', 'Kaoru Ramen', 'Vancouver', 'BC', 'CA',
    extensions.st_setsrid(extensions.st_makepoint(-123.10, 49.26), 4326)::extensions.geography, null),
-  ('fsq', 'collide-6', 'Kao Thai Kitchen', 'Vancouver', 'BC', 'CA',
+  ('overture', 'collide-6', 'Kao Thai Kitchen', 'Vancouver', 'BC', 'CA',
    extensions.st_setsrid(extensions.st_makepoint(-123.11, 49.27), 4326)::extensions.geography, null);
 set local role anon;
 
 select ok(
   'Marutama' in (select (place).name from public.search_places('maru', 49.28, -123.12) limit 3),
-  'the canvas Marutama stays in the top 3 for maru, beside Foursquare lookalikes');
+  'the canvas Marutama stays in the top 3 for maru, beside Overture lookalikes');
 select is(
   (select (place).name from public.search_places('maru', 49.2905, -123.1366) limit 1),
   'Marutama', 'and it is first when the point is next to it');
@@ -235,7 +241,7 @@ select is(
   'inner whitespace in the name is collapsed');
 select is(
   (select no_fixed_address from public.places where name = 'Café Zürich Test'), false,
-  'Foursquare places are not flagged');
+  'Overture places are not flagged');
 
 -- ---------------------------------------------------------------- what everyone can read
 -- Custom places are public businesses: the address is public. created_by is not.
@@ -253,7 +259,7 @@ select is(
   null::uuid, 'get_place never returns created_by');
 select is(
   (select (place).address from public.search_places('cafe zurich') limit 1),
-  '1 Test St', 'Foursquare addresses are visible');
+  '1 Test St', 'Overture addresses are visible');
 select throws_ok($$select created_by from public.places$$, '42501', null,
   'a signed-in person cannot select places.created_by directly');
 select throws_ok($$select * from public.places$$, '42501', null,
@@ -283,7 +289,7 @@ select throws_ok($$select created_by from public.places$$, '42501', null,
   'anon cannot select places.created_by directly');
 select is(
   (select (public.get_place((select (place).id from public.search_places('cafe zurich') limit 1))).address),
-  '1 Test St', 'anon can get a Foursquare place with its address');
+  '1 Test St', 'anon can get an Overture place with its address');
 select is(
   (select (public.get_place((select (place).id from public.search_places('cafe zurich') limit 1))).created_by),
   null::uuid, 'get_place never returns created_by to anon either');

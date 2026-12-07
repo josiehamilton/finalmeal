@@ -55,7 +55,7 @@ returns uuid
 language sql
 security definer
 as $$
-  select id from public.places where name = p_name;
+  select id from public.places where name = p_name and source = 'custom';
 $$;
 
 -- "username:dish" of every row, in order.

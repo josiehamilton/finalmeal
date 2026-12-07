@@ -5,7 +5,7 @@ export function ListFooter() {
   return (
     <footer className={styles.footer}>
       <span>© Final Meal</span>
-      <span>Places from Foursquare Open Source Places (Apache 2.0).</span>
+      <span>Places data © Overture Maps Foundation (Apache 2.0, CDLA Permissive 2.0, CC0).</span>
     </footer>
   );
 }

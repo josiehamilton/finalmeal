@@ -9,7 +9,7 @@ export interface Place {
   city: string;
   region: string | null;
   country: string;
-  source: 'fsq' | 'custom';
+  source: 'overture' | 'custom';
   lat: number;
   lng: number;
   /** "<area or street> · <city>", or just "<city>" when there is neither. */
@@ -30,7 +30,7 @@ export const PLACE_COLUMNS =
 
 export interface PlaceRow {
   id: string;
-  source: 'fsq' | 'custom';
+  source: 'overture' | 'custom';
   name: string;
   area: string | null;
   address: string | null;

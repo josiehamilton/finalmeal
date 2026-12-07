@@ -88,9 +88,9 @@ select is((select count(*)::int from public.search_dishes('omakase')), 1,
 -- Match tier, then places within 50 km of the point first, then the most-listed.
 reset role;
 insert into public.dishes (id, place_id, name) values
-  ('d0000000-0000-4000-8000-0000000000a1', (select id from public.places where name = 'Kin Kao'), 'Zeta Noodle'),
-  ('d0000000-0000-4000-8000-0000000000a2', (select id from public.places where name = 'Sushi Dai'), 'Zeta Noodle'),
-  ('d0000000-0000-4000-8000-0000000000a3', (select id from public.places where name = 'Hearth Bakery'), 'Ramen Bowl');
+  ('d0000000-0000-4000-8000-0000000000a1', (select id from public.places where name = 'Kin Kao' and source = 'custom'), 'Zeta Noodle'),
+  ('d0000000-0000-4000-8000-0000000000a2', (select id from public.places where name = 'Sushi Dai' and source = 'custom'), 'Zeta Noodle'),
+  ('d0000000-0000-4000-8000-0000000000a3', (select id from public.places where name = 'Hearth Bakery' and source = 'custom'), 'Ramen Bowl');
 insert into public.picks (user_id, dish_id, tier, original_dish_name) values
   ('00000000-0000-4000-8000-000000000001', 'd0000000-0000-4000-8000-0000000000a1', 'honorable', 'Zeta Noodle'),
   ('00000000-0000-4000-8000-000000000001', 'd0000000-0000-4000-8000-0000000000a2', 'honorable', 'Zeta Noodle'),
@@ -114,12 +114,12 @@ select is((select count(*)::int from public.search_dishes('zeta', p_limit => 1))
 -- 'Zqx' dish nearby, and (query 'yqx') 600 dishes nobody has picked next to one real one.
 reset role;
 insert into public.dishes (place_id, name)
-select (select id from public.places where name = 'Sushi Dai'), 'Zqx ' || g from generate_series(1, 600) g;
+select (select id from public.places where name = 'Sushi Dai' and source = 'custom'), 'Zqx ' || g from generate_series(1, 600) g;
 insert into public.dishes (place_id, name)
-select (select id from public.places where name = 'Kin Kao'), 'Yqx ' || g from generate_series(1, 600) g;
+select (select id from public.places where name = 'Kin Kao' and source = 'custom'), 'Yqx ' || g from generate_series(1, 600) g;
 insert into public.dishes (place_id, name) values
-  ((select id from public.places where name = 'Kin Kao'), 'Zqx Nearby Dish With A Very Long Name'),
-  ((select id from public.places where name = 'Kin Kao'), 'Yqx Real Dish With A Very Long Name');
+  ((select id from public.places where name = 'Kin Kao' and source = 'custom'), 'Zqx Nearby Dish With A Very Long Name'),
+  ((select id from public.places where name = 'Kin Kao' and source = 'custom'), 'Yqx Real Dish With A Very Long Name');
 insert into public.picks (user_id, dish_id, tier, original_dish_name)
 select '00000000-0000-4000-8000-000000000001', d.id, 'honorable', d.name
 from public.dishes d where d.name like 'Zqx %' or d.name = 'Yqx Real Dish With A Very Long Name';
