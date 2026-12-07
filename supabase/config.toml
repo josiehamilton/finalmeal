@@ -414,6 +414,10 @@ verify_jwt = true
 [functions.attest-device]
 verify_jwt = true
 
+# Deletes the signed-in person's account after a fresh sign-in code (the caller's own token).
+[functions.delete-account]
+verify_jwt = true
+
 [analytics]
 enabled = true
 port = 54327

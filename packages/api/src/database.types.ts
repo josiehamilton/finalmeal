@@ -883,6 +883,22 @@ export type Database = {
           },
         ];
       };
+      retired_list_slugs: {
+        Row: {
+          retired_at: string;
+          slug: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          retired_at?: string;
+          slug: string;
+        };
+        Update: {
+          retired_at?: string;
+          slug?: string;
+        };
+        Relationships: [];
+      };
       save_push_log: {
         Row: {
           actor_id: string;

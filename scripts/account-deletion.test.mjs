@@ -1,0 +1,136 @@
+// Tests for supabase/functions/_shared/account-deletion.ts (no Deno APIs, so Node can run it).
+// Run with: node --test scripts/*.test.mjs
+import assert from 'node:assert/strict';
+import { dirname, join, resolve } from 'node:path';
+import { describe, test } from 'node:test';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const href = pathToFileURL(join(root, 'supabase/functions/_shared/account-deletion.ts')).href;
+const load = () => import(href);
+
+const NOW = 1_800_000_000;
+const payloadAt = (ageSeconds) => ({
+  amr: [
+    { method: 'otp', timestamp: NOW - ageSeconds },
+    { method: 'password', timestamp: NOW - 1 },
+  ],
+});
+
+describe('lastOtpAt', () => {
+  test('picks the newest otp entry and ignores password', async () => {
+    const { lastOtpAt } = await load();
+    assert.equal(
+      lastOtpAt({
+        amr: [
+          { method: 'otp', timestamp: 100 },
+          { method: 'otp', timestamp: 300 },
+          { method: 'password', timestamp: 900 },
+        ],
+      }),
+      300,
+    );
+  });
+  test('null with no otp entry, no amr or junk', async () => {
+    const { lastOtpAt } = await load();
+    assert.equal(lastOtpAt({ amr: [{ method: 'password', timestamp: 5 }] }), null);
+    assert.equal(lastOtpAt({}), null);
+    assert.equal(lastOtpAt(null), null);
+    assert.equal(lastOtpAt('x'), null);
+  });
+});
+
+describe('isFreshSignIn', () => {
+  test('599 seconds is fresh, 601 is not', async () => {
+    const { isFreshSignIn } = await load();
+    assert.equal(isFreshSignIn(payloadAt(599), NOW), true);
+    assert.equal(isFreshSignIn(payloadAt(601), NOW), false);
+  });
+  test('false with no amr', async () => {
+    const { isFreshSignIn } = await load();
+    assert.equal(isFreshSignIn({}, NOW), false);
+  });
+});
+
+const respond = (status, body) =>
+  new Response(body === undefined ? null : JSON.stringify(body), { status });
+
+describe('removeUserFiles', () => {
+  test('removes 150 files in two batches per bucket and counts them', async () => {
+    const { removeUserFiles } = await load();
+    const calls = [];
+    const files = { avatars: 150, 'pick-photos': 0 };
+    const fakeFetch = async (url, init) => {
+      const path = new URL(url).pathname;
+      const body = JSON.parse(init.body);
+      calls.push({ method: init.method, path, body });
+      const list = path.match(/^\/storage\/v1\/object\/list\/([^/]+)$/);
+      if (list) {
+        const n = Math.min(100, files[list[1]]);
+        return respond(
+          200,
+          Array.from({ length: n }, (_, i) => ({ name: `f${i}` })),
+        );
+      }
+      const del = path.match(/^\/storage\/v1\/object\/([^/]+)$/);
+      assert.equal(init.method, 'DELETE');
+      files[del[1]] -= body.prefixes.length;
+      return respond(200, []);
+    };
+    const removed = await removeUserFiles(
+      { fetch: fakeFetch, url: 'http://x', serviceKey: 'k' },
+      'u1',
+    );
+    assert.equal(removed, 150);
+    const deletes = calls.filter((c) => c.method === 'DELETE');
+    assert.equal(deletes.length, 2);
+    assert.equal(deletes[0].body.prefixes.length, 100);
+    assert.equal(deletes[1].body.prefixes.length, 50);
+    assert.equal(deletes[0].body.prefixes[0], 'u1/f0');
+    const list = calls.find((c) => c.method === 'POST');
+    assert.deepEqual(list.body, { prefix: 'u1/', limit: 100, offset: 0 });
+  });
+  test('throws on a 500', async () => {
+    const { removeUserFiles } = await load();
+    const fakeFetch = async () => respond(500, { message: 'boom' });
+    await assert.rejects(
+      removeUserFiles({ fetch: fakeFetch, url: 'http://x', serviceKey: 'k' }, 'u1'),
+    );
+  });
+});
+
+describe('deleteAuthUser', () => {
+  test('hard-deletes through the admin API', async () => {
+    const { deleteAuthUser } = await load();
+    let seen;
+    await deleteAuthUser(
+      {
+        fetch: async (url, init) => {
+          seen = { url, method: init.method, body: init.body };
+          return respond(200, {});
+        },
+        url: 'http://x',
+        serviceKey: 'k',
+      },
+      'u1',
+    );
+    assert.equal(seen.url, 'http://x/auth/v1/admin/users/u1');
+    assert.equal(seen.method, 'DELETE');
+  });
+  test('a 404 counts as done', async () => {
+    const { deleteAuthUser } = await load();
+    await deleteAuthUser(
+      { fetch: async () => respond(404, {}), url: 'http://x', serviceKey: 'k' },
+      'u1',
+    );
+  });
+  test('another failure throws', async () => {
+    const { deleteAuthUser } = await load();
+    await assert.rejects(
+      deleteAuthUser(
+        { fetch: async () => respond(500, {}), url: 'http://x', serviceKey: 'k' },
+        'u1',
+      ),
+    );
+  });
+});

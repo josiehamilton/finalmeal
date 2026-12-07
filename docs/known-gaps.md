@@ -8,7 +8,6 @@ Things that are deliberately unfinished or must be revisited, with the phase tha
 
 ## Phase 7: sharing and safety
 
-- Deleting an account frees its list slugs for reuse (`shared_lists.owner_id` cascades); keep a tombstone of used slugs before account deletion ships.
 - Report this list (the web footer and the app).
 - A flagged owner's shared lists: decide whether they stay live.
 - Lists made while an account was public keep their guessable slug after it goes private.
@@ -98,3 +97,5 @@ Each item names the phase that closes it.
 
 Merged on `phase-6-sharing` before it went to `main`: the web footer credits Overture, spec section 8 item 4 keeps both texts, and the Skewers test lookup adds `and source = 'custom'`. Still true for production: on any database not rebuilt with `db reset`, apply migrations with `--include-all` (Phase 6 migrations `20261126...` sort before `20261205090000`).
 - **Phase 8:** real device attestation (App Attest / Play Integrity). Until it ships, hosted stacks use the `none` verifier, so nobody becomes trusted and trusted-only counts stay at zero in production.
+- **Phase 8:** Google Play needs a web page where people can ask to delete their account (the in-app deletion is built; the store also wants a public web path).
+- **Phase 8:** Email a confirmation when an account is deleted (needs the production email sender).

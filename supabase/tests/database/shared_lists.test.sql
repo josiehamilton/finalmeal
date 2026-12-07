@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(149);
+select plan(150);
 
 -- Shared lists: filter normal form, slugs, writes through functions only, live counts. Runs on
 -- the dev seed (Josie 17 picks at 14 places, 4 Final; her lists josies-vancouver, josies-sushi,
@@ -318,6 +318,14 @@ select throws_ok($$select public._list_slug_base('x')$$, '42501', null, 'anon ca
 reset role;
 set local role authenticated;
 select throws_ok($$select public._normalize_list_filter('{"scope":"everything"}')$$, '42501', null, 'authenticated cannot run the helpers');
+
+-- A retired slug (a deleted list's address, Phase 7) is never handed out again.
+reset role;
+insert into public.retired_list_slugs (slug) values ('retired-one');
+set local role authenticated;
+select public.test_login('00000000-0000-4000-8000-000000000001');
+select is((select slug from public.share_list('{"scope":"custom","cities":["Vancouver|BC|CA"],"tiers":["final"]}', 'Retired one')),
+  'retired-one-2', 'a retired slug is skipped');
 
 select * from finish();
 rollback;

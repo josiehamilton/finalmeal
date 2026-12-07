@@ -97,3 +97,4 @@ export {
 export type { OwnedList, SharedListHit, SharedListPick, SharedListView } from './lists';
 export { attestDevice } from './trust';
 export type { AttestationResult } from './trust';
+export { deleteMyAccount } from './account';
