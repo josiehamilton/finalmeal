@@ -189,6 +189,19 @@ describe('the photo file after a failed add or update', () => {
   });
 });
 
+describe('the abuse limits reach throwPickError', () => {
+  it.each(['dish_limit', 'too_many_tags'])(
+    'maps %s from updatePick to its code',
+    async (message) => {
+      const rpc = vi.fn().mockResolvedValue({ data: null, error: { message, code: 'P0001' } });
+      const { client } = stubClient({ upload: UPLOADED, rpc });
+      await expect(updatePick(client, 'pick-1', { note: 'x' })).rejects.toMatchObject({
+        code: message,
+      });
+    },
+  );
+});
+
 describe('an upload that finishes after the timeout', () => {
   it('is deleted again, so no orphan is left behind', async () => {
     let finish: (value: unknown) => void = () => undefined;

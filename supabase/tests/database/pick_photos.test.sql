@@ -7,6 +7,9 @@ delete from auth.users;
 insert into auth.users (id) values
   ('00000000-0000-0000-0000-00000000000a'),
   ('00000000-0000-0000-0000-00000000000b');
+insert into public.profiles (id, username, display_name) values
+  ('00000000-0000-0000-0000-00000000000a', 'user_a', 'Alice'),
+  ('00000000-0000-0000-0000-00000000000b', 'user_b', 'Bob');
 
 select is(
   (select public || '|' || file_size_limit::text || '|' || allowed_mime_types::text

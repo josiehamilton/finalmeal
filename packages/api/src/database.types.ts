@@ -207,6 +207,7 @@ export type Database = {
       dishes: {
         Row: {
           created_at: string;
+          created_by: string | null;
           id: string;
           merged_into_id: string | null;
           name: string;
@@ -217,6 +218,7 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           created_at?: string;
+          created_by?: string | null;
           id?: string;
           merged_into_id?: string | null;
           name: string;
@@ -226,6 +228,7 @@ export type Database = {
         };
         Update: {
           created_at?: string;
+          created_by?: string | null;
           id?: string;
           merged_into_id?: string | null;
           name?: string;
@@ -234,6 +237,13 @@ export type Database = {
           updated_at?: string;
         };
         Relationships: [
+          {
+            foreignKeyName: 'dishes_created_by_fkey';
+            columns: ['created_by'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
           {
             foreignKeyName: 'dishes_merged_into_id_fkey';
             columns: ['merged_into_id'];
@@ -324,6 +334,40 @@ export type Database = {
             columns: ['follower_id'];
             isOneToOne: false;
             referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      list_save_push_log: {
+        Row: {
+          actor_id: string;
+          last_pushed_at: string;
+          list_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          actor_id: string;
+          last_pushed_at: string;
+          list_id: string;
+        };
+        Update: {
+          actor_id?: string;
+          last_pushed_at?: string;
+          list_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'list_save_push_log_actor_id_fkey';
+            columns: ['actor_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'list_save_push_log_list_id_fkey';
+            columns: ['list_id'];
+            isOneToOne: false;
+            referencedRelation: 'shared_lists';
             referencedColumns: ['id'];
           },
         ];
@@ -1183,6 +1227,7 @@ export type Database = {
           tier: Database['public']['Enums']['pick_tier'];
         }[];
       };
+      _folder_object_count: { Args: { p_bucket: string; p_uid: string }; Returns: number };
       _is_blocked: { Args: { a: string; b: string }; Returns: boolean };
       _list_counts: {
         Args: { p_filter: Json; p_owner: string };

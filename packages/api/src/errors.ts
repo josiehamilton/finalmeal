@@ -24,6 +24,8 @@ export type FriendlyCode =
   | 'invalid_tag_name'
   | 'address_required'
   | 'custom_place_limit'
+  | 'dish_limit'
+  | 'too_many_tags'
   | 'request_not_found'
   | 'dish_not_found'
   | 'profile_unavailable'
@@ -63,6 +65,8 @@ const FRIENDLY_CODES: ReadonlySet<string> = new Set<FriendlyCode>([
   'invalid_tag_name',
   'address_required',
   'custom_place_limit',
+  'dish_limit',
+  'too_many_tags',
   'request_not_found',
   'dish_not_found',
   'profile_unavailable',
@@ -157,6 +161,8 @@ const DOMAIN_MESSAGES: ReadonlySet<string> = new Set([
   'invalid_tag_name',
   'address_required',
   'custom_place_limit',
+  'dish_limit',
+  'too_many_tags',
   'request_not_found',
   'dish_not_found',
   'profile_unavailable',

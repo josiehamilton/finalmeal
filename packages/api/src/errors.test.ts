@@ -93,6 +93,8 @@ describe('throwIfError', () => {
     'invalid_tag_name',
     'address_required',
     'custom_place_limit',
+    'dish_limit',
+    'too_many_tags',
     'request_not_found',
     'dish_not_found',
     'profile_unavailable',
