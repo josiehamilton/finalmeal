@@ -213,6 +213,36 @@ describe('handleDeleteAccount', () => {
     assert.deepEqual(await res.json(), { error: 'delete_failed' });
   });
 
+  test('405 for a non-POST, 401 for a missing Bearer, not_configured without url or key', async () => {
+    const { handleDeleteAccount } = await load();
+    const never = async () => {
+      throw new Error('should not fetch');
+    };
+    const get = await handleDeleteAccount(
+      new Request('http://fn/delete-account', { method: 'GET' }),
+      deps(never),
+    );
+    assert.equal(get.status, 405);
+    assert.deepEqual(await get.json(), { error: 'method_not_allowed' });
+    const noBearer = await handleDeleteAccount(
+      new Request('http://fn/delete-account', { method: 'POST' }),
+      deps(never),
+    );
+    assert.equal(noBearer.status, 401);
+    assert.deepEqual(await noBearer.json(), { error: 'unauthorized' });
+    for (const missing of [{ url: undefined }, { serviceKey: undefined }]) {
+      const res = await handleDeleteAccount(req(), { ...deps(never), ...missing });
+      assert.equal(res.status, 500);
+      assert.deepEqual(await res.json(), { error: 'not_configured' });
+    }
+    // Order: 405 comes before not_configured.
+    const order = await handleDeleteAccount(
+      new Request('http://fn/delete-account', { method: 'GET' }),
+      { ...deps(never), url: undefined },
+    );
+    assert.equal(order.status, 405);
+  });
+
   test('a rejected token is 401, a stale sign-in is 403, a fresh one deletes', async () => {
     const { handleDeleteAccount } = await load();
     const rejected = await handleDeleteAccount(

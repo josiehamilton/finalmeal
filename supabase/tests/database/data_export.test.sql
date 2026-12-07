@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(40);
+select plan(41);
 
 -- Data export (Phase 7, Task 7). Runs on the dev seed: Josie ...0001 (17 picks, 4 personal tags,
 -- 4 shared lists, follows Mike (active) and Priya (requested)), Mike ...0002. Rolls back.
@@ -101,6 +101,9 @@ select public._export_list_filter(jsonb_build_object(
 (select name from public.tags where kind = 'dietary' order by name limit 1) as diet;
 select is((select f -> 'dietary' from flt), (select jsonb_build_array(diet) from flt), 'dietary ids become names');
 select is((select f -> 'personal_tags' from flt), '[]'::jsonb, 'someone else''s personal tag and an unknown id are dropped');
+select is((public._export_list_filter(jsonb_build_object('personal_tag_ids', jsonb_build_array(
+  (select id from public.tags where owner_id = '00000000-0000-4000-8000-000000000001' and name = 'Late night'))),
+  '00000000-0000-4000-8000-000000000001') -> 'personal_tags'), '["Late night"]'::jsonb, 'the owner does get their own personal tag by name');
 select is((select f - 'dietary' - 'personal_tags' from flt),
   '{"scope": "custom", "cities": ["Vancouver"], "tiers": ["final"]}'::jsonb, 'scope, cities and tiers are kept');
 

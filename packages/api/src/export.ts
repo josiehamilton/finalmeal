@@ -1,4 +1,5 @@
 import { listUrl } from '@finalmeal/core';
+import type { ListScope } from '@finalmeal/core';
 import type { FinalMealClient } from './client';
 import { throwIfError } from './errors';
 import { PICK_PHOTO_BUCKET } from './picks';
@@ -36,7 +37,7 @@ interface ExportSharedList {
    * `dietary` and `personal_tags` (names) when the list filters by them.
    */
   filter: {
-    scope: 'final_five' | 'everything' | 'custom';
+    scope: ListScope;
     cities?: string[];
     tiers?: string[];
     food_types?: string[];

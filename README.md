@@ -81,12 +81,12 @@ Seeded logins: `josiehamilton@example.com` (public, has followers and saves), `p
 
 ### Try trust levels (Phase 7)
 
-New accounts don't move anyone else's counts until they earn trust. To watch it happen (iPhone 17; run `pnpm db:reset </dev/null && pnpm env:local` first, and `pnpm dev`):
+New accounts don't move anyone else's counts until they earn trust. To watch it happen (iPhone 17; run `pnpm db:reset </dev/null && pnpm env:local` first, and `pnpm dev`). The device check and Delete account need the Edge Functions served: run `pnpm exec supabase functions serve` too. If Sam doesn't turn trusted in step 3, that is why; serve them and sign in again:
 
 1. Sign in as Josie (`josiehamilton@example.com`, code from the local inbox) and open her Pork Gyro pick: it says `On 2 Final Meals` (Josie and Ari).
 2. Sign out and sign in as Sam (`samokafor@example.com`). The device check passes silently on a local stack. Add Pork Gyro at Skewers as a Final Meal. Its pick detail still says `On 2 Final Meals`, and Discover's Skewers card doesn't move, because Sam is new.
 3. In Edit profile add a bio. Sam is now trusted: `pnpm mod -- whois @samokafor` shows `trusted` and a `rule` event. Reopen the pick: `On 3 Final Meals`, and Discover's counts move.
-4. If Sam doesn't turn trusted, the device check didn't run: serve the Edge Functions with `pnpm exec supabase functions serve` (the device check and Delete account both need them), then sign in again. Run `pnpm mod -- flag @samokafor`: back to 2 everywhere. Run `pnpm mod -- unflag @samokafor`: 3 again.
+4. Run `pnpm mod -- flag @samokafor`: back to 2 everywhere. Run `pnpm mod -- unflag @samokafor`: 3 again.
 
 ### Device checklist (Phase 3, pending an idle Mac)
 

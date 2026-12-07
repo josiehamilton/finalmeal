@@ -88,7 +88,9 @@ export async function deleteAuthUser(deps: DeletionDeps, userId: string): Promis
   if (!response.ok) throw new Error(`delete user failed: ${response.status}`);
 }
 
-export interface HandlerDeps extends DeletionDeps {
+export interface HandlerDeps extends Omit<DeletionDeps, 'url' | 'serviceKey'> {
+  url: string | undefined;
+  serviceKey: string | undefined;
   /** The current time in whole seconds since the epoch. */
   nowSeconds: number;
 }
@@ -113,12 +115,14 @@ function jwtPayload(authorization: string): unknown {
  */
 export async function handleDeleteAccount(request: Request, deps: HandlerDeps): Promise<Response> {
   if (request.method !== 'POST') return json({ error: 'method_not_allowed' }, 405);
+  const { url, serviceKey } = deps;
+  if (!url || !serviceKey) return json({ error: 'not_configured' }, 500);
   const authorization = request.headers.get('Authorization') ?? '';
   if (!authorization.startsWith('Bearer ')) return json({ error: 'unauthorized' }, 401);
 
   try {
-    const who = await deps.fetch(`${deps.url}/auth/v1/user`, {
-      headers: { apikey: deps.serviceKey, Authorization: authorization },
+    const who = await deps.fetch(`${url}/auth/v1/user`, {
+      headers: { apikey: serviceKey, Authorization: authorization },
     });
     if (!who.ok) return json({ error: 'unauthorized' }, 401);
     let userId: string | undefined;
@@ -133,12 +137,13 @@ export async function handleDeleteAccount(request: Request, deps: HandlerDeps): 
       return json({ error: 'reauth_required' }, 403);
     }
 
-    await removeUserFiles(deps, userId);
-    await deleteAuthUser(deps, userId);
+    const configured = { fetch: deps.fetch, url, serviceKey };
+    await removeUserFiles(configured, userId);
+    await deleteAuthUser(configured, userId);
     // An upload already in flight may have landed after the first sweep: sweep once more. Best
     // effort; the account is already gone, so a failure here never fails the request.
     try {
-      await removeUserFiles(deps, userId);
+      await removeUserFiles(configured, userId);
     } catch (error) {
       console.error('delete-account second sweep failed', error);
     }

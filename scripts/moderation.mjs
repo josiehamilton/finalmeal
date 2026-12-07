@@ -96,7 +96,7 @@ function localDatabaseUrl() {
   return url;
 }
 
-async function run(sql, parsed) {
+export async function run(sql, parsed) {
   const { command, args } = parsed;
   switch (command) {
     case 'reports': {

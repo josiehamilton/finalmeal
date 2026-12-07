@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { dirname, resolve } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { isLocalHost, parseModCommand, USAGE } from './moderation.mjs';
+import { isLocalHost, parseModCommand, run as runCommand, USAGE } from './moderation.mjs';
 
 const script = resolve(dirname(fileURLToPath(import.meta.url)), 'moderation.mjs');
 function run(args, env = {}) {
@@ -114,4 +114,52 @@ test('write commands refuse a non-local database without --remote', () => {
     assert.match(r.stderr, /--remote/);
     assert.ok(!r.all.includes('URLSECRET'), r.all);
   }
+});
+
+// A fake `sql` tagged template: records the query text and answers from a queue.
+function fakeSql(answers) {
+  const queries = [];
+  const sql = async (strings) => {
+    queries.push(strings.join('?'));
+    const next = answers.shift();
+    if (next instanceof Error) throw next;
+    return next;
+  };
+  return { sql, queries };
+}
+async function captureLog(fn) {
+  const lines = [];
+  const orig = console.log;
+  console.log = (m) => lines.push(m);
+  try {
+    await fn();
+  } finally {
+    console.log = orig;
+  }
+  return lines;
+}
+
+test('unflag calls mod_unflag and reports the new level', async () => {
+  const { sql, queries } = fakeSql([[{ level: 'trusted' }]]);
+  const lines = await captureLog(() =>
+    runCommand(sql, { command: 'unflag', args: ['sam', 'cleared'] }),
+  );
+  assert.deepEqual(lines, ['@sam is unflagged (now trusted).']);
+  assert.equal(queries.length, 1);
+  assert.match(queries[0], /mod_unflag/);
+});
+
+test('unflag on an account that is not flagged says so and changes nothing', async () => {
+  const { sql, queries } = fakeSql([new Error('not_flagged'), [{ trust_level: 'trusted' }]]);
+  const lines = await captureLog(() => runCommand(sql, { command: 'unflag', args: ['alli'] }));
+  assert.deepEqual(lines, ["@alli isn't flagged (trusted). Nothing changed."]);
+  assert.match(queries[1], /mod_whois/);
+});
+
+test('unflag passes any other error on', async () => {
+  const { sql } = fakeSql([new Error('profile_not_found')]);
+  await assert.rejects(
+    runCommand(sql, { command: 'unflag', args: ['nobody'] }),
+    /profile_not_found/,
+  );
 });

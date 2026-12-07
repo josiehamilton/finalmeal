@@ -1,6 +1,6 @@
 # Phase 7: Trust & safety Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. **Model rule (Josie):** Sonnet 5.5 subagents implement; Opus 5.5 plans and reviews. Without the plugin, follow `CLAUDE.md` "How we build". **Approved by Josie on 2026-12-07 with every Decision at its default.** Once approved, move it to `docs/superpowers/plans/2026-12-07-phase-7-trust-safety.md` and keep the ledger in `.superpowers/sdd/2026-12-07-phase-7-trust-safety/progress.md`.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. **Model rule (Josie):** Sonnet 5.5 subagents implement; Opus 5.5 plans and reviews. Without the plugin, follow `CLAUDE.md` "How we build". **Approved by Josie on 2026-12-07 with every Decision at its default.** Keep the ledger in `.superpowers/sdd/2026-12-07-phase-7-trust-safety/progress.md`.
 
 **Goal:** Accounts earn trust by the spec's rules, so only trusted people move counts, Nearby and rankings; people can report anything and block anyone; private accounts and blocks are enforced down to the database tables; and anyone can download their data or delete their account for good.
 
