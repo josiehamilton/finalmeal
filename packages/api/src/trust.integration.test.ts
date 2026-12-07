@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { attestDevice, createMyProfile } from './index';
+import { ApiError, attestDevice, createMyProfile } from './index';
+import type { AttestationResult, FinalMealClient } from './index';
 import {
   apiUrl,
   newTestClient,
@@ -10,6 +11,15 @@ import {
 
 const SKIP_HINT =
   'The attest-device function is not being served. Run: pnpm exec supabase functions serve';
+
+/** Calls attestDevice; when the function is not served the failure carries the hint. */
+async function attest(client: FinalMealClient): Promise<AttestationResult> {
+  try {
+    return await attestDevice(client, 'ios');
+  } catch (error) {
+    throw new Error(`${SKIP_HINT} (${String(error)})`);
+  }
+}
 
 async function attestationRows(userId: string): Promise<number> {
   const key = serviceRoleKey();
@@ -36,14 +46,20 @@ describe('attest-device (local Supabase)', () => {
   });
 
   it('passes a device on a local stack, and a repeat adds no row', async () => {
-    expect(await attestDevice(user, 'ios'), SKIP_HINT).toBe('passed');
+    expect(await attest(user)).toBe('passed');
     expect(await attestationRows(userId)).toBe(1);
-    expect(await attestDevice(user, 'ios')).toBe('passed');
+    expect(await attest(user)).toBe('passed');
     expect(await attestationRows(userId)).toBe(1);
   });
 
   it('refuses a signed-out client', async () => {
     const anon = newTestClient();
-    await expect(attestDevice(anon, 'ios')).rejects.toThrow();
+    await expect(attestDevice(anon, 'ios')).rejects.toBeInstanceOf(ApiError);
+    const response = await fetch(`${apiUrl()}/functions/v1/attest-device`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ platform: 'ios' }),
+    });
+    expect(response.status, SKIP_HINT).toBe(401);
   });
 });

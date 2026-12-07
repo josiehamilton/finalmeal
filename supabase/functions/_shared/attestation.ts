@@ -21,7 +21,12 @@ export const noneVerifier: Verifier = {
   verify: () => Promise.resolve('unsupported'),
 };
 
-let warnedDev = false;
+const warned = new Set<string>();
+function warnOnce(message: string): void {
+  if (warned.has(message)) return;
+  warned.add(message);
+  console.warn(message);
+}
 
 /**
  * Chooses the verifier from the ATTESTATION_VERIFIER secret. Unset: `dev` on a local stack,
@@ -36,11 +41,9 @@ export function verifierFromEnv(env: {
   if (name === '') return local ? devVerifier : noneVerifier;
   if (name === 'dev') {
     if (local) return devVerifier;
-    if (!warnedDev) {
-      warnedDev = true;
-      console.warn('The dev attestation verifier only runs on a local stack; using none');
-    }
+    warnOnce('The dev attestation verifier only runs on a local stack; using none');
     return noneVerifier;
   }
+  if (name !== 'none') warnOnce(`Unknown ATTESTATION_VERIFIER "${name}"; using none`);
   return noneVerifier;
 }

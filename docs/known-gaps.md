@@ -100,3 +100,4 @@ Each item names the phase that closes it.
 ## Merging places-overture and phase-6-sharing (done 2026-12-07)
 
 Merged on `phase-6-sharing` before it went to `main`: the web footer credits Overture, spec section 8 item 4 keeps both texts, and the Skewers test lookup adds `and source = 'custom'`. Still true for production: on any database not rebuilt with `db reset`, apply migrations with `--include-all` (Phase 6 migrations `20261126...` sort before `20261205090000`).
+- **Phase 8:** real device attestation (App Attest / Play Integrity). Until it ships, hosted stacks use the `none` verifier, so nobody becomes trusted and trusted-only counts stay at zero in production.

@@ -116,9 +116,9 @@ All tables use UUID primary keys and `created_at`/`updated_at` timestamps. Row-l
 **Trust levels:**
 
 - New accounts start `new`.
+- They become `trusted` when all of these hold: account age ≥ 3 days, a profile photo or bio, at least 2 picks at 2 different places, attestation passed (on mobile; one `passed` `device_attestations` row), and not flagged.
 - **When it is evaluated:** a `new` account is re-checked straight away by triggers when it adds a pick, changes its bio or photo, or gets an attestation row, and once an hour by the `refresh-trust-levels` `pg_cron` job (`refresh_trust_levels()`), which is what lets "3 days old" pass on its own. Each promotion writes a `trust_events` row.
 - **Sticky:** a `trusted` account stays trusted (even if it later removes picks) unless it is flagged. A flagged account is never promoted by a trigger or the sweep; unflagging returns it to `new` and re-evaluates it at once.
-- They become `trusted` when all of these hold: account age ≥ 3 days, a profile photo or bio, at least 2 picks at 2 different places, attestation passed (on mobile; one `passed` `device_attestations` row), and not flagged.
 - `flagged` is set by reports or pattern checks. Flagged accounts are excluded from counts and can be asked for step-up phone verification.
 - A brand-new account's picks still show on its own profile, in its shared lists and in its followers' feeds. They just don't move counts, Nearby or trending.
 

@@ -2,7 +2,7 @@
 // Run with: node --test scripts/*.test.mjs
 import assert from 'node:assert/strict';
 import { dirname, join, resolve } from 'node:path';
-import { describe, test } from 'node:test';
+import { describe, mock, test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -31,6 +31,18 @@ describe('verifierFromEnv', () => {
     const { verifierFromEnv } = await load();
     const v = verifierFromEnv({ ATTESTATION_VERIFIER: 'none', SUPABASE_URL: 'http://kong:8000' });
     assert.equal(v.name, 'none');
+  });
+});
+
+describe('unknown values', () => {
+  test('an unknown verifier is none, with one warning', async () => {
+    const { verifierFromEnv } = await load();
+    const warn = mock.method(console, 'warn', () => {});
+    const env = { ATTESTATION_VERIFIER: 'appattest', SUPABASE_URL: 'http://kong:8000' };
+    assert.equal(verifierFromEnv(env).name, 'none');
+    assert.equal(verifierFromEnv(env).name, 'none');
+    assert.equal(warn.mock.callCount(), 1);
+    warn.mock.restore();
   });
 });
 

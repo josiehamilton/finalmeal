@@ -46,7 +46,7 @@ create function public.t_level(p_user uuid) returns text language sql as $$
   select trust_level::text from public.profiles where id = p_user;
 $$;
 
--- Two more dishes at Skewers (Pork Gyro's place) and one at Marutama exists (Tonkotsu Ramen).
+-- One more dish at Skewers (Pork Gyro's place), so a second pick can sit at the same place.
 insert into public.dishes (place_id, name)
 select place_id, 'Trust Test Skewer' from public.dishes where name = 'Pork Gyro' limit 1;
 
@@ -113,7 +113,7 @@ select is((select final_count from public.dish_stats where dish_id = (select id 
   'flagged: back to 2');
 select public.t_pick((select a from u), 'Chicken Karaage');
 update public.profiles set bio = 'Still hungry.' where id = (select a from u);
-select is(public.refresh_trust_levels() >= 0, true, 'the sweep runs');
+select is(public.refresh_trust_levels(), 0, 'the sweep promotes nobody (A is flagged, B is short of an attestation)');
 select is(public.t_level((select a from u)), 'flagged', 'a flagged account stays flagged after triggers and the sweep');
 select public._set_trust((select a from u), 'new', 'moderator');
 select is(public.t_level((select a from u)), 'trusted', '_set_trust to new re-evaluates and promotes at once');
