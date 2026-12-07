@@ -36,7 +36,7 @@ async function signUp(page: Page, email: string, username: string) {
 }
 
 async function listReports(): Promise<
-  Array<{ target_label: string; target_type: string; reporter_username: string }>
+  Array<{ target_label: string; target_type: string; reporter_username: string; reason: string }>
 > {
   const { url } = localEnv();
   const key = serviceRoleKey();
@@ -89,6 +89,7 @@ test('signed out, Report this list asks to log in, then the report goes through 
   expect(mine).toHaveLength(1);
   expect(mine[0]).toMatchObject({
     target_type: 'list',
+    reason: 'spam',
     target_label: expect.stringContaining('Josie’s Vancouver'),
   });
 
@@ -188,4 +189,5 @@ test('the owner sees no Report this list', async ({ page, context }) => {
   await expect(page.getByRole('button', { name: 'Log out' })).toBeVisible();
   await expect(page.getByText('© Final Meal')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Report this list' })).toHaveCount(0);
+  await expect(page.locator('footer').getByText('Report this list')).toHaveCount(0);
 });

@@ -1983,6 +1983,10 @@ export type Database = {
         Returns: undefined;
       };
       mod_turn_off_list: { Args: { p_slug: string }; Returns: undefined };
+      mod_unflag: {
+        Args: { p_note?: string; p_username: string };
+        Returns: Database['public']['Enums']['trust_level'];
+      };
       mod_whois: {
         Args: { p_username: string };
         Returns: {

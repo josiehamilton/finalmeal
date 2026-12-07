@@ -87,3 +87,64 @@ export async function deleteAuthUser(deps: DeletionDeps, userId: string): Promis
   if (response.status === 404) return;
   if (!response.ok) throw new Error(`delete user failed: ${response.status}`);
 }
+
+export interface HandlerDeps extends DeletionDeps {
+  /** The current time in whole seconds since the epoch. */
+  nowSeconds: number;
+}
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+
+function jwtPayload(authorization: string): unknown {
+  try {
+    const part = authorization.slice('Bearer '.length).split('.')[1] ?? '';
+    const b64 = part.replace(/-/g, '+').replace(/_/g, '/');
+    return JSON.parse(atob(b64 + '='.repeat((4 - (b64.length % 4)) % 4)));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The whole delete-account request: who is calling, a fresh sign-in code, then storage files and
+ * the auth user. Always answers JSON. A network error anywhere is a 500 `delete_failed` (nothing
+ * is lost; the person can try again).
+ */
+export async function handleDeleteAccount(request: Request, deps: HandlerDeps): Promise<Response> {
+  if (request.method !== 'POST') return json({ error: 'method_not_allowed' }, 405);
+  const authorization = request.headers.get('Authorization') ?? '';
+  if (!authorization.startsWith('Bearer ')) return json({ error: 'unauthorized' }, 401);
+
+  try {
+    const who = await deps.fetch(`${deps.url}/auth/v1/user`, {
+      headers: { apikey: deps.serviceKey, Authorization: authorization },
+    });
+    if (!who.ok) return json({ error: 'unauthorized' }, 401);
+    let userId: string | undefined;
+    try {
+      userId = ((await who.json()) as { id?: string }).id;
+    } catch {
+      return json({ error: 'unauthorized' }, 401);
+    }
+    if (!userId) return json({ error: 'unauthorized' }, 401);
+
+    if (!isFreshSignIn(jwtPayload(authorization), deps.nowSeconds)) {
+      return json({ error: 'reauth_required' }, 403);
+    }
+
+    await removeUserFiles(deps, userId);
+    await deleteAuthUser(deps, userId);
+    // An upload already in flight may have landed after the first sweep: sweep once more. Best
+    // effort; the account is already gone, so a failure here never fails the request.
+    try {
+      await removeUserFiles(deps, userId);
+    } catch (error) {
+      console.error('delete-account second sweep failed', error);
+    }
+    return json({ deleted: true });
+  } catch (error) {
+    console.error('delete-account failed', error);
+    return json({ error: 'delete_failed' }, 500);
+  }
+}

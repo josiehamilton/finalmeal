@@ -105,6 +105,10 @@ describe('throwIfError', () => {
     'list_limit',
     'invalid_list_title',
     'invalid_list_filter',
+    'report_limit',
+    'report_target_unavailable',
+    'invalid_report',
+    'export_limit',
   ])('maps the P0001 message %s to the same-named code', (message) => {
     expect(() => throwIfError({ message, code: 'P0001' })).toThrow(
       expect.objectContaining({ code: message }),

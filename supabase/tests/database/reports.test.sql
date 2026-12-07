@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(50);
+select plan(58);
 
 -- Reports and moderation (Phase 7, Task 4). Runs on the dev seed: Josie ...0001, Mike ...0002,
 -- Ari ...0003, Alli ...0004, Dev ...0005 (all trusted), Sam ...0006 (new), Priya ...0007
@@ -242,6 +242,16 @@ select is(public.t_level((select josie from ids)), 'trusted', 'a 31-day-old repo
 -- Usernames and slugs are case-insensitive in the moderation functions.
 set local role service_role;
 select is((select trust_level::text from public.mod_whois('SamOkafor') limit 1), 'flagged', 'mod_whois ignores case');
+-- mod_unflag only ever lifts a flag: it never demotes a trusted account (trust is sticky).
+create temp table ev0 as select count(*)::int as n from public.trust_events where user_id = (select alli from ids);
+select throws_ok($$select public.mod_unflag('allimercer')$$, 'P0001', 'not_flagged', 'mod_unflag refuses an account that is not flagged');
+select is(public.t_level((select alli from ids)), 'trusted', 'and a trusted account stays trusted');
+select is((select count(*)::int from public.trust_events where user_id = (select alli from ids)), (select n from ev0),
+  'with no trust event added');
+select throws_ok($$select public.mod_unflag('nobody_here')$$, 'P0001', 'profile_not_found', 'mod_unflag on an unknown user');
+select is(public.mod_unflag('SamOkafor', 'cleared'), 'new'::public.trust_level, 'mod_unflag lifts a flag (case-insensitive) and returns the new level');
+select is((select note from public.trust_events where user_id = (select sam from ids) and reason = 'moderator' and to_level = 'new' order by created_at desc limit 1),
+  'cleared', 'with a moderator event and note');
 select lives_ok($$select public.mod_set_trust('SAMOKAFOR', 'new')$$, 'mod_set_trust ignores case');
 select lives_ok($$select public.mod_turn_off_list('JOSIES-RAMEN')$$, 'mod_turn_off_list ignores case');
 reset role;
@@ -257,6 +267,15 @@ select is((select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.
   where n.nspname = 'public' and (p.proname like 'mod\_%' or p.proname in ('_check_report_threshold', '_report_target_owner'))
     and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute'))),
   0, 'no mod_* or internal report function is executable by anon or authenticated');
+
+select is((select count(*)::int from information_schema.role_table_grants
+  where table_schema = 'public' and table_name = 'device_attestations'
+    and grantee in ('anon', 'authenticated') and privilege_type in ('INSERT', 'UPDATE', 'DELETE')),
+  0, 'client roles cannot write device_attestations');
+select is((select count(*)::int from information_schema.role_table_grants
+  where table_schema = 'public' and table_name = 'activities'
+    and grantee in ('anon', 'authenticated') and privilege_type in ('INSERT', 'UPDATE', 'DELETE')),
+  0, 'client roles cannot write activities');
 
 -- ===== deleting the reporter keeps the report =====
 create temp table gone as select public.t_user('rep_gone') as id;

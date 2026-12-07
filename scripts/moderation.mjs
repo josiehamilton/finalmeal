@@ -4,7 +4,7 @@
 //   reports [open|actioned|dismissed]    list reports, newest first
 //   resolve <report-id> actioned|dismissed
 //   flag @user [note]                    set the person's trust level to flagged
-//   unflag @user [note]                  back to new (re-checked at once)
+//   unflag @user [note]                  lift a flag: back to new (re-checked at once); refuses anyone not flagged
 //   list-off <slug>                      turn a shared list off
 //   trust-refresh                        run the hourly trust sweep now
 //   whois @user                          trust level and the last 5 trust events
@@ -123,9 +123,14 @@ async function run(sql, parsed) {
       await sql`select public.mod_set_trust(${args[0]}, 'flagged', ${args[1] ?? null})`;
       return console.log(`@${args[0]} is flagged.`);
     case 'unflag': {
-      await sql`select public.mod_set_trust(${args[0]}, 'new', ${args[1] ?? null})`;
-      const [row] = await sql`select trust_level from public.mod_whois(${args[0]}) limit 1`;
-      return console.log(`@${args[0]} is unflagged (now ${row.trust_level}).`);
+      try {
+        const [row] = await sql`select public.mod_unflag(${args[0]}, ${args[1] ?? null}) as level`;
+        return console.log(`@${args[0]} is unflagged (now ${row.level}).`);
+      } catch (e) {
+        if (e.message !== 'not_flagged') throw e;
+        const [row] = await sql`select trust_level from public.mod_whois(${args[0]}) limit 1`;
+        return console.log(`@${args[0]} isn't flagged (${row.trust_level}). Nothing changed.`);
+      }
     }
     case 'list-off':
       await sql`select public.mod_turn_off_list(${args[0]})`;

@@ -86,7 +86,7 @@ New accounts don't move anyone else's counts until they earn trust. To watch it 
 1. Sign in as Josie (`josiehamilton@example.com`, code from the local inbox) and open her Pork Gyro pick: it says `On 2 Final Meals` (Josie and Ari).
 2. Sign out and sign in as Sam (`samokafor@example.com`). The device check passes silently on a local stack. Add Pork Gyro at Skewers as a Final Meal. Its pick detail still says `On 2 Final Meals`, and Discover's Skewers card doesn't move, because Sam is new.
 3. In Edit profile add a bio. Sam is now trusted: `pnpm mod -- whois @samokafor` shows `trusted` and a `rule` event. Reopen the pick: `On 3 Final Meals`, and Discover's counts move.
-4. Run `pnpm mod -- flag @samokafor`: back to 2 everywhere. Run `pnpm mod -- unflag @samokafor`: 3 again.
+4. If Sam doesn't turn trusted, the device check didn't run: serve the Edge Functions with `pnpm exec supabase functions serve` (the device check and Delete account both need them), then sign in again. Run `pnpm mod -- flag @samokafor`: back to 2 everywhere. Run `pnpm mod -- unflag @samokafor`: 3 again.
 
 ### Device checklist (Phase 3, pending an idle Mac)
 
@@ -189,11 +189,11 @@ Not yet run on a device: the Phase 7 build was checked by the unit, database, AP
 
 **iPhone 17**
 
-1. Trusted-only counts: follow "Try trust levels (Phase 7)" above (Pork Gyro `On 2 Final Meals`, Sam adds it and nothing moves, a bio makes Sam trusted and it reads `On 3 Final Meals`, `flag` takes it back to 2, `unflag` to 3).
+1. (The device check needs the Edge Functions served: `pnpm exec supabase functions serve`.) Trusted-only counts: follow "Try trust levels (Phase 7)" above (Pork Gyro `On 2 Final Meals`, Sam adds it and nothing moves, a bio makes Sam trusted and it reads `On 3 Final Meals`, `flag` takes it back to 2, `unflag` to 3).
 2. As Josie, open Ari's profile, `More options`, `Report @arimitchell`, `Spam or fake`, `Send report`: `Thanks for telling us.`; `pnpm mod -- reports` lists it.
 3. Ari's profile, `Block @arimitchell`, `Block`: back to the previous screen; Search `ari` finds nothing; Settings, Privacy & safety, `Blocked accounts 1`, `Unblock`.
 4. Privacy & safety, `Download my data`: the share sheet offers the JSON file; save it to Files and open it.
-5. Sign up a throwaway account in the simulator, add a pick with a photo, then Delete account: code from the local inbox, `Delete my account`, `Delete`, `Your account is deleted.`, Welcome.
+5. (Delete account needs the Edge Functions served: `pnpm exec supabase functions serve`.) Sign up a throwaway account in the simulator, add a pick with a photo, then Delete account: code from the local inbox, `Delete my account`, `Delete`, `Your account is deleted.`, Welcome.
 6. In Safari, `http://localhost:3000/l/josies-vancouver`: `Report this list` opens the sign-up sheet `Log in to report this list.`
 7. `More options` on a pick, `Report this pick` opens the report sheet.
 8. After `Send report`, tap `Block` in the done step: the sheet dismisses and the screen goes back cleanly (no stuck overlay).
@@ -236,10 +236,10 @@ There is no admin dashboard. `pnpm mod -- <command>` talks to the database direc
 | `pnpm mod -- reports [open\|actioned\|dismissed]` | Lists reports (open by default) with who reported what and why. |
 | `pnpm mod -- resolve <report-id> actioned\|dismissed` | Closes a report. |
 | `pnpm mod -- flag @user [note]` | Flags an account: its picks stop counting, it leaves the map and Search, and it is never suggested. Logged as a trust event. |
-| `pnpm mod -- unflag @user [note]` | Clears the flag. |
+| `pnpm mod -- unflag @user [note]` | Clears a flag (back to `new`, re-checked at once). An account that isn't flagged is left alone: it prints `@user isn't flagged (trusted). Nothing changed.` |
 | `pnpm mod -- list-off <slug>` | Turns a shared list's link off. |
 | `pnpm mod -- trust-refresh` | Re-checks every account against the trust rule (the hourly job does this too). |
-| `pnpm mod -- whois @user` | Shows an account's trust state, flags, open reports and recent trust events. |
+| `pnpm mod -- whois @user` | Shows an account's trust level and its last 5 trust events. |
 
 An account is also flagged automatically when 3 different trusted people have open reports against it in 30 days. See `docs/ops/supabase.md` ("Reports and moderation").
 

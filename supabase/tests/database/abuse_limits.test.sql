@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(56);
+select plan(57);
 
 -- Abuse limits, push throttles and quiet flagged accounts (Phase 7, Task 5). Runs on the dev seed:
 -- Josie ...0001, Mike ...0002, Sam ...0006, Priya ...0007 (private; Sam has a pending request).
@@ -274,9 +274,12 @@ set constraints all immediate; set constraints all deferred;
 select is((select count(*)::int from public.follows where follower_id = (select d from u)
   and followee_id = '00000000-0000-4000-8000-000000000007' and status = 'requested'), 1,
   'a flagged person can ask to follow Priya');
+select is((select count(*)::int from public.activities
+  where actor_id = (select d from u) and type = 'follow_requested'), 1,
+  'the request is on the activity log');
 select is((select count(*)::int from public.notifications n join public.activities a on a.id = n.activity_id
-  where a.actor_id = (select d from u)) + (select count(*)::int from public.push_outbox o
-  join public.activities a on a.id = o.activity_id where a.actor_id = (select d from u)), 0,
+  where a.actor_id = (select d from u) and a.type = 'follow_requested') + (select count(*)::int from public.push_outbox o
+  join public.activities a on a.id = o.activity_id where a.actor_id = (select d from u) and a.type = 'follow_requested'), 0,
   'but Priya gets no notification and no push');
 
 -- A push queued before the actor was flagged is skipped.

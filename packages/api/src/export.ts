@@ -36,7 +36,7 @@ interface ExportSharedList {
    * `dietary` and `personal_tags` (names) when the list filters by them.
    */
   filter: {
-    scope?: string;
+    scope: 'final_five' | 'everything' | 'custom';
     cities?: string[];
     tiers?: string[];
     food_types?: string[];

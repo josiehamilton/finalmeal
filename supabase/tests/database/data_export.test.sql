@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(35);
+select plan(40);
 
 -- Data export (Phase 7, Task 7). Runs on the dev seed: Josie ...0001 (17 picks, 4 personal tags,
 -- 4 shared lists, follows Mike (active) and Priya (requested)), Mike ...0002. Rolls back.
@@ -78,13 +78,31 @@ select is((select array_agg(k order by k) from mx, jsonb_object_keys(j #> '{save
 select is((select j #>> '{saves,0,dish}' || ' / ' || (j #>> '{saves,0,place}') from mx), 'Pork Gyro / Skewers',
   'it is the Pork Gyro at Skewers');
 
--- Limit: Josie's first call is in the table; Mike has made two. Josie makes four more (5 total), the sixth fails.
+-- Limit: Josie's first call is in the table. Josie makes four more (5 total), the sixth fails.
 reset role;
 select is((select count(*)::int from public.data_exports where user_id = '00000000-0000-4000-8000-000000000001'), 1, 'one export logged for Josie');
 set local role authenticated;
 select public.test_login('00000000-0000-4000-8000-000000000001');
 select is((select count(*)::int from (select public.export_my_data() from generate_series(1, 4)) q), 4, 'four more exports work (5 in all)');
 select throws_ok($$ select public.export_my_data() $$, 'P0001', 'export_limit', 'the 6th in 24 hours raises export_limit');
+
+-- _export_list_filter: helper, not callable by clients.
+reset role;
+select ok(not has_function_privilege('anon', 'public._export_list_filter(jsonb, uuid)', 'execute'), 'anon cannot run _export_list_filter');
+select ok(not has_function_privilege('authenticated', 'public._export_list_filter(jsonb, uuid)', 'execute'), 'authenticated cannot run _export_list_filter');
+create temp table flt as
+select public._export_list_filter(jsonb_build_object(
+  'scope', 'custom', 'cities', jsonb_build_array('Vancouver'), 'tiers', jsonb_build_array('final'),
+  'dietary_tag_ids', jsonb_build_array((select id from public.tags where kind = 'dietary' order by name limit 1)),
+  'personal_tag_ids', jsonb_build_array(
+    (select id from public.tags where owner_id = '00000000-0000-4000-8000-000000000001' and name = 'Late night'),
+    gen_random_uuid())
+), '00000000-0000-4000-8000-000000000002') as f,
+(select name from public.tags where kind = 'dietary' order by name limit 1) as diet;
+select is((select f -> 'dietary' from flt), (select jsonb_build_array(diet) from flt), 'dietary ids become names');
+select is((select f -> 'personal_tags' from flt), '[]'::jsonb, 'someone else''s personal tag and an unknown id are dropped');
+select is((select f - 'dietary' - 'personal_tags' from flt),
+  '{"scope": "custom", "cities": ["Vancouver"], "tiers": ["final"]}'::jsonb, 'scope, cities and tiers are kept');
 
 select * from finish();
 rollback;

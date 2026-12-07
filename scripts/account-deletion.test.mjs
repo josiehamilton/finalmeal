@@ -95,10 +95,13 @@ describe('removeUserFiles', () => {
   });
   test('rejects when a delete removes nothing, instead of looping', async () => {
     const { removeUserFiles } = await load();
-    const fakeFetch = async (url) =>
-      new URL(url).pathname.includes('/list/')
+    let calls = 0;
+    const fakeFetch = async (url) => {
+      if (++calls > 10) throw new Error('looped: more than 10 fetch calls');
+      return new URL(url).pathname.includes('/list/')
         ? respond(200, [{ name: 'a.jpg', id: 'x' }])
         : respond(200, []);
+    };
     await assert.rejects(
       removeUserFiles({ fetch: fakeFetch, url: 'http://x', serviceKey: 'k' }, 'u1'),
       /no progress/,
@@ -132,10 +135,13 @@ describe('removeUserFiles', () => {
       1,
     );
     assert.deepEqual(deleted, ['u1/a.jpg']);
-    const onlyFolders = async (url) =>
-      new URL(url).pathname.includes('/list/')
+    let folderCalls = 0;
+    const onlyFolders = async (url) => {
+      if (++folderCalls > 10) throw new Error('looped: more than 10 fetch calls');
+      return new URL(url).pathname.includes('/list/')
         ? respond(200, [{ name: 'sub', id: null }])
         : respond(200, []);
+    };
     await assert.rejects(
       removeUserFiles({ fetch: onlyFolders, url: 'http://x', serviceKey: 'k' }, 'u1'),
       /no progress/,
@@ -183,5 +189,49 @@ describe('deleteAuthUser', () => {
         'u1',
       ),
     );
+  });
+});
+
+describe('handleDeleteAccount', () => {
+  const token = (payload) => `h.${Buffer.from(JSON.stringify(payload)).toString('base64url')}.s`;
+  const req = (payload = payloadAt(5)) =>
+    new Request('http://fn/delete-account', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token(payload)}` },
+    });
+  const deps = (fetch) => ({ fetch, url: 'http://x', serviceKey: 'k', nowSeconds: NOW });
+
+  test('a network error on the identity lookup answers JSON 500 delete_failed', async () => {
+    const { handleDeleteAccount } = await load();
+    const res = await handleDeleteAccount(
+      req(),
+      deps(async () => {
+        throw new TypeError('fetch failed');
+      }),
+    );
+    assert.equal(res.status, 500);
+    assert.deepEqual(await res.json(), { error: 'delete_failed' });
+  });
+
+  test('a rejected token is 401, a stale sign-in is 403, a fresh one deletes', async () => {
+    const { handleDeleteAccount } = await load();
+    const rejected = await handleDeleteAccount(
+      req(),
+      deps(async () => respond(401, {})),
+    );
+    assert.equal(rejected.status, 401);
+    const who = (url) => new URL(url).pathname === '/auth/v1/user';
+    const stale = await handleDeleteAccount(
+      req(payloadAt(5000)),
+      deps(async (url) => (who(url) ? respond(200, { id: 'u1' }) : respond(200, []))),
+    );
+    assert.equal(stale.status, 403);
+    assert.deepEqual(await stale.json(), { error: 'reauth_required' });
+    const ok = await handleDeleteAccount(
+      req(),
+      deps(async (url) => (who(url) ? respond(200, { id: 'u1' }) : respond(200, []))),
+    );
+    assert.equal(ok.status, 200);
+    assert.deepEqual(await ok.json(), { deleted: true });
   });
 });

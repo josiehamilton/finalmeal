@@ -160,6 +160,10 @@ describe('SessionProvider', () => {
       await waitFor(() => expect(mockAttest).toHaveBeenCalledWith(client, 'u1'));
       await fireEvent.press(screen.getByTestId('refresh'));
       await waitFor(() => expect(mockGetMyProfile).toHaveBeenCalledTimes(3));
+      // Let the refresh's state update land inside act before asserting.
+      await act(async () => {
+        await Promise.resolve();
+      });
       expect(mockAttest).toHaveBeenCalledTimes(1);
     });
   });
@@ -351,7 +355,9 @@ describe('SessionProvider', () => {
       </SessionProvider>,
     );
     await waitFor(() => expect(state().loading).toBe(false));
-    await expect(latest.refreshProfile()).resolves.toBeNull();
+    await act(async () => {
+      await expect(latest.refreshProfile()).resolves.toBeNull();
+    });
     expect(state().error).toBeNull();
   });
 

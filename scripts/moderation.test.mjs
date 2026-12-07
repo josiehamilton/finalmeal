@@ -81,6 +81,8 @@ test('isLocalHost', () => {
   assert.ok(isLocalHost('postgresql://postgres:postgres@127.0.0.1:54322/postgres'));
   assert.ok(isLocalHost('postgresql://u:p@localhost/db'));
   assert.ok(!isLocalHost('postgresql://u:p@db.example.com:5432/postgres'));
+  assert.ok(!isLocalHost('postgresql://u:p@localhost.evil.com:5432/postgres'));
+  assert.ok(isLocalHost('postgresql://u:p@[::1]:5432/postgres'));
 });
 
 test('a malformed DATABASE_URL is refused without echoing it', () => {

@@ -126,7 +126,6 @@ select is((select count(*)::int from public.get_my_notifications()
   where actor_id = '00000000-0000-4000-8000-000000000003'
     and type in ('followed', 'follow_requested', 'follow_accepted')), 0,
   'after unblocking, Josie has no follow notification from Ari');
-select test_login('00000000-0000-4000-8000-000000000003');
 select test_login('00000000-0000-4000-8000-000000000001');
 select lives_ok($$select public.block_user('00000000-0000-4000-8000-000000000003')$$, 'Josie blocks Ari again');
 
