@@ -9,6 +9,9 @@
 //   trust-refresh                        run the hourly trust sweep now
 //   whois @user                          trust level and the last 5 trust events
 //
+// flag, unflag, resolve and list-off change data: against a database that is not on this machine
+// they need --remote (for example: DATABASE_URL=... pnpm mod -- --remote flag @user).
+//
 // Connects with DATABASE_URL, or the local stack's database URL from `supabase status -o json`.
 // Prints the database host it talks to, never a password.
 import { execFileSync } from 'node:child_process';
@@ -29,6 +32,19 @@ const bare = (name) => name.replace(/^@/, '');
 
 /** { command, args } for a valid command line, otherwise { error }. */
 export function parseModCommand(argv) {
+  const remote = argv.includes('--remote');
+  const parsed = parseCommandWords(argv.filter((a) => a !== '--remote'));
+  return remote && !('error' in parsed) ? { ...parsed, remote: true } : parsed;
+}
+
+const WRITE_COMMANDS = ['flag', 'unflag', 'resolve', 'list-off'];
+
+/** True for a connection string that points at this machine. */
+export function isLocalHost(url) {
+  return ['127.0.0.1', 'localhost', '[::1]'].includes(new URL(url).hostname);
+}
+
+function parseCommandWords(argv) {
   const [command, ...rest] = argv;
   if (!command) return { error: USAGE };
   switch (command) {
@@ -146,21 +162,36 @@ async function main() {
   }
   let url;
   try {
-    url = process.env.DATABASE_URL || localDatabaseUrl();
+    url = (process.env.DATABASE_URL ?? '').trim() || localDatabaseUrl();
   } catch (e) {
     console.error(`mod: ${e.message}`);
     process.exit(1);
   }
-  const { default: postgres } = await import('postgres');
-  const sql = postgres(url, { max: 1, onnotice: () => {} });
+  let host;
   try {
-    console.log(`Database: ${new URL(url).host}`);
+    host = new URL(url).host;
+  } catch {
+    // Never echo the value: it can hold a password.
+    console.error('mod: DATABASE_URL is not a valid connection string');
+    process.exit(1);
+  }
+  if (WRITE_COMMANDS.includes(parsed.command) && !parsed.remote && !isLocalHost(url)) {
+    console.error(
+      `mod: ${parsed.command} changes data and ${host} is not this machine. Add --remote to run it there on purpose.`,
+    );
+    process.exit(1);
+  }
+  let sql;
+  try {
+    const { default: postgres } = await import('postgres');
+    sql = postgres(url, { max: 1, onnotice: () => {} });
+    console.log(`Database: ${host}`);
     await run(sql, parsed);
   } catch (e) {
     console.error(`mod: ${e.message}`);
     process.exitCode = 1;
   } finally {
-    await sql.end();
+    await sql?.end();
   }
 }
 

@@ -19,12 +19,14 @@ export const REPORT_REASONS: ReadonlyArray<{ code: ReportReason; label: string }
 export const REPORT_DETAILS_MAX = 500;
 
 /** The report sheet's title for a target. `username` is the profile's, without the @. */
+export function reportTitle(target: 'profile', username: string): string;
+export function reportTitle(target: Exclude<ReportTarget, 'profile'>): string;
 export function reportTitle(target: ReportTarget, username?: string): string {
   switch (target) {
     case 'pick':
       return 'Report this pick';
     case 'profile':
-      return username ? `Report @${username}` : 'Report this person';
+      return `Report @${username ?? ''}`;
     case 'list':
       return 'Report this list';
     case 'place':

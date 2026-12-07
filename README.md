@@ -192,7 +192,7 @@ The integration tests create real sign-ups and leave those people behind in the 
 
 ## Moderation
 
-There is no admin dashboard. `pnpm mod -- <command>` talks to the database directly: `reports [open|actioned|dismissed]`, `resolve <report-id> actioned|dismissed`, `flag @user [note]`, `unflag @user [note]`, `list-off <slug>`, `trust-refresh` and `whois @user`. It uses the local database by default, or `DATABASE_URL` when set, and prints which host it is talking to. See `docs/ops/supabase.md` ("Reports and moderation").
+There is no admin dashboard. `pnpm mod -- <command>` talks to the database directly: `reports [open|actioned|dismissed]`, `resolve <report-id> actioned|dismissed`, `flag @user [note]`, `unflag @user [note]`, `list-off <slug>`, `trust-refresh` and `whois @user`. It uses the local database by default, or `DATABASE_URL` when set, and prints which host it is talking to. Commands that change data (`flag`, `unflag`, `resolve`, `list-off`) refuse a database that isn't on your machine unless you add `--remote`. See `docs/ops/supabase.md` ("Reports and moderation").
 
 ## Local tools
 

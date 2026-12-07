@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(41);
+select plan(50);
 
 -- Reports and moderation (Phase 7, Task 4). Runs on the dev seed: Josie ...0001, Mike ...0002,
 -- Ari ...0003, Alli ...0004, Dev ...0005 (all trusted), Sam ...0006 (new), Priya ...0007
@@ -188,6 +188,64 @@ select ok((select count(*) from public.mod_whois('samokafor')) >= 2, 'and the tr
 select lives_ok($$select public.mod_turn_off_list('josies-sushi')$$, 'mod_turn_off_list runs');
 select is((select is_active from public.shared_lists where slug = 'josies-sushi'), false, 'and turns the list off');
 reset role;
+
+-- ===== a moderator's decision resets the count (fix round 1) =====
+-- Sam was unflagged above; his three trusted reports are still open. A fresh account's report
+-- must not bring the flag back.
+create temp table late as select public.t_user('late_reporter') as id;
+grant select on late to authenticated;
+set local role authenticated;
+select public.test_login((select id from late));
+select public.report_content('profile', (select sam from ids), 'spam');
+reset role;
+select is(public.t_level((select sam from ids)), 'new', 'after a moderator unflag, an old open report does not re-flag');
+
+-- Three NEW trusted reports after the decision flag again.
+update public.trust_events set created_at = now() - interval '1 day'
+  where user_id = (select sam from ids) and reason = 'moderator';
+update public.reports set status = 'dismissed', created_at = now() - interval '2 days'
+  where target_id in ((select sam from ids), (select omakase from ids));
+set local role authenticated;
+select public.test_login((select mike from ids));
+select public.report_content('pick', (select omakase from ids), 'spam');
+select public.test_login((select ari from ids));
+select public.report_content('pick', (select omakase from ids), 'spam');
+reset role;
+select is(public.t_level((select sam from ids)), 'new', 'two new trusted reports are not enough');
+set local role authenticated;
+select public.test_login((select dev from ids));
+select public.report_content('profile', (select sam from ids), 'spam');
+reset role;
+select is(public.t_level((select sam from ids)), 'flagged', 'three new trusted reports flag again');
+
+-- One reporter filing several reports counts once.
+create temp table van as select id from public.shared_lists where slug = 'josies-vancouver';
+grant select on van to authenticated;
+set local role authenticated;
+select public.test_login((select mike from ids));
+select public.report_content('profile', (select josie from ids), 'spam');
+select public.report_content('list', (select id from van), 'spam');
+select public.test_login((select ari from ids));
+select public.report_content('profile', (select josie from ids), 'spam');
+reset role;
+select is(public.t_level((select josie from ids)), 'trusted', 'one reporter with several reports counts once');
+
+-- Reports older than 30 days do not count.
+update public.reports set created_at = now() - interval '31 days'
+  where reporter_id = (select ari from ids) and target_id = (select josie from ids);
+set local role authenticated;
+select public.test_login((select dev from ids));
+select public.report_content('profile', (select josie from ids), 'spam');
+reset role;
+select is(public.t_level((select josie from ids)), 'trusted', 'a 31-day-old report no longer counts');
+
+-- Usernames and slugs are case-insensitive in the moderation functions.
+set local role service_role;
+select is((select trust_level::text from public.mod_whois('SamOkafor') limit 1), 'flagged', 'mod_whois ignores case');
+select lives_ok($$select public.mod_set_trust('SAMOKAFOR', 'new')$$, 'mod_set_trust ignores case');
+select lives_ok($$select public.mod_turn_off_list('JOSIES-RAMEN')$$, 'mod_turn_off_list ignores case');
+reset role;
+select is((select is_active from public.shared_lists where slug = 'josies-ramen'), false, 'and the list is off');
 
 -- ===== privileges =====
 set local role authenticated;
