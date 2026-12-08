@@ -591,6 +591,7 @@ export type Database = {
           geocoded_at: string | null;
           geocoder: string | null;
           id: string;
+          last_seen_release: string | null;
           location: unknown;
           location_precision: string;
           merged_into_id: string | null;
@@ -618,6 +619,7 @@ export type Database = {
             geocoded_at: string | null;
             geocoder: string | null;
             id: string;
+            last_seen_release: string | null;
             location: unknown;
             location_precision: string;
             merged_into_id: string | null;
@@ -648,6 +650,7 @@ export type Database = {
           geocoded_at?: string | null;
           geocoder?: string | null;
           id?: string;
+          last_seen_release?: string | null;
           location: unknown;
           location_precision?: string;
           merged_into_id?: string | null;
@@ -676,6 +679,7 @@ export type Database = {
           geocoded_at?: string | null;
           geocoder?: string | null;
           id?: string;
+          last_seen_release?: string | null;
           location?: unknown;
           location_precision?: string;
           merged_into_id?: string | null;
@@ -1029,6 +1033,7 @@ export type Database = {
           is_active: boolean;
           note: string | null;
           owner_id: string;
+          search_key: string;
           slug: string;
           title: string;
           updated_at: string;
@@ -1041,6 +1046,7 @@ export type Database = {
           is_active?: boolean;
           note?: string | null;
           owner_id: string;
+          search_key?: string;
           slug: string;
           title: string;
           updated_at?: string;
@@ -1052,6 +1058,7 @@ export type Database = {
           is_active?: boolean;
           note?: string | null;
           owner_id?: string;
+          search_key?: string;
           slug?: string;
           title?: string;
           updated_at?: string;
@@ -1372,6 +1379,7 @@ export type Database = {
           is_active: boolean;
           note: string | null;
           owner_id: string;
+          search_key: string;
           slug: string;
           title: string;
           updated_at: string;
@@ -1485,6 +1493,7 @@ export type Database = {
           geocoded_at: string | null;
           geocoder: string | null;
           id: string;
+          last_seen_release: string | null;
           location: unknown;
           location_precision: string;
           merged_into_id: string | null;
@@ -1792,6 +1801,7 @@ export type Database = {
           geocoded_at: string | null;
           geocoder: string | null;
           id: string;
+          last_seen_release: string | null;
           location: unknown;
           location_precision: string;
           merged_into_id: string | null;
@@ -1912,6 +1922,17 @@ export type Database = {
           viewer_follow: string;
         }[];
       };
+      mark_missing_places_closed: {
+        Args: {
+          p_release: string;
+          p_release_date: string;
+          p_xmax: number;
+          p_xmin: number;
+          p_ymax: number;
+          p_ymin: number;
+        };
+        Returns: number;
+      };
       mark_notifications_read: { Args: { p_ids?: string[] }; Returns: undefined };
       mask_place: {
         Args: {
@@ -1936,6 +1957,7 @@ export type Database = {
           geocoded_at: string | null;
           geocoder: string | null;
           id: string;
+          last_seen_release: string | null;
           location: unknown;
           location_precision: string;
           merged_into_id: string | null;

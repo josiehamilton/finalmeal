@@ -23,7 +23,7 @@ Each item names the phase that closes it.
 - **Decision (Phase 5):** a custom spot flagged `no_fixed_address` (food trucks, pop-ups) is never geocoded and has no map pin; it still appears in lists. A spot still at `location_precision = 'city'` (waiting, not found or failed) is never pinned either.
 - **Phase 8:** Josie chooses a production geocoder (the Geoapify adapter is built but off), the `GEOCODER` / `GEOAPIFY_API_KEY` secrets are set, and a schedule calls `geocode-places`. Until then every custom spot in production stays on its city's point and has no pin.
 - **Later:** merge custom places into Overture ones when the same restaurant exists in both (the only exact name collision with the real seed is Kin Kao: the canvas one on Main St and Overture's at 903 Commercial Dr; there is no Overture Marutama), and merge Overture's own duplicates (82 same-name pairs within about 50 m in Vancouver).
-- **Phase 8:** a refresh only upserts kept rows, so a place Overture drops in a later release (or that falls below the 0.5 confidence floor) stays searchable. Overture mostly signals closures by dropping places (only 2 of about 12,000 Vancouver places are marked `permanently_closed`). Fix: mark `overture` rows not seen in the current release (or below the floor) closed.
+- **Closed (Phase 8, Task 1):** places a later Overture release no longer has are closed after a successful `--upsert` (`last_seen_release`, `mark_missing_places_closed`; see "Places" in `docs/ops/supabase.md`).
 - **Phase 8:** closed places stay in the table (with `closed_at`) so a re-import can mark closures; nothing yet hides picks at a place that closed.
 
 ## Phase 3 carry-forward: dishes and picks
@@ -58,7 +58,6 @@ Each item names the phase that closes it.
 
 - Device attestation: until real App Attest / Play Integrity tokens are sent, every app launch records an `unsupported` attestation (up to 10 a day). Real tokens replace this.
 - `picks_select_visible` calls `private.can_see` per row, so a whole-table anon count (`getFoundationStats`) checks every pick; revisit before any public screen counts all picks at scale.
-- List search scans every live list per query with no index or query-length cap; add a trigram index and a cap before launch.
 - Set `NEXT_PUBLIC_LINK_ORIGIN=https://finalmeal.app` on Vercel and the app's build (the code default is already finalmeal.app).
 - `Open in app` on the web opens the sign-up sheet; once the app is in the stores it should try the app first.
 - Show Apple / Google sign-in and the App Store / Google Play buttons in the web sign-up sheet.

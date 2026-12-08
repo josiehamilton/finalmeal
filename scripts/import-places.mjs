@@ -11,6 +11,9 @@
 //   add --fixture <csv> to read a local CSV instead of Overture (tests and CI; no network)
 //   other flags: --out <file> (the seed file to write),
 //                --release YYYY-MM-DD.N (default: the "latest" release in Overture's STAC catalog)
+//                --no-close-missing (with --upsert: skip closing places this release no longer has)
+//   After a successful --upsert of a real release, every overture place inside the same box that
+//   the release did not keep (last_seen_release is not this release) is closed with the release's date.
 //   pnpm db:import-places -- <the same flags>
 //
 // Source: Overture Maps Foundation, the places theme, read straight from its public S3 bucket
@@ -100,6 +103,7 @@ function parseArgs(argv) {
     upsert: false,
     out: DEFAULT_OUT,
     release: null,
+    closeMissing: true,
   };
   const value = (i, flag) => argv[i + 1] ?? fail(`${flag} needs a value`);
   for (let i = 0; i < argv.length; i++) {
@@ -111,6 +115,7 @@ function parseArgs(argv) {
     else if (arg === '--upsert') opts.upsert = true;
     else if (arg === '--out') opts.out = resolve(value(i++, arg));
     else if (arg === '--release') opts.release = value(i++, arg);
+    else if (arg === '--no-close-missing') opts.closeMissing = false;
     else fail('unknown argument (see the usage at the top of scripts/import-places.mjs)');
   }
   if (opts.bbox !== null && !BBOXES[opts.bbox]) {
@@ -320,7 +325,7 @@ const readable = (id) =>
 
 // Returns { row } for a place to keep, or
 // { skip: 'unusable' | 'not food' | 'outside' | 'low confidence' }.
-export function toPlace(rec, box, { releaseDate, minConfidence = MIN_CONFIDENCE } = {}) {
+export function toPlace(rec, box, { releaseDate, release, minConfidence = MIN_CONFIDENCE } = {}) {
   const sourceId = blankToNull(rec.id);
   const name = blankToNull(rec.name);
   const locality = blankToNull(rec.locality);
@@ -366,6 +371,7 @@ export function toPlace(rec, box, { releaseDate, minConfidence = MIN_CONFIDENCE 
       category_labels: ids.map(readable),
       closed_at: closed ? (releaseDate ?? null) : null,
       sources: sourceList(rec.sources),
+      last_seen_release: release ?? null,
     },
   };
 }
@@ -493,23 +499,39 @@ export function buildUpsertSql() {
   return `
       insert into public.places
         (source, source_id, name, city, region, country, location, address, postcode,
-         category_ids, category_labels, closed_at)
+         category_ids, category_labels, closed_at, last_seen_release)
       select
         'overture', x.source_id, x.name, x.city, x.region, x.country,
         extensions.st_setsrid(extensions.st_makepoint(x.lng, x.lat), 4326)::extensions.geography,
-        x.address, x.postcode, x.category_ids, x.category_labels, x.closed_at
+        x.address, x.postcode, x.category_ids, x.category_labels, x.closed_at, x.last_seen_release
       from jsonb_to_recordset($1::text::jsonb) as x(
         source_id text, name text, city text, region text, country text,
         lat double precision, lng double precision, address text, postcode text,
-        category_ids text[], category_labels text[], closed_at date)
+        category_ids text[], category_labels text[], closed_at date, last_seen_release text)
       on conflict (source, source_id) do update set
-        ${UPSERT_COLUMNS.map(upsertSet).join(', ')}
+        ${[...UPSERT_COLUMNS, 'last_seen_release'].map(upsertSet).join(', ')}
       returning (xmax = 0) as inserted`;
 }
 
-async function upsertPlaces(rowStream, dbUrl) {
-  const { default: postgres } = await import('postgres');
-  const sql = postgres(dbUrl, { max: 1, onnotice: () => {} });
+// The whole world, for --all.
+export const WORLD_BOX = { minLat: -90, maxLat: 90, minLng: -180, maxLng: 180 };
+
+// A fixture run never closes anything (its "release" is made up), nor does --no-close-missing.
+export function shouldCloseMissing(opts) {
+  return Boolean(opts.upsert) && opts.closeMissing !== false && !opts.fixture;
+}
+
+// After a successful upsert of a release: close the overture places in the box that the release did
+// not keep. Returns the count. The box is { minLat, maxLat, minLng, maxLng }.
+export async function closeMissingPlaces(sql, { release, releaseDate, box }) {
+  const [{ n }] = await sql`
+    select public.mark_missing_places_closed(
+      ${release}, ${releaseDate}::date, ${box.minLng}, ${box.minLat}, ${box.maxLng}, ${box.maxLat}) as n`;
+  return Number(n);
+}
+
+// `sql` is an open postgres connection (the caller ends it).
+export async function upsertPlaces(rowStream, sql) {
   let inserted = 0;
   let updated = 0;
   const upsertSql = buildUpsertSql();
@@ -534,8 +556,6 @@ async function upsertPlaces(rowStream, dbUrl) {
     console.log(`Imported places: ${inserted} new, ${updated} updated. Table now holds ${total}.`);
   } catch (err) {
     fail(`database error: ${err.message}`);
-  } finally {
-    await sql.end();
   }
 }
 
@@ -676,7 +696,11 @@ async function main() {
     } else {
       ({ csvPath, description, release } = await extractFromOverture(opts, box, workDir));
     }
-    const toPlaceOpts = { releaseDate: release.slice(0, 10), minConfidence: MIN_CONFIDENCE };
+    const toPlaceOpts = {
+      releaseDate: release.slice(0, 10),
+      release,
+      minConfidence: MIN_CONFIDENCE,
+    };
     if (!opts.fixture) {
       // Real runs: stop before writing or upserting anything if nothing would be kept.
       const scan = { ...counts };
@@ -693,7 +717,26 @@ async function main() {
     const stream = places(readCsvRecords(csvPath), box, counts, toPlaceOpts);
 
     if (opts.upsert) {
-      await upsertPlaces(stream, opts.dbUrl);
+      const { default: postgres } = await import('postgres');
+      const sql = postgres(opts.dbUrl, { max: 1, onnotice: () => {} });
+      try {
+        await upsertPlaces(stream, sql);
+        if (shouldCloseMissing(opts)) {
+          let closed;
+          try {
+            closed = await closeMissingPlaces(sql, {
+              release,
+              releaseDate: toPlaceOpts.releaseDate,
+              box: box ?? WORLD_BOX,
+            });
+          } catch (err) {
+            fail(`database error: ${err.message}`);
+          }
+          console.log(`${closed} places no longer in Overture marked closed`);
+        }
+      } finally {
+        await sql.end();
+      }
     } else {
       const byId = new Map();
       for await (const row of stream) byId.set(row.source_id, row);

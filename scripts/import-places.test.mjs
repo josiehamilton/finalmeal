@@ -659,3 +659,122 @@ describe('helpers', () => {
     assert.equal(mod.redact('a b c', ['a', '', 'c']), '*** b ***');
   });
 });
+
+describe('closing places a release no longer has', () => {
+  let mod;
+  before(async () => {
+    mod = await import('./import-places.mjs');
+  });
+
+  // A fake `sql`: a tagged template that records its query and values, plus `.unsafe` for the batch upsert.
+  function fakeSql({ n = 0 } = {}) {
+    const calls = [];
+    const sql = async (strings, ...values) => {
+      calls.push({ text: strings.join('?'), values });
+      return [{ n }];
+    };
+    sql.unsafe = async (text, params) => {
+      calls.push({ text, params });
+      return JSON.parse(params[0]).map(() => ({ inserted: true }));
+    };
+    return { sql, calls };
+  }
+
+  const base = {
+    id: 'x1',
+    name: 'N',
+    lat: '49.25',
+    lng: '-123.1',
+    locality: 'Vancouver',
+    country: 'CA',
+    taxonomy_primary: 'cafe',
+    confidence: '0.9',
+    operating_status: 'open',
+  };
+
+  test('toPlace carries the release as last_seen_release', () => {
+    const opts = { releaseDate: '2026-12-01', release: '2026-12-01.0', minConfidence: 0.5 };
+    assert.equal(mod.toPlace(base, null, opts).row.last_seen_release, '2026-12-01.0');
+  });
+
+  test('the batch upsert writes last_seen_release on every row it keeps', async () => {
+    const opts = { releaseDate: '2026-12-01', release: '2026-12-01.0', minConfidence: 0.5 };
+    const { sql, calls } = fakeSql();
+    // upsertPlaces ends with a count query; the fake answers it with { n }.
+    async function* rows() {
+      yield mod.toPlace(base, null, opts).row;
+    }
+    await mod.upsertPlaces(rows(), sql);
+    const batch = calls.find((c) => c.params);
+    assert.equal(JSON.parse(batch.params[0])[0].last_seen_release, '2026-12-01.0');
+    assert.match(batch.text, /last_seen_release = excluded\.last_seen_release/);
+  });
+
+  test('the seed file and its snapshot do not carry last_seen_release', () => {
+    const sql = mod.renderSeedSql(
+      [
+        {
+          source_id: 'a',
+          name: 'A',
+          city: 'C',
+          region: null,
+          country: 'CA',
+          lat: 1,
+          lng: 2,
+          address: null,
+          postcode: null,
+          category_ids: [],
+          category_labels: [],
+          closed_at: null,
+          sources: [],
+          last_seen_release: '2026-12-01.0',
+        },
+      ],
+      { description: 'd', boxName: 'vancouver' },
+    );
+    assert.doesNotMatch(sql, /last_seen_release/);
+  });
+
+  test('closeMissingPlaces passes the release, its date and the box (lng, lat order) and returns the count', async () => {
+    const { sql, calls } = fakeSql({ n: 7 });
+    const n = await mod.closeMissingPlaces(sql, {
+      release: '2026-12-01.0',
+      releaseDate: '2026-12-01',
+      box: mod.BBOXES.vancouver,
+    });
+    assert.equal(n, 7);
+    assert.match(calls[0].text, /mark_missing_places_closed/);
+    assert.deepEqual(calls[0].values, ['2026-12-01.0', '2026-12-01', -123.35, 49.0, -122.5, 49.45]);
+  });
+
+  test('the whole-world box is (-180, -90, 180, 90)', async () => {
+    const { sql, calls } = fakeSql();
+    await mod.closeMissingPlaces(sql, {
+      release: 'r',
+      releaseDate: '2026-12-01',
+      box: mod.WORLD_BOX,
+    });
+    assert.deepEqual(calls[0].values.slice(2), [-180, -90, 180, 90]);
+  });
+
+  test('it runs after an upsert, and is skipped with --no-close-missing and for fixtures', () => {
+    assert.equal(mod.shouldCloseMissing({ upsert: true, closeMissing: true, fixture: null }), true);
+    assert.equal(
+      mod.shouldCloseMissing({ upsert: true, closeMissing: false, fixture: null }),
+      false,
+    );
+    assert.equal(
+      mod.shouldCloseMissing({ upsert: true, closeMissing: true, fixture: '/x.csv' }),
+      false,
+    );
+    assert.equal(
+      mod.shouldCloseMissing({ upsert: false, closeMissing: true, fixture: null }),
+      false,
+    );
+  });
+
+  test('--no-close-missing is an accepted flag', () => {
+    const r = run(['--fixture', fixture, '--upsert', '--all', '--no-close-missing']);
+    assert.doesNotMatch(r.all, /unknown argument/);
+  });
+});
