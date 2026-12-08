@@ -16,6 +16,8 @@ A running list, newest needs added as they come up. Nothing here blocks today's 
 | 8 | **Email sending service** (e.g. Resend) | Sending real sign-in codes from your domain | Phase 8 (needs the domain) | Sign up when we get there; Claude walks you through it. |
 | 9 | **Sentry account** (free tier) | Crash reports from the app and web | Phase 8 | Sign up at sentry.io. |
 | 9b | **Geocoding provider account** (recommended: Geoapify, free tier; alternative: OpenCage) | Puts custom spots on the map in production. Locally a mock geocoder is used. | Needed by Phase 8 | Key goes in Supabase secrets as `GEOAPIFY_API_KEY`, never in chat. Claude will say exactly where when we get there. |
+| 9d | **Google sign-in IDs** (from a Google Cloud project, free) | `Continue with Google` in the app and on the web | Phase 8 Part B | Claude walks you through making them: a web client ID, an iOS client ID and its iOS URL scheme. They go in the Expo and Supabase settings, never in chat. Until then the Google button stays hidden. |
+| 9e | **Play Integrity cloud project number** (same Google Cloud project) | Real device checks on Android | Phase 8 Part B | A number, not a secret; set in Expo's build settings. Until then Android device checks send no token. |
 | 9c | **SMS provider for phone checks** (later; only if flagged accounts need a way back) | The spec lets a flagged account verify a phone number to get cleared. Not built; until then flagged people are cleared by hand with `pnpm mod`. Twilio or similar, a monthly cost. | Later | Decide only if flagged accounts need a self-serve way back. |
 
 ## Design
