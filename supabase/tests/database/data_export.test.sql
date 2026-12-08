@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(41);
+select plan(42);
 
 -- Data export (Phase 7, Task 7). Runs on the dev seed: Josie ...0001 (17 picks, 4 personal tags,
 -- 4 shared lists, follows Mike (active) and Priya (requested)), Mike ...0002. Rolls back.
@@ -26,6 +26,9 @@ select set_config('request.jwt.claims', '{}', true);
 select throws_ok($$ select public.export_my_data() $$, '42501', 'not_authenticated', 'signed out is refused');
 reset role;
 
+insert into public.device_attestations (user_id, platform, result, key_id)
+values ('00000000-0000-4000-8000-000000000001', 'ios', 'passed', 'export-key-id');
+
 -- As Josie.
 set local role authenticated;
 select public.test_login('00000000-0000-4000-8000-000000000001');
@@ -33,6 +36,7 @@ create temp table ex as select public.export_my_data() as j;
 grant select on ex to authenticated;
 
 select is((select j ->> 'format' from ex), 'final-meal-export', 'format');
+select is((select j #>> '{devices,-1,key_id}' from ex), 'export-key-id', 'a device check lists its key id');
 select is((select (j ->> 'version')::int from ex), 1, 'version is 1');
 select is((select jsonb_array_length(j -> 'picks') from ex), 17, '17 picks');
 select is((select j #>> '{picks,0,dish}' from ex), 'Pork Gyro', 'the first pick is Pork Gyro');

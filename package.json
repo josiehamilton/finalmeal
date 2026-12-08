@@ -27,10 +27,13 @@
     "brand:assets": "node scripts/generate-brand-assets.mjs"
   },
   "devDependencies": {
+    "@peculiar/x509": "3.1.0",
     "@types/node": "^26.6.5",
+    "cbor-x": "1.6.9",
     "eslint": "^10.13.0",
     "postgres": "^3.4.9",
     "prettier": "^3.9.10",
+    "reflect-metadata": "0.2.2",
     "sharp": "^0.35.5",
     "supabase": "2.121.0",
     "turbo": "^2.11.10",

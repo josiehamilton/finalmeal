@@ -67,9 +67,9 @@ select ok(not has_function_privilege('authenticated', 'public._set_trust(uuid, p
 select ok(not has_function_privilege('authenticated', 'public._evaluate_trust(uuid)', 'execute'), 'clients cannot run _evaluate_trust');
 select ok(not has_function_privilege('authenticated', 'public.refresh_trust_levels()', 'execute'), 'clients cannot run refresh_trust_levels');
 select ok(has_function_privilege('service_role', 'public.refresh_trust_levels()', 'execute'), 'service_role can run refresh_trust_levels');
-select ok(not has_function_privilege('authenticated', 'public.record_attestation(uuid, text, text)', 'execute'), 'clients cannot run record_attestation');
-select ok(not has_function_privilege('anon', 'public.record_attestation(uuid, text, text)', 'execute'), 'anon cannot run record_attestation');
-select ok(has_function_privilege('service_role', 'public.record_attestation(uuid, text, text)', 'execute'), 'service_role can run record_attestation');
+select ok(not has_function_privilege('authenticated', 'public.record_attestation(uuid, text, text, text)', 'execute'), 'clients cannot run record_attestation');
+select ok(not has_function_privilege('anon', 'public.record_attestation(uuid, text, text, text)', 'execute'), 'anon cannot run record_attestation');
+select ok(has_function_privilege('service_role', 'public.record_attestation(uuid, text, text, text)', 'execute'), 'service_role can run record_attestation');
 select is((select count(*)::int from cron.job where jobname = 'refresh-trust-levels'), 1, 'one cron job named refresh-trust-levels');
 
 -- ===== The rule, step by step (A: 10 days old) =====

@@ -93,6 +93,39 @@ export type Database = {
           },
         ];
       };
+      attestation_challenges: {
+        Row: {
+          challenge: string;
+          created_at: string;
+          id: string;
+          used_at: string | null;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          challenge: string;
+          created_at?: string;
+          id?: string;
+          used_at?: string | null;
+          user_id: string;
+        };
+        Update: {
+          challenge?: string;
+          created_at?: string;
+          id?: string;
+          used_at?: string | null;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'attestation_challenges_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       blocks: {
         Row: {
           blocked_id: string;
@@ -200,6 +233,7 @@ export type Database = {
           checked_at: string;
           created_at: string;
           id: string;
+          key_id: string | null;
           platform: string;
           result: string | null;
           user_id: string;
@@ -209,6 +243,7 @@ export type Database = {
           checked_at?: string;
           created_at?: string;
           id?: string;
+          key_id?: string | null;
           platform: string;
           result?: string | null;
           user_id: string;
@@ -217,6 +252,7 @@ export type Database = {
           checked_at?: string;
           created_at?: string;
           id?: string;
+          key_id?: string | null;
           platform?: string;
           result?: string | null;
           user_id?: string;
@@ -1521,6 +1557,10 @@ export type Database = {
           ticket_id: string;
         }[];
       };
+      consume_attestation_challenge: {
+        Args: { p_challenge: string; p_user_id: string };
+        Returns: boolean;
+      };
       count_missing_places: {
         Args: { p_release: string; p_xmax: number; p_xmin: number; p_ymax: number; p_ymin: number };
         Returns: {
@@ -1957,6 +1997,7 @@ export type Database = {
         }[];
       };
       is_username_available: { Args: { p_username: string }; Returns: boolean };
+      issue_attestation_challenge: { Args: Record<PropertyKey, never>; Returns: string };
       list_followers: {
         Args: { p_limit?: number; p_offset?: number; p_q?: string; p_user_id: string };
         Returns: {
@@ -2241,7 +2282,7 @@ export type Database = {
         }[];
       };
       record_attestation: {
-        Args: { p_platform: string; p_result: string; p_user_id: string };
+        Args: { p_key_id?: string; p_platform: string; p_result: string; p_user_id: string };
         Returns: string;
       };
       record_push_tickets: { Args: { p_rows: Json }; Returns: undefined };
