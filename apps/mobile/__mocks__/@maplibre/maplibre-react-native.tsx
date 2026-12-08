@@ -104,10 +104,11 @@ export function Camera(props: MockCameraProps & { ref?: React.Ref<unknown> }) {
     };
   });
   const padding = props.padding;
-  const paddingKey = padding ? `${padding.top ?? 0}/${padding.bottom ?? 0}` : null;
+  // One entry per change of the padding object itself: a component that passes a new object on
+  // every render shows up as extra entries.
   useEffect(() => {
     if (padding) mapMockState.paddings.push({ top: padding.top ?? 0, bottom: padding.bottom ?? 0 });
-  }, [paddingKey]);
+  }, [padding]);
   useEffect(() => {
     const mounted = instance.current;
     mapMockState.cameras.push(mounted);

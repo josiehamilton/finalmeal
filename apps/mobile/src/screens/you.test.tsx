@@ -7,7 +7,7 @@ import { makeFinals, makePick } from '../test-support/picks';
 import { announcePicksChanged, resetPickChanges } from '../state/pick-changes';
 import { pinsForPicks } from '../map/pins';
 import { encodeListFilter, filterForChip, filterPicks } from '@finalmeal/core';
-import { emitMapEvent, mapMounts, resetMapMock, sentCommands } from '../test-support/map';
+import { byId, emitMapEvent, mapMounts, resetMapMock, sentCommands } from '../test-support/map';
 import type { MapPin } from '../map/bridge';
 
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), navigate: jest.fn() };
@@ -346,7 +346,7 @@ describe('You tab', () => {
       const sushi = filterPicks(seedPicks(), { tagSlug: 'sushi' });
       const sent = sentCommands().filter((c) => c.type === 'setPins');
       const last = sent[sent.length - 1] as { pins: MapPin[] };
-      expect(last.pins).toEqual(pinsForPicks(sushi));
+      expect(last.pins).toEqual(byId(pinsForPicks(sushi)));
       expect(last.pins).toHaveLength(4);
 
       await emitMapEvent({ type: 'pinPress', id: 'pl-sushi-itto' });

@@ -18,7 +18,7 @@ import {
   makeDiscoverPlaces,
   makeKinKaoSelection,
 } from '../test-support/discover';
-import { currentMapCamera, emitMapEvent, resetMapMock, sentCommands } from '../test-support/map';
+import { byId, currentMapCamera, emitMapEvent, resetMapMock, sentCommands } from '../test-support/map';
 import { makeProfile } from '../test-support/profile';
 
 const mockRouter = { push: jest.fn(), setParams: jest.fn(), back: jest.fn() };
@@ -110,7 +110,7 @@ describe('Discover tab: the map and the in-view sheet', () => {
     await show();
     expect(currentMapCamera()).toEqual({ lat: 49.2827, lng: -123.1207, zoom: 12 });
     const pins = sentCommands().filter((c) => c.type === 'setPins');
-    expect(pins[pins.length - 1]).toEqual({ type: 'setPins', pins: pinsForDiscover(makeDiscoverPlaces()) });
+    expect(pins[pins.length - 1]).toEqual({ type: 'setPins', pins: byId(pinsForDiscover(makeDiscoverPlaces())) });
   });
 
   it('reads the count, the city and the first card from the data', async () => {

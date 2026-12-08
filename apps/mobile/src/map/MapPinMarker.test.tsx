@@ -26,7 +26,9 @@ describe('pinSize', () => {
 describe('MapPinMarker', () => {
   it('is a button with its label', async () => {
     await render(<MapPinMarker pin={FINAL} selected={false} />);
-    expect(screen.getByRole('button', { name: 'Marutama · 14 lists, Final Meal pick' })).toBeOnTheScreen();
+    expect(
+      screen.getByRole('button', { name: 'Marutama · 14 lists, Final Meal pick' }),
+    ).toBeOnTheScreen();
   });
 
   it('draws the skull on a final pin', async () => {
@@ -37,7 +39,9 @@ describe('MapPinMarker', () => {
   it('draws nothing inside an honorable pin, selected or not', async () => {
     const view = await render(<MapPinMarker pin={HONORABLE} selected />);
     expect(JSON.stringify(view.toJSON())).not.toContain(skull.path);
-    expect(screen.getByRole('button', { name: 'Skewers, Honorable Mention pick, selected' })).toBeOnTheScreen();
+    expect(
+      screen.getByRole('button', { name: 'Skewers, Honorable Mention pick, selected' }),
+    ).toBeOnTheScreen();
   });
 
   it('fills with ember for a final pick', async () => {

@@ -1,6 +1,7 @@
 import { createRef } from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import {
+  byId,
   cameraCalls,
   currentMapCamera,
   currentMapProps,
@@ -55,7 +56,7 @@ describe('PicksMap', () => {
 
   it('passes its pins and selection on as markers', async () => {
     const { rerender, props } = await setup({ selectedId: 'a' });
-    expect(sentCommands()).toContainEqual({ type: 'setPins', pins: PINS });
+    expect(sentCommands()).toContainEqual({ type: 'setPins', pins: byId(PINS) });
     expect(sentCommands()).toContainEqual({ type: 'select', id: 'a' });
     await rerender(<PicksMap {...props} pins={[PINS[1]!]} selectedId="b" />);
     expect(sentCommands()).toContainEqual({ type: 'setPins', pins: [PINS[1]] });
@@ -84,7 +85,11 @@ describe('PicksMap', () => {
     await emitMapEvent({ type: 'ready' });
     expect(sentCommands()).toContainEqual({ type: 'flyTo', camera: { lat: 1, lng: 2, zoom: 15 } });
     await act(async () => ref.current?.flyTo({ lat: 3, lng: 4, zoom: 12 }));
-    expect(sentCommands().filter((c) => c.type === 'flyTo').at(-1)).toEqual({
+    expect(
+      sentCommands()
+        .filter((c) => c.type === 'flyTo')
+        .at(-1),
+    ).toEqual({
       type: 'flyTo',
       camera: { lat: 3, lng: 4, zoom: 12 },
     });
@@ -112,20 +117,23 @@ describe('PicksMap', () => {
   });
 
   it('says the map did not load, and Try again remounts it where it was looking', async () => {
-    const { props } = await setup({ selectedId: 'a', insets: { top: 5, bottom: 250 } });
+    const { props, rerender } = await setup({ selectedId: 'a', insets: { top: 5, bottom: 250 } });
     await emitMapEvent({ type: 'ready' });
     await emitMapEvent({ type: 'region', region: REGION });
     await emitMapEvent({ type: 'error', reason: 'load' });
     expect(screen.getByText('The map didn’t load.')).toBeTruthy();
-    expect(props).toBeTruthy();
-
+    await rerender(<PicksMap {...props} selectedId="b" insets={{ top: 5, bottom: 250 }} />);
     await fireEvent.press(screen.getByText('Try again'));
     expect(mapMounts()).toBe(2);
     expect(screen.queryByText('The map didn’t load.')).toBeNull();
     expect(screen.getByTestId('map-loading')).toBeTruthy();
     expect(currentMapCamera()).toEqual({ lat: 49.25, lng: -123.1, zoom: 13 });
-    expect(sentCommands()).toContainEqual({ type: 'setPins', pins: PINS });
-    expect(sentCommands()).toContainEqual({ type: 'select', id: 'a' });
+    expect(sentCommands()).toContainEqual({ type: 'setPins', pins: byId(PINS) });
+    expect(
+      sentCommands()
+        .filter((c) => c.type === 'select')
+        .at(-1),
+    ).toEqual({ type: 'select', id: 'b' });
   });
 
   it('drops flyTo calls while the error shows, so Try again does not fly somewhere stale', async () => {
@@ -149,7 +157,14 @@ describe('PicksMap', () => {
   it('turns every gesture off for a map that only shows', async () => {
     await setup({ interactive: false });
     const props = currentMapProps();
-    for (const gesture of ['dragPan', 'touchZoom', 'doubleTapZoom', 'doubleTapHoldZoom', 'touchRotate', 'touchPitch']) {
+    for (const gesture of [
+      'dragPan',
+      'touchZoom',
+      'doubleTapZoom',
+      'doubleTapHoldZoom',
+      'touchRotate',
+      'touchPitch',
+    ]) {
       expect(props[gesture]).toBe(false);
     }
   });
@@ -176,7 +191,9 @@ describe('PicksMap', () => {
     it('never zooms in past 14, even for one pin', async () => {
       await setup({ fitOnFirstPins: true, pins: [PINS[0]!] });
       await emitMapEvent({ type: 'ready' });
-      expect(fits()).toEqual([{ type: 'fitPins', center: [-123.12, expect.closeTo(49.28, 5)], zoom: 14 }]);
+      expect(fits()).toEqual([
+        { type: 'fitPins', center: [-123.12, expect.closeTo(49.28, 5)], zoom: 14 },
+      ]);
     });
 
     it('fits when the pins were there before ready, once it is', async () => {

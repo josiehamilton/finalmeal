@@ -4,7 +4,7 @@ import { ApiError, getMySaves, unsaveDish } from '@finalmeal/api';
 import Saved from '../../app/(app)/(tabs)/saved';
 import { makeSavedBoard } from '../test-support/saves';
 import { makeProfile } from '../test-support/profile';
-import { emitMapEvent, resetMapMock, sentCommands } from '../test-support/map';
+import { byId, emitMapEvent, resetMapMock, sentCommands } from '../test-support/map';
 import { pinsForSaves } from '../map/pins';
 import { announceSavesChanged, getSavesVersion, clearSaveStates, useSave } from '../state/save';
 
@@ -73,7 +73,7 @@ describe('Saved tab', () => {
       expect(screen.queryByText('via @mikebrennan')).toBeNull();
       expect(screen.queryByRole('button', { name: 'Map view' })).toBeNull();
       await emitMapEvent({ type: 'ready' });
-      expect(lastPins()).toEqual(pinsForSaves(makeSavedBoard()));
+      expect(lastPins()).toEqual(byId(pinsForSaves(makeSavedBoard())));
       await fireEvent.press(screen.getByRole('button', { name: 'Grid view' }));
       expect(screen.queryByTestId('saved-map')).toBeNull();
       expect(screen.getByText('via @mikebrennan')).toBeOnTheScreen();
@@ -84,7 +84,7 @@ describe('Saved tab', () => {
       await fireEvent.press(screen.getByRole('button', { name: 'Map view' }));
       await fireEvent.press(chip('Honorable'));
       await emitMapEvent({ type: 'ready' });
-      expect(lastPins()).toEqual(pinsForSaves(makeSavedBoard().filter((s) => s.viaTier === 'honorable')));
+      expect(lastPins()).toEqual(byId(pinsForSaves(makeSavedBoard().filter((s) => s.viaTier === 'honorable'))));
     });
 
     it('opens the via pick from a pin’s card', async () => {

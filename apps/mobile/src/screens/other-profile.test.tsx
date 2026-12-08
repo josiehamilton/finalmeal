@@ -9,7 +9,7 @@ import { makeProfile } from '../test-support/profile';
 import { makeAlli } from '../test-support/people';
 import { makePick } from '../test-support/picks';
 import { SEED_PLACES } from '../test-support/seed-picks';
-import { emitMapEvent, resetMapMock, sentCommands, mapMounts } from '../test-support/map';
+import { byId, emitMapEvent, resetMapMock, sentCommands, mapMounts } from '../test-support/map';
 import { pinsForPicks } from '../map/pins';
 
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), navigate: jest.fn() };
@@ -146,7 +146,7 @@ describe('Other profile', () => {
     expect(screen.getByText('4 picks in 3 cities')).toBeOnTheScreen();
     await emitMapEvent({ type: 'ready' });
     const set = sentCommands().filter((c) => c.type === 'setPins');
-    expect((set[set.length - 1] as { pins: unknown }).pins).toEqual(pinsForPicks(alliPicks()));
+    expect((set[set.length - 1] as { pins: unknown }).pins).toEqual(byId(pinsForPicks(alliPicks())));
     await emitMapEvent({ type: 'pinPress', id: SEED_PLACES.kinKao.id });
     await fireEvent.press(screen.getByRole('button', { name: 'Khao Soi · Final Meal' }));
     expect(mockRouter.push).toHaveBeenLastCalledWith('/pick/a2');

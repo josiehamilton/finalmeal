@@ -79,7 +79,7 @@ Each item names the phase that closes it.
 
 - Replace the placeholder skull icon and splash with Josie's final designs (re-run `pnpm brand:assets` from new source art).
 - Use development builds instead of Expo Go.
-- Native map follow-ups (Phase 8 Task 7 moved the app's maps to `@maplibre/maplibre-react-native`; the WebView, the jsDelivr load and the duplicated recolour rules are gone): the selected pin is not drawn above the others (markers keep their list order); Discover still renders one `Marker` per loaded pin with no cap, so a very dense city may need clustering; the device checks (pins, attribution button, insets, fit zoom, the region on first load, scroll lock in embedded maps) are pending an idle Mac.
+- Native map follow-ups (Phase 8 Task 7 moved the app's maps to `@maplibre/maplibre-react-native`; the WebView, the jsDelivr load and the duplicated recolour rules are gone): the selected pin is drawn last (on top) in principle, but whether both platforms honour marker order is a device check; Discover still renders one `Marker` per loaded pin with no cap, so a very dense city may need clustering; the device checks (pins, attribution button, insets, fit zoom, the region on first load, scroll lock in embedded maps) are pending an idle Mac.
 - Check OpenFreeMap's terms and capacity before launch; self-hosted Protomaps is the fallback (spec §7).
 - Verify the splash background colour on real devices.
 - Work through the production configuration checklist in `docs/ops/supabase.md` ("Before the first production push").

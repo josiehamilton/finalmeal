@@ -162,12 +162,12 @@ Not yet run on a device: the Phase 5 build was checked by the unit, database, AP
 5. Search from Discover: `ramen` shows Dishes and Spots; tap Marutama and the map flies there. From the Feed's search icon: People (`al`), Dishes, Spots tabs; follow someone.
 6. You → Map with a chip; @allimercer → Map; Saved → Map view.
 7. Add a custom spot with a street address in Vancouver; it has no pin. Run `pnpm geocode`, pull Discover (pan a little): the pin appears near its address area. A "No fixed address" spot never gets a pin.
-8. Turn the Mac's Wi-Fi off and reopen Discover: `The map didn’t load.` with `Try again`; Wi-Fi back on, `Try again` loads it.
+8. On a fresh launch (app closed, so no style is cached), turn the Mac's Wi-Fi off and open Discover: `The map didn’t load.` with `Try again`; Wi-Fi back on, `Try again` loads it.
 9. Sign in as a new user without a home city (skip it in onboarding): Discover starts at the world view with `Set your home city to start the map there.`; no location prompt appears anywhere.
 
 **Pixel 10**
 
-10. Repeat 1, 2, 3 and 5 in the development build, and confirm the native map renders (pins, the attribution button, no logo, no location dot) and the slider works.
+10. Repeat 1, 2, 3 and 5 in the development build, and confirm the native map renders (pins, the attribution button tinted, not blue, no logo, no location dot) and the slider works.
 
 Extra checks on the maps inside scrolling screens (You, other profiles, Saved):
 

@@ -104,9 +104,14 @@ function markerElements(): Array<ReactElement<MarkerElementProps>> {
   );
 }
 
-/** The pins the app has put on the map, in order. */
+/** The pins the app has put on the map, in the order the map draws them. */
 export function markerPins(): MapPin[] {
   return markerElements().map((m) => m.props.children.props.pin);
+}
+
+/** Pins in id order: the map draws them in layers (honorable, final, selected), so tests compare by id. */
+export function byId<T extends { id: string }>(pins: T[]): T[] {
+  return [...pins].sort((a, b) => a.id.localeCompare(b.id));
 }
 
 /** The id of the selected pin, or null. */
@@ -163,7 +168,7 @@ export function sentCommands() {
   const s = state();
   const commands: Array<Record<string, unknown>> = [];
   for (const padding of s.paddings) commands.push({ type: 'setInsets', ...padding });
-  commands.push({ type: 'setPins', pins: markerPins() });
+  commands.push({ type: 'setPins', pins: byId(markerPins()) });
   commands.push({ type: 'select', id: selectedMarkerId() });
   for (const call of s.cameraCalls) {
     const options = call.args[0] as { center: [number, number]; zoom?: number };
