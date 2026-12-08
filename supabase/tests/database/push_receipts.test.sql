@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(16);
+select plan(18);
 
 -- Push tickets, receipts and retries (Phase 8, Task 2). Runs on the dev seed; rolls back.
 -- Josie ...0001 follows nobody here: the activities are inserted by hand and the outbox rows too.
@@ -48,6 +48,14 @@ select is((select array_agg(ticket_id) from public.claim_push_receipts(1000)), a
 select is((select count(*)::int from public.claim_push_receipts(1000)), 0, 'and claims each ticket once');
 select isnt((select checked_at from public.push_tickets where ticket_id = 'tk-old'), null, 'the claim sets checked_at');
 select is((select checked_at from public.push_tickets where ticket_id = 'tk-new'), null, 'the newer ticket is untouched');
+
+-- ===== a ticket whose outbox row is gone =====
+select lives_ok($$select public.record_push_tickets(jsonb_build_array(
+  jsonb_build_object('outbox_id', gen_random_uuid(), 'expo_token', 'tok-x', 'ticket_id', 'tk-orphan'),
+  jsonb_build_object('outbox_id', (select o3 from fx), 'expo_token', 'tok-y', 'ticket_id', 'tk-kept')))$$,
+  'a ticket for a deleted outbox row does not raise');
+select is((select array_agg(ticket_id order by ticket_id) from public.push_tickets where ticket_id in ('tk-orphan', 'tk-kept')),
+  array['tk-kept'], 'it is skipped and the others are recorded');
 
 -- ===== forgetting tokens =====
 reset role;

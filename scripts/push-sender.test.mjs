@@ -177,13 +177,24 @@ describe('the expo sender', () => {
     assert.deepEqual(down, Array(2).fill({ ok: false, transient: true, tokenGone: false }));
   });
 
-  test('a malformed reply is treated as transient and no token is logged', async () => {
+  test('a 2xx with an unusable body is permanent, never transient, and logs no token', async () => {
     const { expoSender } = await load();
     const log = mock.method(console, 'log', () => {});
     const error = mock.method(console, 'error', () => {});
     try {
-      const results = await expoSender({ fetch: async () => reply({ data: [] }) }).send(many(2));
-      assert.deepEqual(results, Array(2).fill({ ok: false, transient: true, tokenGone: false }));
+      const permanent = { ok: false, transient: false, tokenGone: false };
+      const bodies = [
+        async () => reply({ data: [] }),
+        async () => reply({}),
+        async () => new Response('<html>oops</html>', { status: 200 }),
+      ];
+      for (const fetchImpl of bodies) {
+        const results = await expoSender({ fetch: fetchImpl }).send(many(2));
+        assert.deepEqual(results, Array(2).fill(permanent));
+      }
+      assert.ok(
+        error.mock.calls.some((c) => c.arguments[0] === '[push:expo] unexpected send reply'),
+      );
       for (const call of [...log.mock.calls, ...error.mock.calls]) {
         assert.ok(!JSON.stringify(call.arguments).includes('T0'));
       }
@@ -191,6 +202,30 @@ describe('the expo sender', () => {
       log.mock.restore();
       error.mock.restore();
     }
+  });
+
+  test('both Expo calls carry a 10 second timeout signal; a timeout is transient', async () => {
+    const { expoSender, expoReceipts } = await load();
+    const signals = [];
+    const ok = async (url, init) => {
+      signals.push(init.signal);
+      return reply({ data: [okTicket('a')] });
+    };
+    await expoSender({ fetch: ok }).send(many(1));
+    await expoReceipts({
+      fetch: async (u, i) => (signals.push(i.signal), reply({ data: {} })),
+    }).check(['a']);
+    assert.equal(signals.length, 2);
+    for (const signal of signals) assert.ok(signal instanceof AbortSignal);
+
+    const timeout = async () => {
+      throw new DOMException('timed out', 'TimeoutError');
+    };
+    assert.deepEqual(
+      await expoSender({ fetch: timeout }).send(many(2)),
+      Array(2).fill({ ok: false, transient: true, tokenGone: false }),
+    );
+    assert.deepEqual(await expoReceipts({ fetch: timeout }).check(['a']), {});
   });
 });
 

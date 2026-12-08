@@ -18,10 +18,22 @@ const row = (n) => ({
   data: {},
 });
 
-function setup({ rows, tokens = {}, results, receipts = [], receiptAnswers = {} }) {
+function setup({
+  rows,
+  tokens = {},
+  results = {},
+  receipts = [],
+  receiptAnswers = {},
+  failRecord = false,
+  failForget = false,
+  onSend,
+}) {
   const calls = [];
   const rpc = async (name, args) => {
     calls.push({ name, args });
+    if (name === 'record_push_tickets' && failRecord)
+      throw new Error('record_push_tickets failed: 409');
+    if (name === 'forget_push_tokens' && failForget) throw new Error('forget failed');
     if (name === 'claim_push_batch') return rows;
     if (name === 'claim_push_receipts') return receipts;
     if (name === 'forget_push_tokens') return args.p_tokens.length;
@@ -30,7 +42,9 @@ function setup({ rows, tokens = {}, results, receipts = [], receiptAnswers = {} 
   const sender = {
     name: 'fake',
     send: async (messages) =>
-      messages.map((m) => results[m.to] ?? { ok: true, ticketId: `tk-${m.to}` }),
+      (onSend?.(messages), messages).map(
+        (m) => results[m.to] ?? { ok: true, ticketId: `tk-${m.to}` },
+      ),
   };
   const deps = {
     rpc,
@@ -136,5 +150,55 @@ describe('runPushBatch', () => {
       .flatMap((c) => c.args.p_tokens);
     assert.deepEqual(forgotten, ['A']);
     assert.equal(reply.tokensForgotten, 1);
+  });
+
+  test('when recording tickets fails, rows are still finished with the right statuses', async () => {
+    const { deps, calls } = setup({
+      rows: [row(1), row(2), row(3)],
+      tokens: { 'user-1': ['A'], 'user-2': ['B'], 'user-3': ['C'] },
+      results: {
+        B: { ok: false, transient: true, tokenGone: false },
+        C: { ok: false, transient: false, tokenGone: false },
+      },
+      failRecord: true,
+    });
+    const reply = await runPushBatch(deps);
+    assert.deepEqual(finishes(calls), { sent: ['row-1'], retry: ['row-2'], failed: ['row-3'] });
+    const order = calls.map((c) => c.name);
+    assert.ok(order.indexOf('finish_push_batch') < order.indexOf('record_push_tickets'));
+    assert.equal(reply.sent, 1);
+  });
+
+  test('when forgetting tokens fails, the run still replies', async () => {
+    const { deps } = setup({
+      rows: [row(1)],
+      tokens: { 'user-1': ['A'] },
+      results: { A: { ok: false, transient: false, tokenGone: true } },
+      failForget: true,
+    });
+    const reply = await runPushBatch(deps);
+    assert.equal(reply.tokensForgotten, 0);
+  });
+
+  test('two rows for one user and a two-token row: one send, tickets match their row and token', async () => {
+    const sends = [];
+    const r1 = row(1);
+    const r2 = { ...row(2), user_id: 'user-1' };
+    const r3 = row(3);
+    const { deps, calls } = setup({
+      rows: [r1, r2, r3],
+      tokens: { 'user-1': ['A'], 'user-3': ['C', 'D'] },
+      results: { D: { ok: false, transient: false, tokenGone: false } },
+      onSend: (m) => sends.push(m.length),
+    });
+    await runPushBatch(deps);
+    assert.deepEqual(sends, [4]);
+    const rows = calls.find((c) => c.name === 'record_push_tickets').args.p_rows;
+    assert.deepEqual(rows, [
+      { outbox_id: 'row-1', expo_token: 'A', ticket_id: 'tk-A' },
+      { outbox_id: 'row-2', expo_token: 'A', ticket_id: 'tk-A' },
+      { outbox_id: 'row-3', expo_token: 'C', ticket_id: 'tk-C' },
+    ]);
+    assert.deepEqual(finishes(calls), { sent: ['row-1', 'row-2', 'row-3'] });
   });
 });

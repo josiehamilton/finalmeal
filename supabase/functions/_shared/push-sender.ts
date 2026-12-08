@@ -22,6 +22,7 @@ const EXPO_SEND_URL = 'https://exp.host/--/api/v2/push/send';
 const EXPO_RECEIPTS_URL = 'https://exp.host/--/api/v2/push/getReceipts';
 const SEND_CHUNK = 100;
 const RECEIPT_CHUNK = 1000;
+const TIMEOUT_MS = 10_000;
 
 const TRANSIENT: SendResult = { ok: false, transient: true, tokenGone: false };
 
@@ -81,10 +82,14 @@ export function expoSender(deps: ExpoDeps): PushSender {
   };
 
   async function sendChunk(chunk: PushMessage[]): Promise<SendResult[]> {
+    const permanent = (): SendResult[] =>
+      chunk.map(() => ({ ok: false, transient: false, tokenGone: false }));
+    let response: Response;
     try {
-      const response = await deps.fetch(EXPO_SEND_URL, {
+      response = await deps.fetch(EXPO_SEND_URL, {
         method: 'POST',
         headers: expoHeaders(deps.accessToken),
+        signal: AbortSignal.timeout(TIMEOUT_MS),
         body: JSON.stringify(
           chunk.map((m) => ({
             to: m.to,
@@ -96,30 +101,35 @@ export function expoSender(deps: ExpoDeps): PushSender {
           })),
         ),
       });
-      if (response.status === 429 || response.status >= 500) {
-        return chunk.map(() => TRANSIENT);
-      }
-      if (!response.ok) {
-        console.error(`[push:expo] send refused: ${response.status}`);
-        return chunk.map(() => ({ ok: false, transient: false, tokenGone: false }));
-      }
-      const body = (await response.json()) as { data?: ExpoStatus[] };
-      const data = body.data;
-      if (!Array.isArray(data) || data.length !== chunk.length) {
-        console.error('[push:expo] unexpected send reply');
-        return chunk.map(() => TRANSIENT);
-      }
-      return data.map((item): SendResult => {
-        if (item.status === 'ok') return { ok: true, ticketId: item.id ?? null };
-        return {
-          ok: false,
-          transient: false,
-          tokenGone: item.details?.error === 'DeviceNotRegistered',
-        };
-      });
     } catch {
+      // Network error or timeout: nothing was accepted, so a retry cannot duplicate.
       return chunk.map(() => TRANSIENT);
     }
+    if (response.status === 429 || response.status >= 500) return chunk.map(() => TRANSIENT);
+    if (!response.ok) {
+      console.error(`[push:expo] send refused: ${response.status}`);
+      return permanent();
+    }
+    // Expo answered 2xx, so it may have accepted the messages: an unusable body is never retried,
+    // because a retry could deliver the same push twice.
+    let data: ExpoStatus[] | undefined;
+    try {
+      data = ((await response.json()) as { data?: ExpoStatus[] }).data;
+    } catch {
+      data = undefined;
+    }
+    if (!Array.isArray(data) || data.length !== chunk.length) {
+      console.error('[push:expo] unexpected send reply');
+      return permanent();
+    }
+    return data.map((item): SendResult => {
+      if (item.status === 'ok') return { ok: true, ticketId: item.id ?? null };
+      return {
+        ok: false,
+        transient: false,
+        tokenGone: item.details?.error === 'DeviceNotRegistered',
+      };
+    });
   }
 }
 
@@ -137,6 +147,7 @@ export function expoReceipts(deps: ExpoDeps): PushReceipts {
           const response = await deps.fetch(EXPO_RECEIPTS_URL, {
             method: 'POST',
             headers: expoHeaders(deps.accessToken),
+            signal: AbortSignal.timeout(TIMEOUT_MS),
             body: JSON.stringify({ ids }),
           });
           if (!response.ok) continue;

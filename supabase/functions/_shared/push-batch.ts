@@ -58,43 +58,48 @@ export async function runPushBatch(deps: PushBatchDeps): Promise<PushBatchReply>
     const userIds = [...new Set(rows.map((row) => row.user_id))];
     const tokens = await deps.tokensFor(userIds);
 
+    // Build every message first and send them in one go (the sender chunks by 100).
+    const owners: number[] = [];
+    const messages: PushMessage[] = [];
+    rows.forEach((row, index) => {
+      for (const token of tokens) {
+        if (token.user_id !== row.user_id) continue;
+        owners.push(index);
+        messages.push({ to: token.expo_token, title: row.title, body: row.body, data: row.data });
+      }
+    });
+    const results = messages.length > 0 ? await sender.send(messages) : [];
+
     const sentIds: string[] = [];
     const retryIds: string[] = [];
     const failedIds: string[] = [];
     const tickets: { outbox_id: string; expo_token: string; ticket_id: string }[] = [];
-
-    for (const row of rows) {
-      const messages: PushMessage[] = tokens
-        .filter((token) => token.user_id === row.user_id)
-        .map((token) => ({
-          to: token.expo_token,
-          title: row.title,
-          body: row.body,
-          data: row.data,
-        }));
-      if (messages.length === 0) {
-        failedIds.push(row.id);
-        continue;
-      }
-      const results = await sender.send(messages);
+    rows.forEach((row, index) => {
+      let count = 0;
       let anyOk = false;
       let anyTransient = false;
-      results.forEach((result, i) => {
-        const to = messages[i]!.to;
+      messages.forEach((message, i) => {
+        if (owners[i] !== index) return;
+        count++;
+        const result = results[i]!;
         if (result.ok) {
           anyOk = true;
           if (result.ticketId) {
-            tickets.push({ outbox_id: row.id, expo_token: to, ticket_id: result.ticketId });
+            tickets.push({ outbox_id: row.id, expo_token: message.to, ticket_id: result.ticketId });
           }
         } else {
           if (result.transient) anyTransient = true;
-          if (result.tokenGone) gone.add(to);
+          if (result.tokenGone) gone.add(message.to);
         }
       });
-      (anyOk ? sentIds : anyTransient ? retryIds : failedIds).push(row.id);
-    }
+      // A row with no tokens has nothing to deliver and counts as failed.
+      (count > 0 && anyOk ? sentIds : count > 0 && anyTransient ? retryIds : failedIds).push(
+        row.id,
+      );
+    });
 
-    if (tickets.length > 0) await rpc('record_push_tickets', { p_rows: tickets });
+    // Finish the rows first: once Expo has accepted a push, nothing after this may leave the row
+    // `sending`, or it would be claimed again and the push sent twice.
     for (const [ids, status] of [
       [sentIds, 'sent'],
       [retryIds, 'retry'],
@@ -107,6 +112,15 @@ export async function runPushBatch(deps: PushBatchDeps): Promise<PushBatchReply>
     reply.sent = sentIds.length;
     reply.retried = retryIds.length;
     reply.failed = failedIds.length;
+
+    // Best effort: a lost ticket only means a missed receipt. Log a count, never tokens.
+    if (tickets.length > 0) {
+      try {
+        await rpc('record_push_tickets', { p_rows: tickets });
+      } catch {
+        console.error(`[push] could not record ${tickets.length} tickets`);
+      }
+    }
   }
 
   if (deps.receipts) {
@@ -122,8 +136,12 @@ export async function runPushBatch(deps: PushBatchDeps): Promise<PushBatchReply>
   }
 
   if (gone.size > 0) {
-    const forgotten = (await rpc('forget_push_tokens', { p_tokens: [...gone] })) as number;
-    reply.tokensForgotten = typeof forgotten === 'number' ? forgotten : gone.size;
+    try {
+      const forgotten = (await rpc('forget_push_tokens', { p_tokens: [...gone] })) as number;
+      reply.tokensForgotten = typeof forgotten === 'number' ? forgotten : gone.size;
+    } catch {
+      console.error(`[push] could not forget ${gone.size} tokens`);
+    }
   }
   return reply;
 }
