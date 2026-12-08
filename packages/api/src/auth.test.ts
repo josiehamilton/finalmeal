@@ -1,5 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
-import { checkAccountGone, checkSession, sendEmailCode, signOut, verifyEmailCode } from './auth';
+import {
+  checkAccountGone,
+  checkSession,
+  sendEmailCode,
+  signInWithIdToken,
+  signOut,
+  verifyEmailCode,
+} from './auth';
 import { ApiError } from './errors';
 import type { FinalMealClient } from './client';
 
@@ -219,5 +226,60 @@ describe('checkAccountGone', () => {
   it('says unknown when the call throws', async () => {
     const throws = fakeClient({ getUser: vi.fn().mockRejectedValue(new Error('offline')) });
     await expect(checkAccountGone(throws)).resolves.toBe('unknown');
+  });
+});
+
+describe('signInWithIdToken', () => {
+  it.each([
+    ['apple', 'raw-nonce'],
+    ['google', undefined],
+  ] as const)('passes the %s token and nonce through', async (provider, nonce) => {
+    const signInWithIdTokenFn = vi.fn().mockResolvedValue({ data: {}, error: null });
+    await signInWithIdToken(fakeClient({ signInWithIdToken: signInWithIdTokenFn }), {
+      provider,
+      token: 'id-token',
+      nonce,
+    });
+    expect(signInWithIdTokenFn).toHaveBeenCalledWith({
+      provider,
+      token: 'id-token',
+      ...(nonce ? { nonce } : {}),
+    });
+  });
+
+  it('maps an auth error to sign_in_failed', async () => {
+    const signInWithIdTokenFn = vi.fn().mockResolvedValue({
+      data: {},
+      error: { name: 'AuthApiError', message: 'bad token', code: 'validation_failed', status: 400 },
+    });
+    const call = signInWithIdToken(fakeClient({ signInWithIdToken: signInWithIdTokenFn }), {
+      provider: 'google',
+      token: 'x',
+    });
+    await expect(call).rejects.toBeInstanceOf(ApiError);
+    await expect(call).rejects.toMatchObject({ code: 'sign_in_failed' });
+  });
+
+  it('keeps a network failure as network, not sign_in_failed', async () => {
+    const signInWithIdTokenFn = vi.fn().mockResolvedValue({
+      data: {},
+      error: { name: 'AuthRetryableFetchError', message: 'fetch failed', status: 0 },
+    });
+    await expect(
+      signInWithIdToken(fakeClient({ signInWithIdToken: signInWithIdTokenFn }), {
+        provider: 'apple',
+        token: 'x',
+      }),
+    ).rejects.toMatchObject({ code: 'network' });
+  });
+
+  it('rejects a thrown error as sign_in_failed', async () => {
+    const signInWithIdTokenFn = vi.fn().mockRejectedValue(new Error('boom'));
+    await expect(
+      signInWithIdToken(fakeClient({ signInWithIdToken: signInWithIdTokenFn }), {
+        provider: 'apple',
+        token: 'x',
+      }),
+    ).rejects.toMatchObject({ code: 'sign_in_failed' });
   });
 });

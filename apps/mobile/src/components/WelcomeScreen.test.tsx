@@ -1,11 +1,46 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { ApiError } from '@finalmeal/api';
+import {
+  isAppleSignInAvailable,
+  isGoogleSignInAvailable,
+  signInWithApple,
+  signInWithGoogle,
+} from '../lib/social-sign-in';
+import { routeAfterSignIn } from '../lib/route-after-sign-in';
 import { WelcomeScreen } from './WelcomeScreen';
 
 const mockPush = jest.fn();
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
+const mockReplace = jest.fn();
+jest.mock('expo-router', () => ({
+  useRouter: () => ({ push: mockPush, replace: mockReplace }),
+}));
+const mockRefreshProfile = jest.fn();
+jest.mock('../providers/SessionProvider', () => ({
+  useSession: () => ({ refreshProfile: mockRefreshProfile }),
+}));
+jest.mock('../lib/supabase', () => ({ getSupabase: () => ({ fake: 'client' }) }));
+jest.mock('../lib/social-sign-in', () => ({
+  isAppleSignInAvailable: jest.fn(),
+  isGoogleSignInAvailable: jest.fn(),
+  signInWithApple: jest.fn(),
+  signInWithGoogle: jest.fn(),
+}));
+jest.mock('../lib/route-after-sign-in', () => ({ routeAfterSignIn: jest.fn() }));
+const mockAppleAvailable = jest.mocked(isAppleSignInAvailable);
+const mockGoogleAvailable = jest.mocked(isGoogleSignInAvailable);
+const mockApple = jest.mocked(signInWithApple);
+const mockGoogle = jest.mocked(signInWithGoogle);
+const mockRoute = jest.mocked(routeAfterSignIn);
+const COPY = 'That didn’t work. Try again, or use your email.';
 
 describe('WelcomeScreen', () => {
-  beforeEach(() => mockPush.mockClear());
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockAppleAvailable.mockResolvedValue(false);
+    mockGoogleAvailable.mockReturnValue(false);
+    mockRefreshProfile.mockResolvedValue(null);
+    mockRoute.mockReturnValue('/name');
+  });
 
   it('shows the wordmark, title, subtitle and map label', async () => {
     await render(<WelcomeScreen />);
@@ -45,5 +80,135 @@ describe('WelcomeScreen', () => {
   it('shows no Try again button without a notice', async () => {
     await render(<WelcomeScreen />);
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+  });
+
+  describe('Apple and Google', () => {
+    it('puts Apple, then Google, above Continue with email when both are available', async () => {
+      mockAppleAvailable.mockResolvedValue(true);
+      mockGoogleAvailable.mockReturnValue(true);
+      await render(<WelcomeScreen />);
+      const names = screen.getAllByRole('button').map((b) => b.props.accessibilityLabel);
+      expect(names).toEqual(['Continue with Apple', 'Continue with Google', 'Continue with email']);
+    });
+
+    it('hides Apple when it is not available (Android, or no entitlement)', async () => {
+      mockGoogleAvailable.mockReturnValue(true);
+      await render(<WelcomeScreen />);
+      expect(screen.queryByRole('button', { name: 'Continue with Apple' })).toBeNull();
+      expect(screen.getByRole('button', { name: 'Continue with Google' })).toBeOnTheScreen();
+    });
+
+    it('shows Apple alone when only Apple is available', async () => {
+      mockAppleAvailable.mockResolvedValue(true);
+      await render(<WelcomeScreen />);
+      expect(screen.getByRole('button', { name: 'Continue with Apple' })).toBeOnTheScreen();
+      expect(screen.queryByRole('button', { name: 'Continue with Google' })).toBeNull();
+    });
+
+    it('does nothing when the person cancels', async () => {
+      mockGoogleAvailable.mockReturnValue(true);
+      mockGoogle.mockResolvedValue('cancelled');
+      await render(<WelcomeScreen />);
+      await fireEvent.press(screen.getByRole('button', { name: 'Continue with Google' }));
+      expect(screen.queryByText(COPY)).toBeNull();
+      expect(mockReplace).not.toHaveBeenCalled();
+      expect(mockRefreshProfile).not.toHaveBeenCalled();
+      expect(screen.getByRole('button', { name: 'Continue with Google' })).toBeEnabled();
+    });
+
+    it('shows the friendly copy on an error, and lets them try again', async () => {
+      mockGoogleAvailable.mockReturnValue(true);
+      mockGoogle.mockRejectedValue(new ApiError('x', 'sign_in_failed'));
+      await render(<WelcomeScreen />);
+      await fireEvent.press(screen.getByRole('button', { name: 'Continue with Google' }));
+      expect(await screen.findByText(COPY)).toBeOnTheScreen();
+      expect(screen.getByRole('button', { name: 'Continue with Google' })).toBeEnabled();
+    });
+
+    it('shows the same copy for an unexpected error', async () => {
+      mockAppleAvailable.mockResolvedValue(true);
+      mockApple.mockRejectedValue(new Error('boom'));
+      await render(<WelcomeScreen />);
+      await fireEvent.press(await screen.findByRole('button', { name: 'Continue with Apple' }));
+      expect(await screen.findByText(COPY)).toBeOnTheScreen();
+    });
+
+    it('runs once on a double tap, and disables both buttons while waiting', async () => {
+      mockAppleAvailable.mockResolvedValue(true);
+      mockGoogleAvailable.mockReturnValue(true);
+      mockGoogle.mockImplementation(
+        () => new Promise((resolve) => setTimeout(() => resolve('cancelled'), 50)),
+      );
+      await render(<WelcomeScreen />);
+      const google = await screen.findByRole('button', { name: 'Continue with Google' });
+      await fireEvent.press(google);
+      await fireEvent.press(google);
+      expect(mockGoogle).toHaveBeenCalledTimes(1);
+      expect(screen.getByRole('button', { name: 'Continue with Apple' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Continue with Google' })).toBeDisabled();
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: 'Continue with Apple' })).toBeEnabled(),
+      );
+    });
+
+    it('after Google succeeds, refreshes the profile and routes as for an email sign-in', async () => {
+      mockGoogleAvailable.mockReturnValue(true);
+      mockGoogle.mockResolvedValue('signed-in');
+      const profile = { id: 'p' };
+      mockRefreshProfile.mockResolvedValue(profile);
+      mockRoute.mockReturnValue('/(app)/feed');
+      await render(<WelcomeScreen />);
+      await fireEvent.press(screen.getByRole('button', { name: 'Continue with Google' }));
+      await screen.findByRole('button', { name: 'Continue with Google' });
+      expect(mockRoute).toHaveBeenCalledWith(profile);
+      expect(mockReplace).toHaveBeenCalledWith('/(app)/feed');
+    });
+
+    it('sends a new person with a name from Apple to the name step with it filled in', async () => {
+      mockAppleAvailable.mockResolvedValue(true);
+      mockApple.mockResolvedValue({ givenName: 'Josie', familyName: 'Hamilton' });
+      await render(<WelcomeScreen />);
+      await fireEvent.press(await screen.findByRole('button', { name: 'Continue with Apple' }));
+      await screen.findByRole('button', { name: 'Continue with Apple' });
+      expect(mockReplace).toHaveBeenCalledWith('/name?first=Josie&last=Hamilton');
+    });
+
+    it('encodes the names it carries', async () => {
+      mockAppleAvailable.mockResolvedValue(true);
+      mockApple.mockResolvedValue({ givenName: 'Zoë & Co', familyName: null });
+      await render(<WelcomeScreen />);
+      await fireEvent.press(await screen.findByRole('button', { name: 'Continue with Apple' }));
+      await screen.findByRole('button', { name: 'Continue with Apple' });
+      expect(mockReplace).toHaveBeenCalledWith(`/name?first=${encodeURIComponent('Zoë & Co')}`);
+    });
+
+    it('goes to the plain name step when Apple gave no name', async () => {
+      mockAppleAvailable.mockResolvedValue(true);
+      mockApple.mockResolvedValue({ givenName: null, familyName: null });
+      await render(<WelcomeScreen />);
+      await fireEvent.press(await screen.findByRole('button', { name: 'Continue with Apple' }));
+      await screen.findByRole('button', { name: 'Continue with Apple' });
+      expect(mockReplace).toHaveBeenCalledWith('/name');
+    });
+
+    it('ignores Apple’s name for someone who already has a profile', async () => {
+      mockAppleAvailable.mockResolvedValue(true);
+      mockApple.mockResolvedValue({ givenName: 'Josie', familyName: 'Hamilton' });
+      mockRoute.mockReturnValue('/(app)/feed');
+      await render(<WelcomeScreen />);
+      await fireEvent.press(await screen.findByRole('button', { name: 'Continue with Apple' }));
+      await screen.findByRole('button', { name: 'Continue with Apple' });
+      expect(mockReplace).toHaveBeenCalledWith('/(app)/feed');
+    });
+
+    it('shows the friendly message when the profile cannot be read after signing in', async () => {
+      mockGoogleAvailable.mockReturnValue(true);
+      mockGoogle.mockResolvedValue('signed-in');
+      mockRefreshProfile.mockRejectedValue(new TypeError('Network request failed'));
+      await render(<WelcomeScreen />);
+      await fireEvent.press(screen.getByRole('button', { name: 'Continue with Google' }));
+      expect(await screen.findByText('Can’t reach the kitchen right now.')).toBeOnTheScreen();
+      expect(mockReplace).not.toHaveBeenCalled();
+    });
   });
 });

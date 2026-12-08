@@ -1,9 +1,20 @@
 import { useRouter } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path, Rect } from 'react-native-svg';
+import { ApiError, friendlyCode, friendlyMessage } from '@finalmeal/api';
 import { WORDMARK_TEXT, colors, typeScale } from '@finalmeal/ui-tokens';
 import { fontFamily } from '../lib/fonts';
+import { routeAfterSignIn } from '../lib/route-after-sign-in';
+import {
+  isAppleSignInAvailable,
+  isGoogleSignInAvailable,
+  signInWithApple,
+  signInWithGoogle,
+} from '../lib/social-sign-in';
+import { getSupabase } from '../lib/supabase';
+import { useSession } from '../providers/SessionProvider';
 import { PrimaryButton } from './PrimaryButton';
 import { SkullMark } from './SkullMark';
 import { WelcomeMap } from './WelcomeMap';
@@ -31,10 +42,76 @@ function MailIcon() {
   );
 }
 
-/** The canvas "Welcome" board, map version. Apple and Google sign-in arrive in Phase 8. */
+/** An outage keeps its own message; any other failure reads as the sign-in copy. */
+function signInMessage(e: unknown): string {
+  const code = friendlyCode(e);
+  return code === 'network' || code === 'timeout' || code === 'rate_limited'
+    ? friendlyMessage(e)
+    : friendlyMessage(new ApiError('Sign-in failed', 'sign_in_failed'));
+}
+
+/** The canvas "Welcome" board, map version, with Apple and Google when the build has them. */
 export function WelcomeScreen({ notice, onRetry, retrying = false }: WelcomeScreenProps) {
   const router = useRouter();
+  const { refreshProfile } = useSession();
   const toEmail = () => router.push('/email');
+  const [appleAvailable, setAppleAvailable] = useState(false);
+  const googleAvailable = isGoogleSignInAvailable();
+  const [signingIn, setSigningIn] = useState(false);
+  const [signInError, setSignInError] = useState<string | null>(null);
+  // A state update lands after a second tap could already have started a second sheet.
+  const running = useRef(false);
+
+  useEffect(() => {
+    let live = true;
+    void isAppleSignInAvailable().then((ok) => {
+      if (live) setAppleAvailable(ok);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  async function provider(run: () => Promise<{ first: string; last: string } | 'cancelled'>) {
+    if (running.current) return;
+    running.current = true;
+    setSigningIn(true);
+    setSignInError(null);
+    try {
+      const result = await run();
+      if (result === 'cancelled') return;
+      const profile = await refreshProfile();
+      const href = routeAfterSignIn(profile);
+      // A new person (no profile yet) starts at the name step, with Apple's name filled in.
+      if (href === '/name' && (result.first || result.last)) {
+        const params = [
+          result.first ? `first=${encodeURIComponent(result.first)}` : '',
+          result.last ? `last=${encodeURIComponent(result.last)}` : '',
+        ].filter(Boolean);
+        router.replace(`/name?${params.join('&')}`);
+      } else {
+        router.replace(href);
+      }
+    } catch (e) {
+      setSignInError(signInMessage(e));
+    } finally {
+      running.current = false;
+      setSigningIn(false);
+    }
+  }
+
+  const withApple = () =>
+    provider(async () => {
+      const result = await signInWithApple(getSupabase());
+      return result === 'cancelled'
+        ? result
+        : { first: result.givenName ?? '', last: result.familyName ?? '' };
+    });
+  const withGoogle = () =>
+    provider(async () => {
+      const result = await signInWithGoogle(getSupabase());
+      return result === 'cancelled' ? result : { first: '', last: '' };
+    });
 
   return (
     <View style={styles.screen}>
@@ -70,6 +147,27 @@ export function WelcomeScreen({ notice, onRetry, retrying = false }: WelcomeScre
           ) : null}
           {notice && onRetry ? (
             <PrimaryButton label="Try again" variant="ghost" busy={retrying} onPress={onRetry} />
+          ) : null}
+          {signInError ? (
+            <Text style={styles.notice} accessibilityRole="alert">
+              {signInError}
+            </Text>
+          ) : null}
+          {appleAvailable ? (
+            <PrimaryButton
+              label="Continue with Apple"
+              variant="light"
+              disabled={signingIn}
+              onPress={withApple}
+            />
+          ) : null}
+          {googleAvailable ? (
+            <PrimaryButton
+              label="Continue with Google"
+              variant="ghost"
+              disabled={signingIn}
+              onPress={withGoogle}
+            />
           ) : null}
           <PrimaryButton label="Continue with email" icon={<MailIcon />} onPress={toEmail} />
           <Pressable

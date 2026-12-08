@@ -53,7 +53,9 @@ describe('app config', () => {
   it('leaves out the Play Integrity project number unless PLAY_CLOUD_PROJECT_NUMBER is set', () => {
     expect(build().extra?.playCloudProjectNumber).toBeUndefined();
     expect(build({ PLAY_CLOUD_PROJECT_NUMBER: '' }).extra?.playCloudProjectNumber).toBeUndefined();
-    expect(build({ PLAY_CLOUD_PROJECT_NUMBER: '123456' }).extra?.playCloudProjectNumber).toBe('123456');
+    expect(build({ PLAY_CLOUD_PROJECT_NUMBER: '123456' }).extra?.playCloudProjectNumber).toBe(
+      '123456',
+    );
   });
 
   it('sets the production App Attest environment on preview and production builds only', () => {
@@ -113,6 +115,45 @@ describe('app config', () => {
     it('does not check development builds', () => {
       expect(() => build({ EXPO_PUBLIC_SUPABASE_URL: 'http://127.0.0.1:54321' })).not.toThrow();
       expect(() => build({ APP_VARIANT: 'development' })).not.toThrow();
+    });
+  });
+});
+
+describe('sign in with Apple and Google', () => {
+  it('turns on the Sign in with Apple capability and adds its plugin', () => {
+    const c = build();
+    expect(c.ios?.usesAppleSignIn).toBe(true);
+    expect(c.plugins).toContain('expo-apple-authentication');
+  });
+
+  it('leaves the Google plugin and ids out until they are set', () => {
+    const c = build();
+    expect(c.plugins?.some((p) => Array.isArray(p) && String(p[0]).includes('google-signin'))).toBe(
+      false,
+    );
+    expect(c.extra).not.toHaveProperty('google');
+  });
+
+  it('adds the Google plugin with its iOS URL scheme only when that is set', () => {
+    const scheme = 'com.googleusercontent.apps.test';
+    const plugin = build({ GOOGLE_IOS_URL_SCHEME: scheme }).plugins?.find(
+      (p) => Array.isArray(p) && p[0] === '@react-native-google-signin/google-signin',
+    );
+    expect(plugin).toEqual(['@react-native-google-signin/google-signin', { iosUrlScheme: scheme }]);
+  });
+
+  it('passes the Google client ids to the app, leaving out any that are unset', () => {
+    expect(
+      build({ GOOGLE_WEB_CLIENT_ID: 'web', GOOGLE_IOS_CLIENT_ID: 'ios' }).extra?.google,
+    ).toEqual({ webClientId: 'web', iosClientId: 'ios' });
+    expect(build({ GOOGLE_WEB_CLIENT_ID: 'web' }).extra?.google).toEqual({ webClientId: 'web' });
+  });
+
+  it('keeps the production App Attest entitlement alongside', () => {
+    const c = build({ APP_VARIANT: 'production', EXPO_PUBLIC_SUPABASE_URL: PROD_URL });
+    expect(c.ios?.usesAppleSignIn).toBe(true);
+    expect(c.ios?.entitlements).toEqual({
+      'com.apple.developer.devicecheck.appattest-environment': 'production',
     });
   });
 });

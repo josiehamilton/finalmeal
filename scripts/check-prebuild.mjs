@@ -50,6 +50,12 @@ export function checkNative(dir) {
     'iOS: associated domain missing',
   );
 
+  assert.match(
+    read(entitlements),
+    /com\.apple\.developer\.applesignin/,
+    'iOS: Sign in with Apple entitlement missing',
+  );
+
   const plist = read(requireFile(join(dir, 'ios'), (n) => n === 'Info.plist', 'Info.plist'));
   const pbx = read(
     requireFile(join(dir, 'ios'), (n) => n === 'project.pbxproj', 'project.pbxproj'),
@@ -59,6 +65,15 @@ export function checkNative(dir) {
       pbx.includes(`PRODUCT_BUNDLE_IDENTIFIER = ${EXPECTED.bundle};`),
     'iOS: bundle identifier missing',
   );
+
+  // Google sign-in's reversed client id is registered as a URL scheme only when it is configured.
+  const googleScheme = process.env.GOOGLE_IOS_URL_SCHEME;
+  if (googleScheme) {
+    assert.ok(
+      plist.includes(`<string>${googleScheme}</string>`),
+      'iOS: Google sign-in URL scheme missing from Info.plist',
+    );
+  }
 
   const manifest = read(join(dir, 'android/app/src/main/AndroidManifest.xml'));
   // The verified link filter is one block: every part must be inside it.

@@ -41,6 +41,7 @@ export type FriendlyCode =
   | 'invalid_report'
   | 'export_limit'
   | 'reauth_required'
+  | 'sign_in_failed'
   | 'timeout'
   | 'network'
   | 'unknown';
@@ -84,6 +85,7 @@ const FRIENDLY_CODES: ReadonlySet<string> = new Set<FriendlyCode>([
   'invalid_report',
   'export_limit',
   'reauth_required',
+  'sign_in_failed',
   'timeout',
   'network',
   'unknown',

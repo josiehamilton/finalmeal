@@ -36,6 +36,7 @@ const COPY: Array<[string, string]> = [
   ['cannot_block_self', 'Something went wrong. Try again.'],
   ['export_limit', 'You’ve downloaded your data a few times today. Try again tomorrow.'],
   ['reauth_required', 'For your safety, enter a new code first.'],
+  ['sign_in_failed', 'That didn’t work. Try again, or use your email.'],
   ['invalid_push_token', 'Something went wrong. Try again.'],
   ['list_not_found', 'This list isn’t available.'],
   ['list_limit', 'You’ve made a lot of lists today. Try again tomorrow.'],

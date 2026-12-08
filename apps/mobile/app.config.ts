@@ -52,6 +52,13 @@ export function buildConfig(env: NodeJS.ProcessEnv): ExpoConfig {
   }
   const projectId = env.EAS_PROJECT_ID;
   const playCloudProjectNumber = env.PLAY_CLOUD_PROJECT_NUMBER;
+  // Google sign-in stays off until its client ids are set (Part B); the iOS URL scheme is the
+  // reversed iOS client id and is only known once Josie creates it.
+  const googleIosUrlScheme = env.GOOGLE_IOS_URL_SCHEME;
+  const google = {
+    ...(env.GOOGLE_WEB_CLIENT_ID ? { webClientId: env.GOOGLE_WEB_CLIENT_ID } : {}),
+    ...(env.GOOGLE_IOS_CLIENT_ID ? { iosClientId: env.GOOGLE_IOS_CLIENT_ID } : {}),
+  };
   return {
     name: 'Final Meal',
     slug: 'finalmeal',
@@ -64,6 +71,8 @@ export function buildConfig(env: NodeJS.ProcessEnv): ExpoConfig {
     ios: {
       supportsTablet: false,
       bundleIdentifier: APP_IDS.iosBundleId,
+      // Sign in with Apple (the entitlement; its plugin is below).
+      usesAppleSignIn: true,
       associatedDomains: [`applinks:${LINK_DOMAIN}`],
       // Preview and production builds use Apple's production App Attest servers (development
       // builds keep the default, the sandbox).
@@ -96,6 +105,15 @@ export function buildConfig(env: NodeJS.ProcessEnv): ExpoConfig {
       'expo-font',
       'expo-secure-store',
       '@maplibre/maplibre-react-native',
+      'expo-apple-authentication',
+      ...(googleIosUrlScheme
+        ? [
+            [
+              '@react-native-google-signin/google-signin',
+              { iosUrlScheme: googleIosUrlScheme },
+            ] as [string, { iosUrlScheme: string }],
+          ]
+        : []),
       ['expo-notifications', { color: colors.ember, defaultChannel: 'default' }],
       [
         'expo-image-picker',
@@ -129,6 +147,7 @@ export function buildConfig(env: NodeJS.ProcessEnv): ExpoConfig {
     extra: {
       ...(projectId ? { eas: { projectId } } : {}),
       appVariant,
+      ...(Object.keys(google).length > 0 ? { google } : {}),
       // Google Play Integrity needs the Google Cloud project number; unset means no real Android check.
       ...(playCloudProjectNumber ? { playCloudProjectNumber } : {}),
     },

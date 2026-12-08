@@ -32,6 +32,39 @@ export async function verifyEmailCode(
   throwIfError(error);
 }
 
+/** What a provider's native sheet hands back. `nonce` is the raw nonce (Apple hashes it first). */
+export interface IdTokenInput {
+  provider: 'apple' | 'google';
+  token: string;
+  nonce?: string;
+}
+
+/**
+ * Signs in (or up) with an ID token from Apple's or Google's native sheet. Any auth failure is
+ * `sign_in_failed`; an outage or rate limit keeps its own code. Never logs or echoes the token.
+ */
+export async function signInWithIdToken(
+  client: FinalMealClient,
+  input: IdTokenInput,
+): Promise<void> {
+  let error: Parameters<typeof throwIfError>[0];
+  try {
+    ({ error } = await client.auth.signInWithIdToken({
+      provider: input.provider,
+      token: input.token,
+      ...(input.nonce ? { nonce: input.nonce } : {}),
+    }));
+  } catch {
+    throw new ApiError('Sign-in failed', 'sign_in_failed');
+  }
+  try {
+    throwIfError(error);
+  } catch (e) {
+    if (e instanceof ApiError && ['network', 'timeout', 'rate_limited'].includes(e.code)) throw e;
+    throw new ApiError('Sign-in failed', 'sign_in_failed');
+  }
+}
+
 /** Signs out everywhere by default, or on this device only (works without the network). */
 export async function signOut(
   client: FinalMealClient,

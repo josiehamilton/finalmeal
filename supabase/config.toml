@@ -336,8 +336,14 @@ max_frequency = "5s"
 # Use an external OAuth provider. The full list of providers are: `apple`, `azure`, `bitbucket`,
 # `discord`, `facebook`, `github`, `gitlab`, `google`, `keycloak`, `linkedin_oidc`, `notion`, `twitch`,
 # `twitter`, `x`, `slack`, `spotify`, `workos`, `zoom`.
+# Final Meal signs in with Apple and Google through native ID tokens (`signInWithIdToken`), so the
+# tokens' audience must be listed in `client_id`. Both stay disabled on the local stack (no real
+# accounts); Phase 8 Part B enables them on the hosted project, with the real ids and secrets kept in
+# environment variables or Supabase secrets, never committed.
 [auth.external.apple]
 enabled = false
+# Part B: the app's bundle id, `app.finalmeal` (native iOS sign-in), and the Services ID if the web
+# also signs in with Apple (comma separated).
 client_id = ""
 # DO NOT commit your OAuth provider secret to git. Use environment variable substitution instead:
 secret = "env(SUPABASE_AUTH_EXTERNAL_APPLE_SECRET)"
@@ -346,9 +352,23 @@ redirect_uri = ""
 # Overrides the default auth provider URL. Used to support self-hosted gitlab, single-tenant Azure,
 # or any other third-party OIDC providers.
 url = ""
-# If enabled, the nonce check will be skipped. Required for local sign in with Google auth.
+# The app sends a nonce (Apple gets its SHA-256, Supabase the raw value), so keep the check on.
 skip_nonce_check = false
-# If enabled, it will allow the user to successfully authenticate when the provider does not return an email address.
+# Apple can hide a person's email behind a relay address, and still gets an account.
+email_optional = false
+
+[auth.external.google]
+enabled = false
+# Part B: the Google *web* client id, then the iOS and Android client ids, comma separated (the
+# native sheet's ID token is issued for the web client id when `webClientId` is passed).
+client_id = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID)"
+# DO NOT commit your OAuth provider secret to git. Use environment variable substitution instead:
+secret = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)"
+redirect_uri = ""
+url = ""
+# The Google native SDK does not send a nonce Supabase can check, so the check is skipped for
+# Google only (the token's signature, audience and expiry are still verified).
+skip_nonce_check = true
 email_optional = false
 
 # Allow Solana wallet holders to sign in to your project via the Sign in with Solana (SIWS, EIP-4361) standard.

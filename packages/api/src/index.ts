@@ -5,7 +5,15 @@ export { ApiError, throwIfError } from './errors';
 export type { ExistingPick } from './errors';
 export type { FriendlyCode } from './errors';
 export { friendlyCode, friendlyMessage } from './friendly';
-export { checkAccountGone, checkSession, sendEmailCode, signOut, verifyEmailCode } from './auth';
+export {
+  checkAccountGone,
+  checkSession,
+  sendEmailCode,
+  signInWithIdToken,
+  signOut,
+  verifyEmailCode,
+} from './auth';
+export type { IdTokenInput } from './auth';
 export {
   createMyProfile,
   finishOnboarding,

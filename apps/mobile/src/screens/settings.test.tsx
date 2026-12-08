@@ -19,8 +19,14 @@ jest.mock('@finalmeal/api', () => ({
 jest.mock('../lib/push', () => ({ unregisterPushOnSignOut: jest.fn() }));
 jest.mock('../lib/supabase', () => ({ getSupabase: () => ({ fake: 'client' }) }));
 let mockProfile = makeProfile();
+let mockProvider: string | undefined = 'email';
 jest.mock('../providers/SessionProvider', () => ({
-  useSession: () => ({ session: {}, profile: mockProfile, loading: false, error: null }),
+  useSession: () => ({
+    session: { user: { app_metadata: { provider: mockProvider } } },
+    profile: mockProfile,
+    loading: false,
+    error: null,
+  }),
 }));
 const mockSignOut = jest.mocked(signOut);
 const mockUnregisterPush = jest.mocked(unregisterPushOnSignOut);
@@ -35,6 +41,7 @@ describe('Settings', () => {
     jest.clearAllMocks();
     jest.restoreAllMocks();
     mockProfile = makeProfile();
+    mockProvider = 'email';
     mockSignOut.mockResolvedValue(undefined);
     mockUnregisterPush.mockResolvedValue(undefined);
   });
@@ -51,6 +58,19 @@ describe('Settings', () => {
     for (const hidden of ['Remove ads', 'Help & feedback', 'Terms of Service', 'Privacy Policy']) {
       expect(screen.queryByText(hidden)).toBeNull();
     }
+  });
+
+  it.each([
+    ['email', 'Email'],
+    ['apple', 'Apple'],
+    ['google', 'Google'],
+    ['github', 'Email'],
+    [undefined, 'Email'],
+  ])('shows the sign-in method for provider %s as %s', async (provider, shown) => {
+    mockProvider = provider;
+    await render(<Settings />);
+    expect(screen.getByText(shown)).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: /Sign-in method/ })).toBeNull();
   });
 
   it('shows the version in the footer', async () => {

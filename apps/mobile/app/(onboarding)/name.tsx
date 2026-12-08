@@ -1,4 +1,4 @@
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { BackHandler } from 'react-native';
 import { signOut } from '@finalmeal/api';
@@ -7,11 +7,15 @@ import { OnboardingScreen } from '../../src/components/OnboardingScreen';
 import { TextField } from '../../src/components/TextField';
 import { getSupabase } from '../../src/lib/supabase';
 
-/** Step 3. The name travels to step 4 in the route; the profile is created there. */
+/**
+ * Step 3. The name travels to step 4 in the route; the profile is created there. After Sign in with
+ * Apple, the names Apple shared arrive as `first` and `last` and fill the fields (editable).
+ */
 export default function NameStep() {
   const router = useRouter();
-  const [first, setFirst] = useState('');
-  const [last, setLast] = useState('');
+  const params = useLocalSearchParams<{ first?: string; last?: string }>();
+  const [first, setFirst] = useState(typeof params.first === 'string' ? params.first : '');
+  const [last, setLast] = useState(typeof params.last === 'string' ? params.last : '');
 
   // A double "return" must not push the next step twice. Cleared when this screen is shown again.
   const leaving = useRef(false);

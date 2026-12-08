@@ -32,6 +32,7 @@ const COPY = {
   report_target_unavailable: 'That isn’t available any more.',
   export_limit: 'You’ve downloaded your data a few times today. Try again tomorrow.',
   reauth_required: 'For your safety, enter a new code first.',
+  sign_in_failed: 'That didn’t work. Try again, or use your email.',
   network: 'Can’t reach the kitchen right now.',
   unknown: 'Something went wrong. Try again.',
 } as const;

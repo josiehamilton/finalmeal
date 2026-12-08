@@ -10,9 +10,10 @@ const mockRouter = {
   dismissTo: jest.fn(),
   canGoBack: jest.fn(),
 };
+let mockParams: Record<string, string> = {};
 jest.mock('expo-router', () => ({
   useRouter: () => mockRouter,
-  useLocalSearchParams: () => ({}),
+  useLocalSearchParams: () => mockParams,
   useFocusEffect: (cb: () => void) =>
     jest.requireActual<typeof import('react')>('react').useEffect(cb, [cb]),
 }));
@@ -28,6 +29,7 @@ const cta = () => screen.getByRole('button', { name: 'Continue' });
 describe('Name step', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockParams = {};
     mockRouter.canGoBack.mockReturnValue(false);
     mockSignOut.mockResolvedValue(undefined);
   });
@@ -36,6 +38,23 @@ describe('Name step', () => {
     await render(<Name />);
     expect(screen.getByText('What should we call you?')).toBeOnTheScreen();
     expect(screen.getByText('This shows on your profile and on every pick.')).toBeOnTheScreen();
+  });
+
+  it('starts empty without a name from Apple', async () => {
+    await render(<Name />);
+    expect(screen.getByLabelText('First name').props.value).toBe('');
+    expect(screen.getByLabelText('Last name').props.value).toBe('');
+  });
+
+  it('starts with the name Apple gave, and lets it be edited', async () => {
+    mockParams = { first: 'Josie', last: 'Hamilton' };
+    await render(<Name />);
+    expect(screen.getByLabelText('First name').props.value).toBe('Josie');
+    expect(screen.getByLabelText('Last name').props.value).toBe('Hamilton');
+    expect(cta()).toBeEnabled();
+    await fireEvent.changeText(screen.getByLabelText('Last name'), 'H');
+    await fireEvent.press(cta());
+    expect(mockRouter.push).toHaveBeenCalledWith('/username?name=Josie%20H');
   });
 
   it('keeps Continue disabled while the first name is empty', async () => {

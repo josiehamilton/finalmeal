@@ -23,7 +23,9 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 export default function Settings() {
   const router = useRouter();
-  const { profile } = useSession();
+  const { profile, session } = useSession();
+  const provider = session?.user?.app_metadata?.provider;
+  const signInMethod = provider === 'apple' ? 'Apple' : provider === 'google' ? 'Google' : 'Email';
   const [error, setError] = useState<string | null>(null);
   const version = Constants.expoConfig?.version;
 
@@ -56,7 +58,7 @@ export default function Settings() {
             label="Edit profile"
             onPress={() => router.push('/settings/edit-profile')}
           />
-          <SettingsRow icon="mail" label="Sign-in method" value="Email" />
+          <SettingsRow icon="mail" label="Sign-in method" value={signInMethod} />
         </Section>
         <Section title="Preferences">
           <SettingsRow
