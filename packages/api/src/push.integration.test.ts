@@ -20,6 +20,9 @@ interface DispatchReply {
   claimed: number;
   sent: number;
   failed: number;
+  retried: number;
+  receiptsChecked: number;
+  tokensForgotten: number;
   sender: string;
 }
 
@@ -67,6 +70,8 @@ describe('push-dispatch (local Supabase)', () => {
     expect(firstBody.claimed).toBeGreaterThanOrEqual(1);
     expect(firstBody.sent).toBeGreaterThanOrEqual(1);
     expect(firstBody.failed).toBe(0);
+    expect(firstBody.retried).toBe(0);
+    expect(firstBody.tokensForgotten).toBe(0);
 
     const second = await dispatch(serviceRoleKey());
     expect(second.status).toBe(200);

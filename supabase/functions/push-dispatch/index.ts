@@ -1,18 +1,10 @@
 // push-dispatch: delivers queued pushes (public.push_outbox). Called with the service-role key
-// by a schedule or `pnpm push:dispatch` (Phase 8 sets up the schedule). Phase 4 sends through
-// the `log` sender; see _shared/push-sender.ts. Talks to the database through PostgREST with
-// plain fetch, so it has no imports from the network.
-import { senderFromEnv } from '../_shared/push-sender.ts';
+// by a schedule or `pnpm push:dispatch`. The batch logic is in _shared/push-batch.ts and the
+// senders (log, noop, expo) in _shared/push-sender.ts. Talks to the database through PostgREST
+// with plain fetch, so it has no imports from the network.
+import { runPushBatch } from '../_shared/push-batch.ts';
+import { expoReceipts, senderFromEnv } from '../_shared/push-sender.ts';
 import { isServiceRequest } from '../_shared/service-auth.ts';
-import type { PushMessage } from '../_shared/push-sender.ts';
-
-interface OutboxRow {
-  id: string;
-  user_id: string;
-  title: string;
-  body: string;
-  data: Record<string, unknown>;
-}
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -42,55 +34,26 @@ Deno.serve(async (request) => {
   };
 
   try {
-    const sender = senderFromEnv(Deno.env.get('PUSH_SENDER'));
-    const rows: OutboxRow[] = await rpc('claim_push_batch', { p_limit: 100 });
-    if (rows.length === 0) return json({ claimed: 0, sent: 0, failed: 0, sender: sender.name });
-
-    const userIds = [...new Set(rows.map((row) => row.user_id))];
-    const tokenResponse = await fetch(
-      `${url}/rest/v1/push_tokens?select=user_id,expo_token&user_id=in.(${userIds.join(',')})`,
-      { headers },
-    );
-    if (!tokenResponse.ok) throw new Error(`push_tokens failed: ${tokenResponse.status}`);
-    const tokens: { user_id: string; expo_token: string }[] = await tokenResponse.json();
-
-    // One message per token. A row is sent unless the sender failed every one of its tokens; a
-    // row whose person has since lost every token has nothing to deliver and counts as failed.
-    const sentIds: string[] = [];
-    const failedIds: string[] = [];
-    for (const row of rows) {
-      const messages: PushMessage[] = tokens
-        .filter((token) => token.user_id === row.user_id)
-        .map((token) => ({
-          to: token.expo_token,
-          title: row.title,
-          body: row.body,
-          data: row.data,
-        }));
-      if (messages.length === 0) {
-        failedIds.push(row.id);
-        continue;
-      }
-      const result = await sender.send(messages);
-      (result.failed >= messages.length ? failedIds : sentIds).push(row.id);
-    }
-
-    if (sentIds.length > 0) {
-      await rpc('finish_push_batch', { p_ids: sentIds, p_status: 'sent', p_sender: sender.name });
-    }
-    if (failedIds.length > 0) {
-      await rpc('finish_push_batch', {
-        p_ids: failedIds,
-        p_status: 'failed',
-        p_sender: sender.name,
-      });
-    }
-    return json({
-      claimed: rows.length,
-      sent: sentIds.length,
-      failed: failedIds.length,
-      sender: sender.name,
+    const accessToken = Deno.env.get('EXPO_ACCESS_TOKEN') || undefined;
+    const sender = senderFromEnv({
+      PUSH_SENDER: Deno.env.get('PUSH_SENDER'),
+      EXPO_ACCESS_TOKEN: accessToken,
     });
+    const reply = await runPushBatch({
+      rpc,
+      sender,
+      receipts: sender.name === 'expo' ? expoReceipts({ fetch, accessToken }) : undefined,
+      // Task 3 swaps this read for a SQL function.
+      tokensFor: async (userIds) => {
+        const response = await fetch(
+          `${url}/rest/v1/push_tokens?select=user_id,expo_token&user_id=in.(${userIds.join(',')})`,
+          { headers },
+        );
+        if (!response.ok) throw new Error(`push_tokens failed: ${response.status}`);
+        return (await response.json()) as { user_id: string; expo_token: string }[];
+      },
+    });
+    return json(reply);
   } catch (error) {
     console.error('push-dispatch failed', error);
     return json({ error: 'dispatch_failed' }, 500);

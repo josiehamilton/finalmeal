@@ -1,0 +1,140 @@
+// Tests for supabase/functions/_shared/push-batch.ts with a fake database and sender.
+// Run with: node --test scripts/*.test.mjs
+import assert from 'node:assert/strict';
+import { dirname, join, resolve } from 'node:path';
+import { describe, test } from 'node:test';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const { runPushBatch } = await import(
+  pathToFileURL(join(root, 'supabase/functions/_shared/push-batch.ts')).href
+);
+
+const row = (n) => ({
+  id: `row-${n}`,
+  user_id: `user-${n}`,
+  title: 'Final Meal',
+  body: `b${n}`,
+  data: {},
+});
+
+function setup({ rows, tokens = {}, results, receipts = [], receiptAnswers = {} }) {
+  const calls = [];
+  const rpc = async (name, args) => {
+    calls.push({ name, args });
+    if (name === 'claim_push_batch') return rows;
+    if (name === 'claim_push_receipts') return receipts;
+    if (name === 'forget_push_tokens') return args.p_tokens.length;
+    return null;
+  };
+  const sender = {
+    name: 'fake',
+    send: async (messages) =>
+      messages.map((m) => results[m.to] ?? { ok: true, ticketId: `tk-${m.to}` }),
+  };
+  const deps = {
+    rpc,
+    sender,
+    receipts: { check: async () => receiptAnswers },
+    tokensFor: async (userIds) =>
+      userIds.flatMap((u) => (tokens[u] ?? []).map((t) => ({ user_id: u, expo_token: t }))),
+  };
+  return { deps, calls };
+}
+const finishes = (calls) =>
+  Object.fromEntries(
+    calls.filter((c) => c.name === 'finish_push_batch').map((c) => [c.args.p_status, c.args.p_ids]),
+  );
+
+describe('runPushBatch', () => {
+  test('one ok and one gone token: row sent, one ticket recorded, one token forgotten', async () => {
+    const { deps, calls } = setup({
+      rows: [row(1)],
+      tokens: { 'user-1': ['A', 'B'] },
+      results: { B: { ok: false, transient: false, tokenGone: true } },
+    });
+    const reply = await runPushBatch(deps);
+    assert.deepEqual(finishes(calls), { sent: ['row-1'] });
+    const rec = calls.filter((c) => c.name === 'record_push_tickets');
+    assert.equal(rec.length, 1);
+    assert.deepEqual(rec[0].args.p_rows, [
+      { outbox_id: 'row-1', expo_token: 'A', ticket_id: 'tk-A' },
+    ]);
+    assert.deepEqual(calls.find((c) => c.name === 'forget_push_tokens').args.p_tokens, ['B']);
+    assert.deepEqual(reply, {
+      claimed: 1,
+      sent: 1,
+      failed: 0,
+      retried: 0,
+      receiptsChecked: 0,
+      tokensForgotten: 1,
+      sender: 'fake',
+    });
+  });
+
+  test('all transient: row goes to retry', async () => {
+    const t = { ok: false, transient: true, tokenGone: false };
+    const { deps, calls } = setup({
+      rows: [row(1)],
+      tokens: { 'user-1': ['A', 'B'] },
+      results: { A: t, B: t },
+    });
+    const reply = await runPushBatch(deps);
+    assert.deepEqual(finishes(calls), { retry: ['row-1'] });
+    assert.equal(reply.retried, 1);
+    assert.equal(reply.sent, 0);
+  });
+
+  test('transient plus permanent failure is retry; permanent only is failed', async () => {
+    const { deps, calls } = setup({
+      rows: [row(1), row(2)],
+      tokens: { 'user-1': ['A', 'B'], 'user-2': ['C'] },
+      results: {
+        A: { ok: false, transient: true, tokenGone: false },
+        B: { ok: false, transient: false, tokenGone: false },
+        C: { ok: false, transient: false, tokenGone: false },
+      },
+    });
+    await runPushBatch(deps);
+    assert.deepEqual(finishes(calls), { retry: ['row-1'], failed: ['row-2'] });
+  });
+
+  test('a row with no tokens is failed', async () => {
+    const { deps, calls } = setup({ rows: [row(1)] });
+    const reply = await runPushBatch(deps);
+    assert.deepEqual(finishes(calls), { failed: ['row-1'] });
+    assert.equal(reply.failed, 1);
+  });
+
+  test('nothing claimed still checks receipts', async () => {
+    const { deps, calls } = setup({
+      rows: [],
+      receipts: [
+        { ticket_id: 't1', expo_token: 'X' },
+        { ticket_id: 't2', expo_token: 'Y' },
+      ],
+      receiptAnswers: { t1: 'gone', t2: 'ok' },
+    });
+    const reply = await runPushBatch(deps);
+    assert.deepEqual(calls.find((c) => c.name === 'forget_push_tokens').args.p_tokens, ['X']);
+    assert.equal(reply.claimed, 0);
+    assert.equal(reply.receiptsChecked, 2);
+    assert.equal(reply.tokensForgotten, 1);
+  });
+
+  test('tokens are forgotten once even if both a ticket and a receipt say gone', async () => {
+    const { deps, calls } = setup({
+      rows: [row(1)],
+      tokens: { 'user-1': ['A', 'B'] },
+      results: { A: { ok: false, transient: false, tokenGone: true } },
+      receipts: [{ ticket_id: 't9', expo_token: 'A' }],
+      receiptAnswers: { t9: 'gone' },
+    });
+    const reply = await runPushBatch(deps);
+    const forgotten = calls
+      .filter((c) => c.name === 'forget_push_tokens')
+      .flatMap((c) => c.args.p_tokens);
+    assert.deepEqual(forgotten, ['A']);
+    assert.equal(reply.tokensForgotten, 1);
+  });
+});

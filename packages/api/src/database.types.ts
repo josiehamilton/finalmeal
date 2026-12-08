@@ -833,6 +833,42 @@ export type Database = {
           },
         ];
       };
+      push_tickets: {
+        Row: {
+          checked_at: string | null;
+          created_at: string;
+          expo_token: string;
+          id: string;
+          outbox_id: string;
+          ticket_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          checked_at?: string | null;
+          created_at?: string;
+          expo_token: string;
+          id?: string;
+          outbox_id: string;
+          ticket_id: string;
+        };
+        Update: {
+          checked_at?: string | null;
+          created_at?: string;
+          expo_token?: string;
+          id?: string;
+          outbox_id?: string;
+          ticket_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'push_tickets_outbox_id_fkey';
+            columns: ['outbox_id'];
+            isOneToOne: false;
+            referencedRelation: 'push_outbox';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       push_tokens: {
         Row: {
           created_at: string;
@@ -1470,6 +1506,13 @@ export type Database = {
           isSetofReturn: true;
         };
       };
+      claim_push_receipts: {
+        Args: { p_limit?: number };
+        Returns: {
+          expo_token: string;
+          ticket_id: string;
+        }[];
+      };
       count_missing_places: {
         Args: { p_release: string; p_xmax: number; p_xmin: number; p_ymax: number; p_ymin: number };
         Returns: {
@@ -1688,6 +1731,7 @@ export type Database = {
           tier: Database['public']['Enums']['pick_tier'];
         }[];
       };
+      forget_push_tokens: { Args: { p_tokens: string[] }; Returns: number };
       get_blocked_accounts: {
         Args: Record<PropertyKey, never>;
         Returns: {
@@ -2185,6 +2229,7 @@ export type Database = {
         Args: { p_platform: string; p_result: string; p_user_id: string };
         Returns: string;
       };
+      record_push_tickets: { Args: { p_rows: Json }; Returns: undefined };
       refresh_trust_levels: { Args: Record<PropertyKey, never>; Returns: number };
       register_push_token: { Args: { p_platform: string; p_token: string }; Returns: undefined };
       remove_pick: { Args: { p_pick_id: string }; Returns: undefined };

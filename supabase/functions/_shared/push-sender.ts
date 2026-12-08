@@ -1,6 +1,6 @@
 // Push senders for the push-dispatch Edge Function. No Deno APIs in this file, so it can be
-// imported and tested anywhere. Phase 4 delivers through `log`; the Expo sender arrives in
-// Phase 8 (needs Josie's Expo and Apple accounts).
+// imported and tested anywhere. `log` and `noop` deliver nothing; `expo` sends through Expo's push
+// service and `expoReceipts` reads Expo's receipts later. Tokens are never logged in full.
 
 export interface PushMessage {
   to: string;
@@ -9,19 +9,30 @@ export interface PushMessage {
   data: Record<string, unknown>;
 }
 
+export type SendResult =
+  { ok: true; ticketId: string | null } | { ok: false; transient: boolean; tokenGone: boolean };
+
 export interface PushSender {
   name: string;
-  send(messages: PushMessage[]): Promise<{ ok: number; failed: number }>;
+  /** One result per message, in the same order and length. */
+  send(messages: PushMessage[]): Promise<SendResult[]>;
 }
 
-/** Writes one line per message to the function's log and reports every message as sent. */
+const EXPO_SEND_URL = 'https://exp.host/--/api/v2/push/send';
+const EXPO_RECEIPTS_URL = 'https://exp.host/--/api/v2/push/getReceipts';
+const SEND_CHUNK = 100;
+const RECEIPT_CHUNK = 1000;
+
+const TRANSIENT: SendResult = { ok: false, transient: true, tokenGone: false };
+
+/** Writes one line per message to the function's log (last 6 token characters only). */
 export const logSender: PushSender = {
   name: 'log',
   async send(messages) {
     for (const message of messages) {
-      console.log(`[push:log] ${message.to} ${message.title}: ${message.body}`);
+      console.log(`[push:log] …${message.to.slice(-6)} ${message.title}: ${message.body}`);
     }
-    return { ok: messages.length, failed: 0 };
+    return messages.map(() => ({ ok: true, ticketId: null }));
   },
 };
 
@@ -29,23 +40,139 @@ export const logSender: PushSender = {
 export const noopSender: PushSender = {
   name: 'noop',
   async send(messages) {
-    return { ok: messages.length, failed: 0 };
+    return messages.map(() => ({ ok: true, ticketId: null }));
   },
 };
 
-let warnedAboutExpo = false;
+interface ExpoDeps {
+  fetch: typeof fetch;
+  accessToken?: string;
+}
+
+const expoHeaders = (accessToken?: string): Record<string, string> => ({
+  Accept: 'application/json',
+  'Content-Type': 'application/json',
+  ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+});
+
+const chunks = <T>(items: T[], size: number): T[][] => {
+  const out: T[][] = [];
+  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
+  return out;
+};
+
+interface ExpoStatus {
+  status?: string;
+  id?: string;
+  details?: { error?: string };
+}
+
+/** Sends through Expo's push service in chunks of 100. Never logs tokens. */
+export function expoSender(deps: ExpoDeps): PushSender {
+  return {
+    name: 'expo',
+    async send(messages) {
+      const results: SendResult[] = [];
+      for (const chunk of chunks(messages, SEND_CHUNK)) {
+        results.push(...(await sendChunk(chunk)));
+      }
+      return results;
+    },
+  };
+
+  async function sendChunk(chunk: PushMessage[]): Promise<SendResult[]> {
+    try {
+      const response = await deps.fetch(EXPO_SEND_URL, {
+        method: 'POST',
+        headers: expoHeaders(deps.accessToken),
+        body: JSON.stringify(
+          chunk.map((m) => ({
+            to: m.to,
+            title: m.title,
+            body: m.body,
+            data: m.data,
+            sound: 'default',
+            channelId: 'default',
+          })),
+        ),
+      });
+      if (response.status === 429 || response.status >= 500) {
+        return chunk.map(() => TRANSIENT);
+      }
+      if (!response.ok) {
+        console.error(`[push:expo] send refused: ${response.status}`);
+        return chunk.map(() => ({ ok: false, transient: false, tokenGone: false }));
+      }
+      const body = (await response.json()) as { data?: ExpoStatus[] };
+      const data = body.data;
+      if (!Array.isArray(data) || data.length !== chunk.length) {
+        console.error('[push:expo] unexpected send reply');
+        return chunk.map(() => TRANSIENT);
+      }
+      return data.map((item): SendResult => {
+        if (item.status === 'ok') return { ok: true, ticketId: item.id ?? null };
+        return {
+          ok: false,
+          transient: false,
+          tokenGone: item.details?.error === 'DeviceNotRegistered',
+        };
+      });
+    } catch {
+      return chunk.map(() => TRANSIENT);
+    }
+  }
+}
+
+export interface PushReceipts {
+  check(ticketIds: string[]): Promise<Record<string, 'ok' | 'gone' | 'error'>>;
+}
+
+/** Reads Expo's receipts in chunks of 1000. A ticket with no receipt yet is not returned. */
+export function expoReceipts(deps: ExpoDeps): PushReceipts {
+  return {
+    async check(ticketIds) {
+      const out: Record<string, 'ok' | 'gone' | 'error'> = {};
+      for (const ids of chunks(ticketIds, RECEIPT_CHUNK)) {
+        try {
+          const response = await deps.fetch(EXPO_RECEIPTS_URL, {
+            method: 'POST',
+            headers: expoHeaders(deps.accessToken),
+            body: JSON.stringify({ ids }),
+          });
+          if (!response.ok) continue;
+          const body = (await response.json()) as { data?: Record<string, ExpoStatus> };
+          for (const [id, receipt] of Object.entries(body.data ?? {})) {
+            if (receipt.status === 'ok') out[id] = 'ok';
+            else out[id] = receipt.details?.error === 'DeviceNotRegistered' ? 'gone' : 'error';
+          }
+        } catch {
+          // These tickets have no answer this time; they were claimed, so they are not retried.
+        }
+      }
+      return out;
+    },
+  };
+}
+
+let warnedAboutUnknown = false;
 
 /**
- * Picks a sender from the PUSH_SENDER secret: `log` (also the default), `noop`. `expo` and any
- * unknown value fall back to `log`, with a one-time warning.
+ * Picks a sender from the PUSH_SENDER secret: `log` (also the default), `noop`, `expo` (with the
+ * optional EXPO_ACCESS_TOKEN). Unknown values fall back to `log`, with a one-time warning.
  */
-export function senderFromEnv(value: string | undefined): PushSender {
-  const name = (value ?? '').trim().toLowerCase();
+export function senderFromEnv(
+  env: { PUSH_SENDER?: string; EXPO_ACCESS_TOKEN?: string },
+  fetchImpl: typeof fetch = fetch,
+): PushSender {
+  const name = (env.PUSH_SENDER ?? '').trim().toLowerCase();
   if (name === 'noop') return noopSender;
   if (name === '' || name === 'log') return logSender;
-  if (!warnedAboutExpo) {
-    warnedAboutExpo = true;
-    console.warn('Expo sender arrives in Phase 8; using log');
+  if (name === 'expo') {
+    return expoSender({ fetch: fetchImpl, accessToken: env.EXPO_ACCESS_TOKEN || undefined });
+  }
+  if (!warnedAboutUnknown) {
+    warnedAboutUnknown = true;
+    console.warn('Unknown PUSH_SENDER; using log');
   }
   return logSender;
 }
