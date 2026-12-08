@@ -50,6 +50,12 @@ describe('app config', () => {
     expect(build({ EAS_PROJECT_ID: 'proj-1' }).extra?.eas).toEqual({ projectId: 'proj-1' });
   });
 
+  it('leaves out the Play Integrity project number unless PLAY_CLOUD_PROJECT_NUMBER is set', () => {
+    expect(build().extra?.playCloudProjectNumber).toBeUndefined();
+    expect(build({ PLAY_CLOUD_PROJECT_NUMBER: '' }).extra?.playCloudProjectNumber).toBeUndefined();
+    expect(build({ PLAY_CLOUD_PROJECT_NUMBER: '123456' }).extra?.playCloudProjectNumber).toBe('123456');
+  });
+
   it('defaults the variant to development', () => {
     expect(build().extra?.appVariant).toBe('development');
     expect(

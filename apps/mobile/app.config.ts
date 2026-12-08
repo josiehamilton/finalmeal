@@ -51,6 +51,7 @@ export function buildConfig(env: NodeJS.ProcessEnv): ExpoConfig {
     throw new Error(PRODUCTION_URL_MESSAGE);
   }
   const projectId = env.EAS_PROJECT_ID;
+  const playCloudProjectNumber = env.PLAY_CLOUD_PROJECT_NUMBER;
   return {
     name: 'Final Meal',
     slug: 'finalmeal',
@@ -122,6 +123,8 @@ export function buildConfig(env: NodeJS.ProcessEnv): ExpoConfig {
     extra: {
       ...(projectId ? { eas: { projectId } } : {}),
       appVariant,
+      // Google Play Integrity needs the Google Cloud project number; unset means no real Android check.
+      ...(playCloudProjectNumber ? { playCloudProjectNumber } : {}),
     },
   };
 }
