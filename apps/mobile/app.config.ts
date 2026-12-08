@@ -55,6 +55,10 @@ export function buildConfig(env: NodeJS.ProcessEnv): ExpoConfig {
   // Google sign-in stays off until its client ids are set (Part B); the iOS URL scheme is the
   // reversed iOS client id and is only known once Josie creates it.
   const googleIosUrlScheme = env.GOOGLE_IOS_URL_SCHEME;
+  if (env.GOOGLE_IOS_CLIENT_ID && !googleIosUrlScheme) {
+    // Without its URL scheme the Google SDK raises an exception and crashes on iPhone.
+    throw new Error('GOOGLE_IOS_URL_SCHEME is required when GOOGLE_IOS_CLIENT_ID is set.');
+  }
   const google = {
     ...(env.GOOGLE_WEB_CLIENT_ID ? { webClientId: env.GOOGLE_WEB_CLIENT_ID } : {}),
     ...(env.GOOGLE_IOS_CLIENT_ID ? { iosClientId: env.GOOGLE_IOS_CLIENT_ID } : {}),
@@ -77,7 +81,9 @@ export function buildConfig(env: NodeJS.ProcessEnv): ExpoConfig {
       // Preview and production builds use Apple's production App Attest servers (development
       // builds keep the default, the sandbox).
       ...(appVariant !== 'development'
-        ? { entitlements: { 'com.apple.developer.devicecheck.appattest-environment': 'production' } }
+        ? {
+            entitlements: { 'com.apple.developer.devicecheck.appattest-environment': 'production' },
+          }
         : {}),
       infoPlist: {
         NSCameraUsageDescription: CAMERA_USAGE,
@@ -108,10 +114,10 @@ export function buildConfig(env: NodeJS.ProcessEnv): ExpoConfig {
       'expo-apple-authentication',
       ...(googleIosUrlScheme
         ? [
-            [
-              '@react-native-google-signin/google-signin',
-              { iosUrlScheme: googleIosUrlScheme },
-            ] as [string, { iosUrlScheme: string }],
+            ['@react-native-google-signin/google-signin', { iosUrlScheme: googleIosUrlScheme }] as [
+              string,
+              { iosUrlScheme: string },
+            ],
           ]
         : []),
       ['expo-notifications', { color: colors.ember, defaultChannel: 'default' }],

@@ -144,7 +144,11 @@ describe('sign in with Apple and Google', () => {
 
   it('passes the Google client ids to the app, leaving out any that are unset', () => {
     expect(
-      build({ GOOGLE_WEB_CLIENT_ID: 'web', GOOGLE_IOS_CLIENT_ID: 'ios' }).extra?.google,
+      build({
+        GOOGLE_WEB_CLIENT_ID: 'web',
+        GOOGLE_IOS_CLIENT_ID: 'ios',
+        GOOGLE_IOS_URL_SCHEME: 'com.googleusercontent.apps.x',
+      }).extra?.google,
     ).toEqual({ webClientId: 'web', iosClientId: 'ios' });
     expect(build({ GOOGLE_WEB_CLIENT_ID: 'web' }).extra?.google).toEqual({ webClientId: 'web' });
   });
@@ -155,5 +159,27 @@ describe('sign in with Apple and Google', () => {
     expect(c.ios?.entitlements).toEqual({
       'com.apple.developer.devicecheck.appattest-environment': 'production',
     });
+  });
+});
+
+describe('Google sign-in on iPhone', () => {
+  it('refuses a build with the iOS client id but no URL scheme (the SDK would crash)', () => {
+    expect(() => build({ GOOGLE_IOS_CLIENT_ID: 'ios-id' })).toThrow(
+      'GOOGLE_IOS_URL_SCHEME is required when GOOGLE_IOS_CLIENT_ID is set.',
+    );
+    try {
+      build({ GOOGLE_IOS_CLIENT_ID: 'ios-secret-id' });
+    } catch (e) {
+      expect((e as Error).message).not.toContain('ios-secret-id');
+    }
+  });
+
+  it('accepts both together', () => {
+    expect(() =>
+      build({
+        GOOGLE_IOS_CLIENT_ID: 'ios-id',
+        GOOGLE_IOS_URL_SCHEME: 'com.googleusercontent.apps.x',
+      }),
+    ).not.toThrow();
   });
 });

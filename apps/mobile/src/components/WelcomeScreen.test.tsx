@@ -201,6 +201,21 @@ describe('WelcomeScreen', () => {
       expect(mockReplace).toHaveBeenCalledWith('/(app)/feed');
     });
 
+    it('retries only the profile read after it failed, keeping Apple’s name', async () => {
+      mockAppleAvailable.mockResolvedValue(true);
+      mockApple.mockResolvedValue({ givenName: 'Josie', familyName: 'Hamilton' });
+      mockRefreshProfile.mockRejectedValueOnce(new TypeError('Network request failed'));
+      await render(<WelcomeScreen />);
+      await fireEvent.press(await screen.findByRole('button', { name: 'Continue with Apple' }));
+      expect(await screen.findByText('Can’t reach the kitchen right now.')).toBeOnTheScreen();
+      await fireEvent.press(screen.getByRole('button', { name: 'Continue with Apple' }));
+      await waitFor(() =>
+        expect(mockReplace).toHaveBeenCalledWith('/name?first=Josie&last=Hamilton'),
+      );
+      expect(mockApple).toHaveBeenCalledTimes(1);
+      expect(mockRefreshProfile).toHaveBeenCalledTimes(2);
+    });
+
     it('shows the friendly message when the profile cannot be read after signing in', async () => {
       mockGoogleAvailable.mockReturnValue(true);
       mockGoogle.mockResolvedValue('signed-in');

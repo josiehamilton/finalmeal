@@ -61,6 +61,9 @@ export function WelcomeScreen({ notice, onRetry, retrying = false }: WelcomeScre
   const [signInError, setSignInError] = useState<string | null>(null);
   // A state update lands after a second tap could already have started a second sheet.
   const running = useRef(false);
+  // Once Supabase has signed the person in, a failed profile read is retried without asking Apple
+  // or Google again (Apple only shares the name the first time).
+  const signedIn = useRef<{ first: string; last: string } | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -78,9 +81,11 @@ export function WelcomeScreen({ notice, onRetry, retrying = false }: WelcomeScre
     setSigningIn(true);
     setSignInError(null);
     try {
-      const result = await run();
+      const result = signedIn.current ?? (await run());
       if (result === 'cancelled') return;
+      signedIn.current = result;
       const profile = await refreshProfile();
+      signedIn.current = null;
       const href = routeAfterSignIn(profile);
       // A new person (no profile yet) starts at the name step, with Apple's name filled in.
       if (href === '/name' && (result.first || result.last)) {

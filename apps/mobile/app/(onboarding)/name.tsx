@@ -6,6 +6,7 @@ import { DISPLAY_NAME_MAX } from '@finalmeal/core';
 import { OnboardingScreen } from '../../src/components/OnboardingScreen';
 import { TextField } from '../../src/components/TextField';
 import { getSupabase } from '../../src/lib/supabase';
+import { useSession } from '../../src/providers/SessionProvider';
 
 /**
  * Step 3. The name travels to step 4 in the route; the profile is created there. After Sign in with
@@ -13,6 +14,8 @@ import { getSupabase } from '../../src/lib/supabase';
  */
 export default function NameStep() {
   const router = useRouter();
+  const { session } = useSession();
+  const viaProvider = ['apple', 'google'].includes(String(session?.user?.app_metadata?.provider));
   const params = useLocalSearchParams<{ first?: string; last?: string }>();
   const [first, setFirst] = useState(typeof params.first === 'string' ? params.first : '');
   const [last, setLast] = useState(typeof params.last === 'string' ? params.last : '');
@@ -42,14 +45,16 @@ export default function NameStep() {
   // second one (its Back would then lead to a stale copy). Resumed after a relaunch there is
   // nothing behind, so Email replaces this screen (and its own Back goes to Welcome).
   const goBack = useCallback(async () => {
-    if (router.canGoBack()) router.dismissTo('/email');
+    // After Apple or Google there was no Email step: start over at Welcome.
+    if (viaProvider) router.replace('/welcome');
+    else if (router.canGoBack()) router.dismissTo('/email');
     else router.replace('/email');
     try {
       await signOut(getSupabase(), 'local');
     } catch (e) {
       console.warn(e);
     }
-  }, [router]);
+  }, [router, viaProvider]);
 
   useFocusEffect(
     useCallback(() => {

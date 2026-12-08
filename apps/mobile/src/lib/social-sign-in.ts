@@ -78,26 +78,39 @@ export async function signInWithApple(client: FinalMealClient): Promise<AppleNam
 
 let googleConfigured = false;
 
-/** Google's sheet, then Supabase. Cancelling is 'cancelled' and never touches Supabase. */
+/** Test only: forgets that the Google SDK was configured. */
+export function resetGoogleConfiguredForTests(): void {
+  googleConfigured = false;
+}
+
+/**
+ * Google's sheet, then Supabase. Cancelling is 'cancelled' and never touches Supabase. The app only
+ * uses the ID token, so the Google SDK's own session is always ended afterwards; otherwise on a
+ * shared phone the next person could be signed in as the previous one with no account chooser.
+ */
 export async function signInWithGoogle(
   client: FinalMealClient,
 ): Promise<'signed-in' | 'cancelled'> {
   if (!isGoogleSignInAvailable()) throw failed();
-  let idToken: string | null;
   try {
-    if (!googleConfigured) {
-      const { webClientId, iosClientId } = googleConfig();
-      GoogleSignin.configure({ webClientId, iosClientId });
-      googleConfigured = true;
+    let idToken: string | null;
+    try {
+      if (!googleConfigured) {
+        const { webClientId, iosClientId } = googleConfig();
+        GoogleSignin.configure({ webClientId, iosClientId });
+        googleConfigured = true;
+      }
+      if (Platform.OS === 'android') await GoogleSignin.hasPlayServices();
+      const response = await GoogleSignin.signIn();
+      if (response.type === 'cancelled') return 'cancelled';
+      idToken = response.data.idToken;
+    } catch {
+      throw failed();
     }
-    if (Platform.OS === 'android') await GoogleSignin.hasPlayServices();
-    const response = await GoogleSignin.signIn();
-    if (response.type === 'cancelled') return 'cancelled';
-    idToken = response.data.idToken;
-  } catch {
-    throw failed();
+    if (!idToken) throw failed();
+    await signInWithIdToken(client, { provider: 'google', token: idToken });
+    return 'signed-in';
+  } finally {
+    await GoogleSignin.signOut().catch(() => {});
   }
-  if (!idToken) throw failed();
-  await signInWithIdToken(client, { provider: 'google', token: idToken });
-  return 'signed-in';
 }

@@ -354,13 +354,14 @@ redirect_uri = ""
 url = ""
 # The app sends a nonce (Apple gets its SHA-256, Supabase the raw value), so keep the check on.
 skip_nonce_check = false
-# Apple can hide a person's email behind a relay address, and still gets an account.
+# Apple's "hide my email" gives a relay address, which is still an email, so an email is always
+# present and `false` is right.
 email_optional = false
 
 [auth.external.google]
 enabled = false
-# Part B: the Google *web* client id, then the iOS and Android client ids, comma separated (the
-# native sheet's ID token is issued for the web client id when `webClientId` is passed).
+# Part B: the Google web client id, then the iOS and Android client ids, comma separated. On iPhone
+# the token's audience is the iOS client id, so the list must cover all of them.
 client_id = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID)"
 # DO NOT commit your OAuth provider secret to git. Use environment variable substitution instead:
 secret = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)"

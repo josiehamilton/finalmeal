@@ -22,6 +22,10 @@ jest.mock('@finalmeal/api', () => ({
   signOut: jest.fn(),
 }));
 jest.mock('../lib/supabase', () => ({ getSupabase: () => ({ fake: 'client' }) }));
+let mockProvider: string | undefined = 'email';
+jest.mock('../providers/SessionProvider', () => ({
+  useSession: () => ({ session: { user: { app_metadata: { provider: mockProvider } } } }),
+}));
 const mockSignOut = jest.mocked(signOut);
 
 const cta = () => screen.getByRole('button', { name: 'Continue' });
@@ -30,6 +34,7 @@ describe('Name step', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockParams = {};
+    mockProvider = 'email';
     mockRouter.canGoBack.mockReturnValue(false);
     mockSignOut.mockResolvedValue(undefined);
   });
@@ -153,4 +158,17 @@ describe('Name step', () => {
     expect(mockSignOut).toHaveBeenCalledWith({ fake: 'client' }, 'local');
     add.mockRestore();
   });
+
+  it.each(['apple', 'google'])(
+    'goes back to Welcome, not Email, after a %s sign-up',
+    async (provider) => {
+      mockProvider = provider;
+      mockRouter.canGoBack.mockReturnValue(true);
+      await render(<Name />);
+      await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+      expect(mockRouter.replace).toHaveBeenCalledWith('/welcome');
+      expect(mockRouter.dismissTo).not.toHaveBeenCalled();
+      expect(mockSignOut).toHaveBeenCalledWith({ fake: 'client' }, 'local');
+    },
+  );
 });

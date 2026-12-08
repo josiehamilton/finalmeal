@@ -5,6 +5,7 @@ import { GoogleSignin } from '@react-native-google-signin/google-signin';
 import { signInWithIdToken } from '@finalmeal/api';
 import {
   isAppleSignInAvailable,
+  resetGoogleConfiguredForTests,
   isGoogleSignInAvailable,
   signInWithApple,
   signInWithGoogle,
@@ -36,6 +37,8 @@ describe('social sign-in', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockExtra = undefined;
+    resetGoogleConfiguredForTests();
+    google.signOut.mockResolvedValue(null);
     setPlatform('ios');
     mockSignIn.mockResolvedValue(undefined);
   });
@@ -157,6 +160,29 @@ describe('social sign-in', () => {
       google.signIn.mockResolvedValue({ type: 'cancelled', data: null } as never);
       await expect(signInWithGoogle(client)).resolves.toBe('cancelled');
       expect(mockSignIn).not.toHaveBeenCalled();
+      expect(google.signOut).toHaveBeenCalledTimes(1);
+    });
+
+    it('ends the Google session after a successful sign-in, so the chooser shows next time', async () => {
+      google.signIn.mockResolvedValue({ type: 'success', data: { idToken: 't' } } as never);
+      await signInWithGoogle(client);
+      expect(google.signOut).toHaveBeenCalledTimes(1);
+      expect(google.signOut.mock.invocationCallOrder[0]).toBeGreaterThan(
+        mockSignIn.mock.invocationCallOrder[0]!,
+      );
+    });
+
+    it('ends the Google session when the token exchange fails', async () => {
+      google.signIn.mockResolvedValue({ type: 'success', data: { idToken: 't' } } as never);
+      mockSignIn.mockRejectedValue(new Error('nope'));
+      await expect(signInWithGoogle(client)).rejects.toThrow('nope');
+      expect(google.signOut).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not fail the sign-in when ending the Google session fails', async () => {
+      google.signIn.mockResolvedValue({ type: 'success', data: { idToken: 't' } } as never);
+      google.signOut.mockRejectedValue(new Error('x'));
+      await expect(signInWithGoogle(client)).resolves.toBe('signed-in');
     });
 
     it('fails with sign_in_failed without a token or when the sheet throws', async () => {

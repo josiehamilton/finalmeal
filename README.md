@@ -228,6 +228,18 @@ Not yet run on a device: the Phase 7 build was checked by the unit, database, AP
 
 Take a screenshot of every step and tell Claude about anything that looks wrong.
 
+### Device checklist (Phase 8, Apple and Google sign-in, pending an idle Mac / Part B)
+
+Needs a development build with the Apple and Google accounts from Part B (the providers enabled on the hosted project and the Google client ids and URL scheme set at build time).
+
+1. iPhone: Welcome shows `Continue with Apple` above `Continue with email`. Apple sheet, a first sign-in: the name step arrives with the first and last name filled in; a later sign-in (same Apple ID) starts the name step blank.
+2. Cancelling the Apple sheet does nothing and shows no error.
+3. Google: `Continue with Google` opens the chooser; after signing in, a new person lands on the name step, a returning person where they left off.
+4. Settings, Account, `Sign-in method` reads `Apple`, `Google` or `Email` to match.
+5. Log out, then `Continue with Google` again: the account chooser appears again (it does not sign straight back into the previous account). Do this on Android too.
+6. On the name step after a provider sign-up, Back returns to Welcome, not the email step.
+
+
 ## Everyday commands
 
 | Command | What it does |
