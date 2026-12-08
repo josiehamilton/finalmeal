@@ -1,6 +1,6 @@
 # Phase 8: Tester-ready Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. **Model rule (Josie):** Sonnet 5.5 subagents implement; Opus 5.5 plans and reviews. Without the plugin, follow `CLAUDE.md` "How we build". **This plan waits for Josie's approval of it and its Decisions.** Keep the ledger in `.superpowers/sdd/2026-12-08-phase-8-launch/progress.md`.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. **Model rule (Josie):** Sonnet 5.5 subagents implement; Opus 5.5 plans and reviews. Without the plugin, follow `CLAUDE.md` "How we build". **Approved by Josie on 2026-12-08 with every Decision at its default.** Keep the ledger in `.superpowers/sdd/2026-12-08-phase-8-launch/progress.md`.
 
 **Goal:** Final Meal runs in the cloud and installs on real phones. That means:
 - a production backend, and the web pages at finalmeal.app
