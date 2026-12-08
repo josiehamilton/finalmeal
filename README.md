@@ -36,6 +36,7 @@ pnpm --filter @finalmeal/mobile exec expo run:android   # Pixel_10 emulator
 - The pending Phase 3 to 7 device checklists below run on development builds. List links open with `finalmeal://l/<slug>` (`xcrun simctl openurl booted ...`, or `adb shell am start -W -a android.intent.action.VIEW -d ... app.finalmeal`), not `exp://`.
 - Config checks that need no Mac: `node scripts/check-prebuild.mjs` (also the CI job `prebuild`) generates the native projects in a throwaway copy and checks the bundle ID, package, associated domain, link filter and that nothing asks for background location.
 - Before a production web deploy, set `APPLE_TEAM_ID` and `ANDROID_SHA256_CERT_FINGERPRINTS` (comma list) in the web build environment: the `/.well-known` files are generated at build time, so a build without them publishes placeholder IDs and phones will not open list links in the app.
+- `PLAY_CLOUD_PROJECT_NUMBER` (the Google Cloud project number for Play Integrity) is read at build time; until it is set, Android device checks send no token and are recorded as `unsupported`.
 - Push stays off until `EAS_PROJECT_ID` is set at build time; `APP_VARIANT=preview` or `production` builds refuse a local Supabase URL.
 
 ## Try the app

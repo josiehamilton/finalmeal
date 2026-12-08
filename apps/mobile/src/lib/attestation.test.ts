@@ -33,13 +33,8 @@ jest.mock('expo-constants', () => ({
 
 const mockAttest = jest.mocked(attestDevice);
 const mockChallenge = jest.mocked(getAttestationChallenge);
-const integrity = jest.mocked(AppIntegrity) as unknown as {
-  isSupported: boolean;
-  generateKeyAsync: jest.Mock;
-  attestKeyAsync: jest.Mock;
-  prepareIntegrityTokenProviderAsync: jest.Mock;
-  requestIntegrityCheckAsync: jest.Mock;
-};
+// The manual mock (__mocks__/@expo/app-integrity.ts) typed as the real API's jest.fn()s; `isSupported` is writable.
+const integrity = AppIntegrity as unknown as jest.Mocked<typeof AppIntegrity> & { isSupported: boolean };
 const secureStore = SecureStore as unknown as { __store: Map<string, string> };
 const client = { fake: 'client' } as unknown as FinalMealClient;
 const setOS = (os: string) => Object.defineProperty(Platform, 'OS', { value: os, configurable: true });
@@ -126,6 +121,36 @@ describe('attestOncePerLaunch', () => {
     });
   });
 
+  describe('once per launch', () => {
+    it('spends one challenge, one key and one check for repeated calls in the same launch', async () => {
+      attestOncePerLaunch(client, 'u1');
+      attestOncePerLaunch(client, 'u1');
+      await flush();
+      expect(mockChallenge).toHaveBeenCalledTimes(1);
+      expect(integrity.generateKeyAsync).toHaveBeenCalledTimes(1);
+      expect(mockAttest).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not retry within the launch after a failed result', async () => {
+      mockAttest.mockResolvedValue('failed');
+      attestOncePerLaunch(client, 'u1');
+      await flush();
+      attestOncePerLaunch(client, 'u1');
+      await flush();
+      expect(mockChallenge).toHaveBeenCalledTimes(1);
+      expect(mockAttest).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not retry within the launch after a challenge error', async () => {
+      mockChallenge.mockRejectedValue(new Error('attest_limit'));
+      attestOncePerLaunch(client, 'u1');
+      await flush();
+      attestOncePerLaunch(client, 'u1');
+      await flush();
+      expect(mockChallenge).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe('Android', () => {
     beforeEach(() => setOS('android'));
 
@@ -137,6 +162,26 @@ describe('attestOncePerLaunch', () => {
       expect(integrity.prepareIntegrityTokenProviderAsync).toHaveBeenCalledWith('123456');
       expect(integrity.requestIntegrityCheckAsync).toHaveBeenCalledWith('challenge-1');
       expect(mockAttest).toHaveBeenCalledWith(client, 'android', 'integrity-1', {
+        challenge: 'challenge-1',
+      });
+    });
+
+    it('prepares again after a relaunch', async () => {
+      mockConstants.expoConfig = { extra: { playCloudProjectNumber: '123456' } };
+      await run('u1');
+      relaunch();
+      await run('u2');
+      expect(integrity.prepareIntegrityTokenProviderAsync).toHaveBeenCalledTimes(2);
+    });
+
+    it('retries a failed prepare for the next person and sends a null token meanwhile', async () => {
+      mockConstants.expoConfig = { extra: { playCloudProjectNumber: '123456' } };
+      integrity.prepareIntegrityTokenProviderAsync.mockRejectedValueOnce(new Error('play down'));
+      await run('u1');
+      expect(mockAttest).toHaveBeenCalledWith(client, 'android', null, { challenge: 'challenge-1' });
+      await run('u2');
+      expect(integrity.prepareIntegrityTokenProviderAsync).toHaveBeenCalledTimes(2);
+      expect(mockAttest).toHaveBeenLastCalledWith(client, 'android', 'integrity-1', {
         challenge: 'challenge-1',
       });
     });
@@ -193,39 +238,44 @@ describe('attestOncePerLaunch', () => {
     expect(integrity.attestKeyAsync).not.toHaveBeenCalled();
   });
 
-  it('swallows a rejection from the server call (no unhandled rejection) and a synchronous throw', async () => {
+  it('swallows a rejection and a synchronous throw (no unhandled rejection)', async () => {
     const unhandled = jest.fn();
     process.on('unhandledRejection', unhandled);
     try {
       mockAttest.mockRejectedValueOnce(new Error('offline'));
       expect(() => attestOncePerLaunch(client, 'u1')).not.toThrow();
       await flush();
+      mockChallenge.mockImplementationOnce(() => {
+        throw new Error('boom');
+      });
+      expect(() => attestOncePerLaunch(client, 'u2')).not.toThrow();
+      await flush();
       expect(unhandled).not.toHaveBeenCalled();
     } finally {
       process.off('unhandledRejection', unhandled);
     }
-    mockChallenge.mockImplementationOnce(() => {
-      throw new Error('boom');
-    });
-    expect(() => attestOncePerLaunch(client, 'u2')).not.toThrow();
-    await flush();
   });
 
   it('acts as unsupported when the native module is missing (stale build)', async () => {
-    jest.isolateModules(() => {
+    await jest.isolateModulesAsync(async () => {
       jest.doMock('@expo/app-integrity', () => {
         throw new Error('Cannot find native module');
       });
+      try {
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        const fresh: typeof import('./attestation') = require('./attestation');
+        fresh.attestOncePerLaunch(client, 'u1');
+        await flush();
+        expect(mockAttest).toHaveBeenCalledWith(client, 'ios', null, { challenge: 'challenge-1' });
+      } finally {
+        // doMock outlives isolateModules: put the manual mock back for later tests.
+        jest.doMock('@expo/app-integrity', () => integrity);
+      }
     });
-    // Fresh copy of the module under test so it loads the throwing mock.
-    let fresh: typeof import('./attestation') | undefined;
-    jest.isolateModules(() => {
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
-      fresh = require('./attestation');
-    });
-    fresh!.attestOncePerLaunch(client, 'u1');
-    await flush();
-    expect(mockAttest).toHaveBeenCalledWith(client, 'ios', null, { challenge: 'challenge-1' });
-    jest.dontMock('@expo/app-integrity');
+  });
+
+  it('still uses the manual mock after the stale-build test', async () => {
+    await run('u1');
+    expect(integrity.generateKeyAsync).toHaveBeenCalledTimes(1);
   });
 });

@@ -56,6 +56,15 @@ describe('app config', () => {
     expect(build({ PLAY_CLOUD_PROJECT_NUMBER: '123456' }).extra?.playCloudProjectNumber).toBe('123456');
   });
 
+  it('sets the production App Attest environment on preview and production builds only', () => {
+    const key = 'com.apple.developer.devicecheck.appattest-environment';
+    expect(build().ios?.entitlements?.[key]).toBeUndefined();
+    for (const APP_VARIANT of ['preview', 'production']) {
+      const config = build({ APP_VARIANT, EXPO_PUBLIC_SUPABASE_URL: PROD_URL });
+      expect(config.ios?.entitlements?.[key]).toBe('production');
+    }
+  });
+
   it('defaults the variant to development', () => {
     expect(build().extra?.appVariant).toBe('development');
     expect(

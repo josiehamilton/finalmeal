@@ -65,6 +65,11 @@ export function buildConfig(env: NodeJS.ProcessEnv): ExpoConfig {
       supportsTablet: false,
       bundleIdentifier: APP_IDS.iosBundleId,
       associatedDomains: [`applinks:${LINK_DOMAIN}`],
+      // Preview and production builds use Apple's production App Attest servers (development
+      // builds keep the default, the sandbox).
+      ...(appVariant !== 'development'
+        ? { entitlements: { 'com.apple.developer.devicecheck.appattest-environment': 'production' } }
+        : {}),
       infoPlist: {
         NSCameraUsageDescription: CAMERA_USAGE,
         NSPhotoLibraryUsageDescription: PHOTOS_USAGE,
