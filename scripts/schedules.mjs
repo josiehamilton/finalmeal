@@ -73,7 +73,23 @@ function remoteSecrets(env) {
     throw new Error(
       '--remote on needs SCHEDULES_PROJECT_URL and SCHEDULES_SERVICE_KEY in the environment',
     );
-  return { url, key };
+  let parsed;
+  try {
+    parsed = new URL(url);
+  } catch {
+    parsed = null;
+  }
+  if (
+    !parsed ||
+    parsed.protocol !== 'https:' ||
+    parsed.pathname !== '/' ||
+    parsed.search ||
+    parsed.hash
+  )
+    throw new Error(
+      'SCHEDULES_PROJECT_URL must be a bare https address like https://<project-ref>.supabase.co',
+    );
+  return { url: parsed.origin, key };
 }
 
 async function putSecret(sql, existing, name, value, description) {
@@ -124,13 +140,29 @@ export async function run(sql, parsed, config = {}) {
         ) d on true
         where j.jobname in (${JOBS[0]}, ${JOBS[1]}, ${JOBS[2]})
         order by j.jobname, d.start_time desc`;
-      if (runs.length === 0) return console.log('No job runs yet.');
+      if (runs.length === 0) console.log('No job runs yet.');
+      else
+        console.table(
+          runs.map((r) => ({
+            job: r.jobname,
+            when: r.start_time.toISOString().slice(0, 19).replace('T', ' '),
+            status: r.status,
+            message: String(r.return_message ?? '').slice(0, 60),
+          })),
+        );
+      // A job only queues its request, so `succeeded` above says nothing about the Edge
+      // Function's answer: these are the answers (status code and error only, never the body).
+      const answers = await sql`
+        select created, status_code, timed_out, error_msg
+        from net._http_response order by created desc limit 5`;
+      console.log('Last 5 Edge Function answers (every recent one should be 200):');
+      if (answers.length === 0) return console.log('No answers yet.');
       console.table(
-        runs.map((r) => ({
-          job: r.jobname,
-          when: r.start_time.toISOString().slice(0, 19).replace('T', ' '),
-          status: r.status,
-          message: String(r.return_message ?? '').slice(0, 60),
+        answers.map((a) => ({
+          when: a.created.toISOString().slice(0, 19).replace('T', ' '),
+          code: a.status_code ?? '',
+          timed_out: a.timed_out,
+          error: String(a.error_msg ?? '').slice(0, 120),
         })),
       );
       return;

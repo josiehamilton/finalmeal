@@ -215,8 +215,17 @@ describe('runPushBatch', () => {
         throw new Error('expo down');
       },
     };
-    const reply = await runPushBatch(deps);
+    const logged = [];
+    const original = console.error;
+    console.error = (...a) => logged.push(a.join(' '));
+    let reply;
+    try {
+      reply = await runPushBatch(deps);
+    } finally {
+      console.error = original;
+    }
     assert.equal(reply.sent, 1);
     assert.deepEqual(calls.find((c) => c.name === 'forget_push_tokens').args.p_tokens, ['B']);
+    assert.ok(logged.some((l) => l.includes('could not check 1 receipts')));
   });
 });

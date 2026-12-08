@@ -123,3 +123,63 @@ test('status never prints a secret value', async () => {
   assert.match(out, /push-dispatch/);
   for (const c of sql.calls) assert.doesNotMatch(c.text, /decrypted_secret|\bsecret\b\s*,/);
 });
+
+test('status prints the last call results, never their content', async () => {
+  const sql = fakeSql((text) => {
+    if (text.includes('from vault.secrets'))
+      return [{ name: 'schedules_project_url' }, { name: 'schedules_service_key' }];
+    if (text.includes('net._http_response'))
+      return [
+        {
+          created: new Date('2026-12-08T10:00:00Z'),
+          status_code: 401,
+          timed_out: false,
+          error_msg: null,
+        },
+        {
+          created: new Date('2026-12-08T09:59:00Z'),
+          status_code: null,
+          timed_out: true,
+          error_msg: 'x'.repeat(300),
+        },
+      ];
+    return [];
+  });
+  const out = await capture(() => runCommand(sql, { command: 'status', args: [] }, {}));
+  assert.match(out, /401/);
+  assert.match(out, /timed_out|true/);
+  assert.doesNotMatch(out, /x{121}/);
+  const q = sql.calls.find((c) => c.text.includes('net._http_response'));
+  assert.ok(q);
+  assert.doesNotMatch(q.text.replace(/error_msg/g, ''), /content|headers/);
+});
+
+test('on never prints the key, even when a query fails', async () => {
+  const sql = fakeSql(() => []);
+  const out = await capture(() =>
+    runCommand(sql, { command: 'on', args: [] }, { url: 'http://kong:8000', key: 'KEY-123' }),
+  );
+  assert.doesNotMatch(out, /KEY-123/);
+  const failing = fakeSql((text) => {
+    if (text.includes('vault.create_secret')) throw new Error('permission denied');
+    return [];
+  });
+  await assert.rejects(
+    () =>
+      runCommand(failing, { command: 'on', args: [] }, { url: 'http://kong:8000', key: 'KEY-123' }),
+    (e) => !String(e.message).includes('KEY-123'),
+  );
+});
+
+test('--remote on refuses a project URL that is not a bare https origin', () => {
+  for (const url of ['http://abc.supabase.co', 'https://abc.supabase.co/rest/v1', 'nonsense']) {
+    const r = cli(['--remote', 'on'], {
+      DATABASE_URL: 'postgres://u:pw@db.example.com:5432/postgres',
+      SCHEDULES_PROJECT_URL: url,
+      SCHEDULES_SERVICE_KEY: 'KEY-SECRET-1',
+    });
+    assert.equal(r.status, 1, url);
+    assert.match(r.all, /SCHEDULES_PROJECT_URL/);
+    assert.doesNotMatch(r.all, /KEY-SECRET-1/);
+  }
+});

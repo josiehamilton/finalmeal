@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(38);
+select plan(42);
 
 -- Schedules and push hygiene (Phase 8, Task 3). Runs on the dev seed; rolls back.
 -- Josie ...0001 and Mike ...0002. The activities and outbox rows are inserted by hand.
@@ -11,6 +11,8 @@ select is((select schedule from cron.job where jobname = 'push-dispatch'), '* * 
 select is((select schedule from cron.job where jobname = 'geocode-places'), '*/5 * * * *', 'geocode-places runs every 5 minutes');
 select is((select schedule from cron.job where jobname = 'cleanup'), '17 3 * * *', 'cleanup runs at 03:17');
 select is((select command from cron.job where jobname = 'cleanup'), 'select public.run_cleanup()', 'cleanup calls run_cleanup');
+select is((select command from cron.job where jobname = 'push-dispatch'), $$select private.call_function('push-dispatch')$$, 'push-dispatch calls call_function');
+select is((select command from cron.job where jobname = 'geocode-places'), $$select private.call_function('geocode-places')$$, 'geocode-places calls call_function');
 select is((select count(*)::int from cron.job where jobname in ('push-dispatch', 'geocode-places', 'cleanup')), 3, 'each job exists once');
 
 -- ===== call_function =====
@@ -68,6 +70,15 @@ reset role;
 update public.push_outbox set not_before = now() - interval '1 second' where id = (select o1 from fx);
 set local role service_role;
 select is((select count(*)::int from public.claim_push_batch(100) where id = (select o1 from fx)), 1, 'it is claimed once the wait is over');
+
+-- attempt 1 waits 2 minutes
+reset role;
+update public.push_outbox set status = 'sending', attempts = 1, not_before = null where id = (select o2 from fx);
+set local role service_role;
+select public.finish_push_batch(array[(select o2 from fx)], 'retry', 'expo');
+select ok((select not_before between now() + interval '1 minute 50 seconds' and now() + interval '2 minutes 10 seconds'
+  from public.push_outbox where id = (select o2 from fx)), 'attempt 1 waits 2 minutes (2^1)');
+select is((select status from public.push_outbox where id = (select o2 from fx)), 'pending', 'and goes back to pending');
 
 -- ===== tokens of people with a live session =====
 reset role;
