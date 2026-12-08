@@ -168,3 +168,5 @@ Final fix wave re-review (opus): all items addressed except B1 script test (Impo
 Final fix wave round 2: dispatched (resume builder)
 Final fix wave round 2 DONE dbf0299 (scripts 119+1 skip, db:test 1848, api 313, integration 86; RED shown: run not exported; mutation checks on the catch and the function name) — controller-verified (R15): delete-account index.ts is wiring only, handler checks 405 → not_configured → 401 → …; scripts re-run 119 pass
 Phase 7 finished 2026-12-07: whole-branch review and its fix wave done, branch pushed. Waiting on Josie's OK to merge into main. Device checks pending an idle Mac.
+
+Merged into `main` 2026-12-08 (fast-forward 0c39fea..phase-7-trust-safety) on Josie's OK; all local checks and CI green.
