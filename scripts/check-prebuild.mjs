@@ -23,6 +23,12 @@ function read(path) {
   return readFileSync(path, 'utf8');
 }
 
+function requireFile(dir, predicate, what) {
+  const found = existsSync(dir) ? findFile(dir, predicate) : null;
+  assert.ok(found, `Expected ${what} under ${dir} after prebuild, found none`);
+  return found;
+}
+
 function findFile(dir, predicate) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const path = join(dir, entry.name);
@@ -44,8 +50,10 @@ export function checkNative(dir) {
     'iOS: associated domain missing',
   );
 
-  const plist = read(findFile(join(dir, 'ios'), (n) => n === 'Info.plist'));
-  const pbx = read(findFile(join(dir, 'ios'), (n) => n === 'project.pbxproj'));
+  const plist = read(requireFile(join(dir, 'ios'), (n) => n === 'Info.plist', 'Info.plist'));
+  const pbx = read(
+    requireFile(join(dir, 'ios'), (n) => n === 'project.pbxproj', 'project.pbxproj'),
+  );
   assert.ok(
     pbx.includes(`PRODUCT_BUNDLE_IDENTIFIER = "${EXPECTED.bundle}"`) ||
       pbx.includes(`PRODUCT_BUNDLE_IDENTIFIER = ${EXPECTED.bundle};`),
@@ -53,14 +61,25 @@ export function checkNative(dir) {
   );
 
   const manifest = read(join(dir, 'android/app/src/main/AndroidManifest.xml'));
-  assert.match(
-    manifest,
-    /android:autoVerify="true"/,
-    'Android: intent filter is not auto-verified',
+  // The verified link filter is one block: every part must be inside it.
+  const filters = [
+    ...manifest.matchAll(
+      /<intent-filter\b[^>]*android:autoVerify="true"[^>]*>[\s\S]*?<\/intent-filter>/g,
+    ),
+  ];
+  assert.equal(
+    filters.length,
+    1,
+    `Android: expected one auto-verified intent filter, found ${filters.length}`,
   );
-  assert.ok(manifest.includes(`android:host="${EXPECTED.host}"`), 'Android: link host missing');
-  assert.ok(manifest.includes('android:pathPrefix="/l/"'), 'Android: /l/ path prefix missing');
-  assert.ok(manifest.includes('android:scheme="https"'), 'Android: https scheme missing');
+  const filter = filters[0][0];
+  assert.ok(
+    filter.includes('android.intent.action.VIEW'),
+    'Android: link filter is not a VIEW action',
+  );
+  assert.ok(filter.includes('android:scheme="https"'), 'Android: link filter is not https');
+  assert.ok(filter.includes(`android:host="${EXPECTED.host}"`), 'Android: link host missing');
+  assert.ok(filter.includes('android:pathPrefix="/l/"'), 'Android: /l/ path prefix missing');
   const gradle = read(join(dir, 'android/app/build.gradle'));
   assert.ok(
     gradle.includes(`applicationId '${EXPECTED.pkg}'`) ||
@@ -74,7 +93,24 @@ export function checkNative(dir) {
   assert.ok(!/<string>location<\/string>/.test(plist), 'iOS: location background mode present');
 }
 
+/** Folders left behind by an earlier run that was killed. */
+function removeStaleCopies() {
+  const apps = join(root, 'apps');
+  for (const name of readdirSync(apps)) {
+    if (name.startsWith('.prebuild-check-'))
+      rmSync(join(apps, name), { recursive: true, force: true });
+  }
+}
+
 function run() {
+  removeStaleCopies();
+  const cleanUp = () => rmSync(copy, { recursive: true, force: true });
+  for (const signal of ['SIGINT', 'SIGTERM']) {
+    process.on(signal, () => {
+      cleanUp();
+      process.exit(1);
+    });
+  }
   try {
     cpSync(source, copy, {
       recursive: true,
@@ -97,11 +133,12 @@ function run() {
       ['prebuild', '--clean', '--no-install', '--platform', 'all'],
       { cwd: copy, env, stdio: 'inherit' },
     );
+    if (result.error) throw new Error(`Could not start expo prebuild: ${result.error.message}`);
     assert.equal(result.status, 0, `expo prebuild failed (exit ${result.status})`);
     checkNative(copy);
     console.log('Prebuild check passed.');
   } finally {
-    rmSync(copy, { recursive: true, force: true });
+    cleanUp();
   }
 }
 

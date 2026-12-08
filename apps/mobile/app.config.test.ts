@@ -57,6 +57,13 @@ describe('app config', () => {
     ).toBe('preview');
   });
 
+  it('refuses an unknown variant', () => {
+    expect(() => build({ APP_VARIANT: 'prod', EXPO_PUBLIC_SUPABASE_URL: PROD_URL })).toThrow(
+      'Unknown APP_VARIANT: prod',
+    );
+    expect(() => build({ APP_VARIANT: '' })).toThrow('Unknown APP_VARIANT: ');
+  });
+
   describe('production safety check', () => {
     const MESSAGE = 'Production builds need the production Supabase URL.';
     it.each(['preview', 'production'])('refuses local URLs in a %s build', (APP_VARIANT) => {
@@ -68,6 +75,14 @@ describe('app config', () => {
         'http://10.0.2.2:54321',
         'http://192.168.1.20:54321',
         'http://172.16.0.5:54321',
+        'http://[::1]:54321',
+        'http://0.0.0.0:54321',
+        'http://127.0.0.2:54321',
+        'http://localhost.:54321',
+        'http://mac.local:54321',
+        'http://host.docker.internal:54321',
+        'https://localhost',
+        'http://abc.supabase.co',
         'http://10.1.2.3:54321',
       ]) {
         expect(() => build({ APP_VARIANT, EXPO_PUBLIC_SUPABASE_URL: url })).toThrow(MESSAGE);

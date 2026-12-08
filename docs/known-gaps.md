@@ -17,6 +17,12 @@ Each item names the phase that closes it.
 - **Phase 8:** verify, on the first production deploy, that the remote `avatars` and `pick-photos` buckets really are created. `supabase config push` may not create buckets from `[storage.buckets.*]`; if it does not, run `supabase seed buckets --linked`.
 - **Phase 3:** `cities` has no `created_at` / `updated_at` columns (it is reference data written only by the import script), although spec section 4 says every table has them. Add them if a later phase needs to know when a city changed; otherwise note the exception in the spec.
 
+## Phase 8 Task 5 carry-forward: app links
+
+- **Android link filter is wider than iOS:** the verified filter uses `pathPrefix '/l/'`, so `/l/<slug>/preview` (the preview image) can also open the app on Android, while the Apple file keeps it on the web. Narrow it if that shows up in practice.
+- **`?view=map` is dropped on a tapped list link:** the pending-link and deep-link routes use `usePathname()`, which has no query, so the phone opens the list view.
+- **`.well-known` values are fixed at web build time:** the routes are `force-static`, so `APPLE_TEAM_ID` and `ANDROID_SHA256_CERT_FINGERPRINTS` must be set in the production web build (see the README, "Development builds on the Mac") or the placeholders are published.
+
 ## Phase 3 carry-forward: places
 
 - **Closed (2026-12-05):** the real Metro Vancouver extract is generated from Overture Maps (no account or token), not Foursquare. Regenerate it with `pnpm db:import-places -- --bbox vancouver` (see "Places" in `docs/ops/supabase.md`).

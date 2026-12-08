@@ -33,8 +33,9 @@ pnpm --filter @finalmeal/mobile exec expo run:android   # Pixel_10 emulator
 
 - The first build takes several minutes (it creates the git-ignored `apps/mobile/ios` and `apps/mobile/android` folders). After that, `pnpm dev` and the app reload as usual; rebuild only after adding a native package or changing `app.config.ts`.
 - To load the app into a running development build, open `finalmeal://` links, or press `i` / `a` in a standalone `expo start`.
-- Anywhere below that says "Expo Go" now means this development build. The pending Phase 3 to 7 device checklists run on development builds.
+- The pending Phase 3 to 7 device checklists below run on development builds. List links open with `finalmeal://l/<slug>` (`xcrun simctl openurl booted ...`, or `adb shell am start -W -a android.intent.action.VIEW -d ... app.finalmeal`), not `exp://`.
 - Config checks that need no Mac: `node scripts/check-prebuild.mjs` (also the CI job `prebuild`) generates the native projects in a throwaway copy and checks the bundle ID, package, associated domain, link filter and that nothing asks for background location.
+- Before a production web deploy, set `APPLE_TEAM_ID` and `ANDROID_SHA256_CERT_FINGERPRINTS` (comma list) in the web build environment: the `/.well-known` files are generated at build time, so a build without them publishes placeholder IDs and phones will not open list links in the app.
 - Push stays off until `EAS_PROJECT_ID` is set at build time; `APP_VARIANT=preview` or `production` builds refuse a local Supabase URL.
 
 ## Try the app
@@ -43,16 +44,16 @@ Start the database and the apps first (`pnpm bootstrap` once, then `pnpm dev`). 
 
 **On the iPhone 17 Simulator**
 
-1. Open the Simulator, then run `xcrun simctl openurl booted exp://127.0.0.1:8081` to load the app in Expo Go. Expo Go shows a floating tools button that can sit on top of Save, the Settings icon and Skip. Hide it: long-press the button and choose Hide, or turn it off in Expo Go's settings.
+1. Open the Simulator and start the app with the development build (see "Development builds on the Mac": `expo run:ios` the first time, then `pnpm dev` and open the `Final Meal` app).
 2. On Welcome, tap Continue with email and enter an address, for example `josie.test+ios@example.com`.
 3. Open the local inbox at http://127.0.0.1:54324. The 6-digit code arrives there (nothing is really sent). Type it into the app.
 4. Enter your name, pick a handle, search for your home city, and choose a photo from the library (or skip it). You land on the You tab.
-5. Close Expo Go and reopen it: you stay signed in. Edit your bio and save, set the profile to Private, log out, then log back in with the same email.
+5. Close the app and reopen it: you stay signed in. Edit your bio and save, set the profile to Private, log out, then log back in with the same email.
 
 **On the Pixel 10 emulator**
 
-1. Start the `Pixel_10` emulator from Android Studio. `pnpm dev` holds the Expo port (8081), so stop it first (Ctrl+C in its terminal), then run `pnpm --filter @finalmeal/mobile android`: it starts Expo and opens the app in the emulator. (To keep `pnpm dev` running instead, load the app into its Expo server with `adb shell am start -a android.intent.action.VIEW -d exp://10.0.2.2:8081`. Never start a second Expo server beside `pnpm dev`.)
-2. The first time Expo Go runs on the Pixel it asks for "Nearby devices" (local network access). Tap Allow. This is for development only; without it Expo Go cannot reach your computer, and Send code waits about 15 seconds, then shows `Can’t reach the kitchen right now.` Hide Expo Go's floating tools button here too (see the iPhone step 1).
+1. Start the `Pixel_10` emulator from Android Studio. `pnpm dev` holds the Expo port (8081), so stop it first (Ctrl+C in its terminal), then run `pnpm --filter @finalmeal/mobile android`: it starts Expo and opens the app in the emulator. (To keep `pnpm dev` running instead, open the installed `Final Meal` development build on the emulator and pick the server at `10.0.2.2:8081` from its launcher. Never start a second Expo server beside `pnpm dev`.)
+2. If the Pixel asks for "Nearby devices" (local network access) the first time the development build runs, tap Allow. This is for development only; without it the app cannot reach your computer, and Send code waits about 15 seconds, then shows `Can’t reach the kitchen right now.`
 3. Follow steps 2 to 5 above with another address, such as `josie.test+android@example.com`.
 4. The Android emulator reaches your computer at `10.0.2.2` instead of `127.0.0.1`. The app swaps the address automatically, so nothing needs changing.
 5. After pulling changes to `supabase/config.toml` or `supabase/templates/`, run `pnpm db:stop && pnpm db:start`. `pnpm db:reset` reloads the database but not the sign-in settings, so a stack started before the change keeps sending the old email (for example a link with no 6-digit code).
@@ -88,7 +89,7 @@ Sign-in codes expire after 10 minutes, and you can ask for a new one every 30 se
 
 1. Sign in as `josiehamilton@example.com`. The share icon in the You header (and `Share a list`) opens the Share hub: `Your five`, everything, each city, food type and tag. Tap one (for example `Vancouver`) to see its name, the groups and `Copy link` / `Send`. Links are made from the list name (`josies-vancouver`) and stay live: new picks that match join automatically.
 2. Open the list on the web: `http://localhost:3000/l/josies-vancouver`. It shows the list, a `Map` view, and a link preview image. Saving, following and `Join free` open a small web sign-up (email, code, name, handle) that finishes the save or follow.
-3. Open a link in the app: `xcrun simctl openurl booted "exp://127.0.0.1:8081/--/l/josies-vancouver"` on iOS, or `adb shell am start -W -a android.intent.action.VIEW -d "exp://10.0.2.2:8081/--/l/josies-vancouver" host.exp.exponent` on Android. The owner sees `Edit list` (rename, add a note, turn the link off and on); anyone else can save dishes one by one, `Save all`, or follow the owner.
+3. Open a link in the app: `xcrun simctl openurl booted "finalmeal://l/josies-vancouver"` on iOS, or `adb shell am start -W -a android.intent.action.VIEW -d "finalmeal://l/josies-vancouver" app.finalmeal` on Android. The owner sees `Edit list` (rename, add a note, turn the link off and on); anyone else can save dishes one by one, `Save all`, or follow the owner.
 4. You › Your lists has a `Shared links` section at the top, then the city, food-type and tag cards. Discover › Search finds public lists under `Shared lists`.
 5. Outside a local stack, links say `finalmeal.app` (DNS comes in Phase 8). Opening a link straight into the installed app (Universal Links / App Links) comes in Phase 8.
 
@@ -105,7 +106,7 @@ New accounts don't move anyone else's counts until they earn trust. To watch it 
 
 ### Device checklist (Phase 3, pending an idle Mac)
 
-The iPhone run on 2026-11-02 stopped early because the Mac was overloaded (each tap took minutes). Already passed on the iPhone 17: You with the Vancouver filter, the dish suggestion with "· 2 picks here", tags and photo on the Add form, and the duplicate offer ("Make it a Final Meal instead" moved the ramen to #5). Still to run, from a session on the Mac or by hand. Run `pnpm db:reset && pnpm env:local` first, keep one Expo server, and if Expo Go shows old screens, quit Expo Go and reopen the link (it can serve a cached copy).
+The iPhone run on 2026-11-02 stopped early because the Mac was overloaded (each tap took minutes). Already passed on the iPhone 17: You with the Vancouver filter, the dish suggestion with "· 2 picks here", tags and photo on the Add form, and the duplicate offer ("Make it a Final Meal instead" moved the ramen to #5). Still to run, from a session on the Mac or by hand. Run `pnpm db:reset && pnpm env:local` first, keep one Expo server, and if the app shows old screens, quit it and reopen it (it can serve a cached copy).
 
 **iPhone 17**
 
@@ -143,7 +144,7 @@ Not yet run on a device: the Phase 4 build was checked by the unit, database, AP
 
 **Pixel 10**
 
-11. Repeat 1, 4, 6 and 10 in Expo Go, and confirm there is no red error from `expo-notifications` at startup.
+11. Repeat 1, 4, 6 and 10 in the development build, and confirm there is no red error from `expo-notifications` at startup.
 
 Take a screenshot of every step and tell Claude about anything that looks wrong.
 
@@ -155,7 +156,7 @@ Not yet run on a device: the Phase 5 build was checked by the unit, database, AP
 
 1. Discover opens on Vancouver with the dark map, skull pins and bone dots, the legend, and `<n> picks near Vancouver`. Pan and zoom: pins and the sheet follow. The attribution `ⓘ` shows above the sheet and opens in the browser.
 2. Tap Kin Kao (the Main St one): the pin grows with its ring and `Kin Kao · <n> lists`; the sheet shows Khao Soi with avatars and the tier counts. Tap the map: it clears.
-3. Chips: `Final Meals`, `Honorable`, `Following`. Filters: Sushi + Noodles + Gluten-free, 25 km, then `Show <n> picks`; the Filters dot shows; `Reset`. The slider works in Expo Go.
+3. Chips: `Final Meals`, `Honorable`, `Following`. Filters: Sushi + Noodles + Gluten-free, 25 km, then `Show <n> picks`; the Filters dot shows; `Reset`. The slider works in the development build.
 4. List view lists every in-view dish; open one.
 5. Search from Discover: `ramen` shows Dishes and Spots; tap Marutama and the map flies there. From the Feed's search icon: People (`al`), Dishes, Spots tabs; follow someone.
 6. You → Map with a chip; @allimercer → Map; Saved → Map view.
@@ -165,7 +166,7 @@ Not yet run on a device: the Phase 5 build was checked by the unit, database, AP
 
 **Pixel 10**
 
-10. Repeat 1, 2, 3 and 5 in Expo Go, and confirm the WebView map renders (WebGL) and the slider works.
+10. Repeat 1, 2, 3 and 5 in the development build, and confirm the WebView map renders (WebGL) and the slider works.
 
 Extra checks on the maps inside scrolling screens (You, other profiles, Saved):
 
@@ -185,7 +186,7 @@ Not yet run on a device: the Phase 6 build was checked by the unit, database, AP
 1. You: the header share icon and `Share a list` open the Share hub with `Your five`, `17 picks · 7 cities`, the city, food-type and tag chips.
 2. Tap `Vancouver`: Share a list shows `Josie’s Vancouver`, the three groups and the `+ Miku…` line; `Copy link` reads `Copied`; `Send` opens the share sheet.
 3. In the simulator's Safari, open `http://localhost:3000/l/josies-vancouver`: the list, the tag row, `Map` with pins on the dark map, `Save` opens the sign-up sheet.
-4. Open the list in the app: `xcrun simctl openurl booted "exp://127.0.0.1:8081/--/l/josies-vancouver"`. The owner view shows `Edit list` and `Share`. Edit: rename, add a note, turn the link off; reload Safari: `This list isn’t available.`; turn it back on.
+4. Open the list in the app: `xcrun simctl openurl booted "finalmeal://l/josies-vancouver"`. The owner view shows `Edit list` and `Share`. Edit: rename, add a note, turn the link off; reload Safari: `This list isn’t available.`; turn it back on.
 5. Your lists: `Shared links`, the city, food-type and tag cards, a card's Your list with List / Map.
 6. Discover → Search `ramen`: `Shared lists` shows `Ramen in Vancouver`; open it.
 7. Sign in as Mike (`mikebrennan@example.com`), open Josie's list, `Save all`, then as Josie, Activity shows the save and opens the list.
@@ -194,7 +195,7 @@ Not yet run on a device: the Phase 6 build was checked by the unit, database, AP
 
 **Pixel 10**
 
-10. Repeat 1, 2, 3 (Chrome at `http://10.0.2.2:3000/l/josies-vancouver`), 4 (`adb shell am start -W -a android.intent.action.VIEW -d "exp://10.0.2.2:8081/--/l/josies-vancouver" host.exp.exponent`) and 6, and confirm `Copy link` works.
+10. Repeat 1, 2, 3 (Chrome at `http://10.0.2.2:3000/l/josies-vancouver`), 4 (`adb shell am start -W -a android.intent.action.VIEW -d "finalmeal://l/josies-vancouver" app.finalmeal`) and 6, and confirm `Copy link` works.
 
 Take a screenshot of every step and tell Claude about anything that looks wrong.
 

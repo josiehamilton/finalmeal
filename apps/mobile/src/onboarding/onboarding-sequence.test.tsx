@@ -15,6 +15,7 @@ import Loading from '../../app/(onboarding)/loading';
 import AddFirstLayout from '../../app/(onboarding)/add-first/_layout';
 import AddFirst from '../../app/(onboarding)/add-first/index';
 import AddFirstPlace from '../../app/(onboarding)/add-first/place';
+import { setPendingLink, takePendingLink } from '../lib/pending-link';
 import { clearJustOnboarded } from '../state/landing';
 import { resetPickChanges } from '../state/pick-changes';
 import { makeFinals } from '../test-support/picks';
@@ -37,9 +38,10 @@ jest.mock('@finalmeal/api', () => ({
   getUnreadCount: jest.fn().mockResolvedValue(0),
   subscribeToMyNotifications: jest.fn(() => () => {}),
 }));
+let mockSignedIn = true;
 jest.mock('../providers/SessionProvider', () => ({
   useSession: () => ({
-    session: {},
+    session: mockSignedIn ? {} : null,
     profile: jest.requireActual('../test-support/profile').makeProfile({ onboarded: false }),
     loading: false,
     error: null,
@@ -51,9 +53,14 @@ function Welcome() {
   return <Text>WELCOME</Text>;
 }
 
+function ListLink() {
+  return <Text>LIST LINK</Text>;
+}
+
 const routes = () => ({
   index: () => null,
   welcome: Welcome,
+  '(app)/l/[slug]': ListLink,
   '(onboarding)/_layout': OnboardingLayout,
   '(onboarding)/photo': Photo,
   '(onboarding)/first-pick': FirstPick,
@@ -81,6 +88,8 @@ describe('onboarding from the photo step to First landing', () => {
     jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
     jest.clearAllMocks();
     resetPickChanges();
+    mockSignedIn = true;
+    takePendingLink();
     clearJustOnboarded();
     jest.mocked(finishOnboarding).mockResolvedValue({} as never);
     jest.mocked(getMyPicks).mockResolvedValue([]);
@@ -147,6 +156,22 @@ describe('onboarding from the photo step to First landing', () => {
     expect(screen.getByText(notice)).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Dismiss' }));
     expect(screen.queryByText(notice)).toBeNull();
+  });
+
+  it('a list link opened while signed out goes to Welcome and is kept', async () => {
+    mockSignedIn = false;
+    await renderRouter(routes(), { initialUrl: '/l/josies-vancouver' });
+    expect(await screen.findByText('WELCOME')).toBeOnTheScreen();
+    expect(takePendingLink()).toBe('/l/josies-vancouver');
+  });
+
+  it('a finished onboarding lands on the list link that was kept', async () => {
+    setPendingLink('/l/josies-vancouver');
+    await renderRouter(routes(), { initialUrl: '/first-pick' });
+    await fireEvent.press(await screen.findByRole('button', { name: 'Skip for now' }));
+    await waitForLoading();
+    expect(await screen.findByText('LIST LINK')).toBeOnTheScreen();
+    expect(screen.queryByText('Your table is set.')).toBeNull();
   });
 
   it('Back from the form returns to the intro without finishing onboarding', async () => {

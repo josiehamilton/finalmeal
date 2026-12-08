@@ -3,6 +3,7 @@ import { Linking } from 'react-native';
 import { ApiError, sendEmailCode, verifyEmailCode } from '@finalmeal/api';
 import type { MyProfile } from '@finalmeal/api';
 import Code from '../../app/(onboarding)/code';
+import { setPendingLink, takePendingLink } from '../lib/pending-link';
 
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
 const mockRefresh = jest.fn();
@@ -52,6 +53,7 @@ describe('Code step', () => {
     mockVerify.mockResolvedValue(undefined);
     mockSend.mockResolvedValue(undefined);
     mockRefresh.mockResolvedValue(null);
+    takePendingLink();
   });
   afterEach(() => jest.useRealTimers());
 
@@ -83,6 +85,32 @@ describe('Code step', () => {
     await render(<Code />);
     await enterCode('123456');
     expect(mockRouter.replace).toHaveBeenCalledWith('/(app)/feed');
+  });
+
+  it('opens the list link a returning, onboarded person was sent while signed out, once', async () => {
+    setPendingLink('/l/josies-vancouver');
+    mockRefresh.mockResolvedValue(PROFILE);
+    await render(<Code />);
+    await enterCode('123456');
+    expect(mockRouter.replace).toHaveBeenCalledWith('/l/josies-vancouver');
+    expect(takePendingLink()).toBeNull();
+  });
+
+  it('keeps the link while onboarding is unfinished', async () => {
+    setPendingLink('/l/josies-vancouver');
+    mockRefresh.mockResolvedValue({ ...PROFILE, onboarded: false });
+    await render(<Code />);
+    await enterCode('123456');
+    expect(mockRouter.replace).toHaveBeenCalledWith('/city');
+    expect(takePendingLink()).toBe('/l/josies-vancouver');
+  });
+
+  it('keeps the link for a brand-new person too (name step)', async () => {
+    setPendingLink('/l/josies-vancouver');
+    await render(<Code />);
+    await enterCode('123456');
+    expect(mockRouter.replace).toHaveBeenCalledWith('/name');
+    expect(takePendingLink()).toBe('/l/josies-vancouver');
   });
 
   it('Verify also works and is disabled until six digits are in', async () => {

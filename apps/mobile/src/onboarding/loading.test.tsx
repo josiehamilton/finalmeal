@@ -2,6 +2,7 @@ import { act, render, screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 import { colors } from '@finalmeal/ui-tokens';
 import Loading from '../../app/(onboarding)/loading';
+import { setPendingLink, takePendingLink } from '../lib/pending-link';
 import * as landing from '../state/landing';
 
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
@@ -26,6 +27,7 @@ describe('Loading screen', () => {
     jest.useFakeTimers();
     jest.clearAllMocks();
     mockRefresh.mockResolvedValue(null);
+    takePendingLink();
   });
   afterEach(() => jest.useRealTimers());
 
@@ -64,6 +66,16 @@ describe('Loading screen', () => {
     await tick(1);
     expect(mockRefresh).toHaveBeenCalledTimes(1);
     expect(mockRouter.replace).toHaveBeenCalledWith('/(app)/feed');
+  });
+
+  it('opens the list link kept from before sign-up after 1200 ms, once', async () => {
+    setPendingLink('/l/josies-vancouver');
+    await render(<Loading />);
+    await tick(1199);
+    expect(mockRouter.replace).not.toHaveBeenCalled();
+    await tick(1);
+    expect(mockRouter.replace).toHaveBeenCalledWith('/l/josies-vancouver');
+    expect(takePendingLink()).toBeNull();
   });
 
   it('starts the profile load at once and waits only for the slower of the two', async () => {

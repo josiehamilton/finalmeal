@@ -1,6 +1,6 @@
 import type { MyProfile } from '@finalmeal/api';
 import { setPendingLink, takePendingLink } from './pending-link';
-import { routeAfterSignIn } from './route-after-sign-in';
+import { routeAfterOnboarding, routeAfterSignIn } from './route-after-sign-in';
 
 const onboarded = {
   onboarded: true,
@@ -32,7 +32,7 @@ describe('routeAfterSignIn', () => {
 
   it('opens the link when onboarding finishes, otherwise the Feed tab', () => {
     setPendingLink('/l/josies-vancouver');
-    expect(routeAfterSignIn(null, { onboardingFinished: true })).toBe('/l/josies-vancouver');
-    expect(routeAfterSignIn(null, { onboardingFinished: true })).toBe('/(app)/feed');
+    expect(routeAfterOnboarding()).toBe('/l/josies-vancouver');
+    expect(routeAfterOnboarding()).toBe('/(app)/feed');
   });
 });

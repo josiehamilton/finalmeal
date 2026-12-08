@@ -12,25 +12,33 @@ const LOCATION_USAGE = 'Final Meal uses your location to find your home city.';
 
 const PRODUCTION_URL_MESSAGE = 'Production builds need the production Supabase URL.';
 
-/** True for a missing URL, a local host, the Android emulator's host alias or a private address. */
-function isLocalUrl(value: string | undefined): boolean {
-  if (!value) return true;
-  let host: string;
+/** Preview and production builds must point at a hosted (https, non-private) Supabase project. */
+function isHostedUrl(value: string | undefined): boolean {
+  if (!value) return false;
+  let url: URL;
   try {
-    host = new URL(value).hostname;
+    url = new URL(value);
   } catch {
-    return true;
+    return false;
   }
-  return (
+  const host = url.hostname.replace(/\.$/, '').toLowerCase();
+  const local =
     host === 'localhost' ||
-    host === '127.0.0.1' ||
-    host === '10.0.2.2' ||
+    host.endsWith('.localhost') ||
+    host.endsWith('.local') ||
+    host.endsWith('.internal') ||
+    host === 'host.docker.internal' ||
+    host === '0.0.0.0' ||
+    host.startsWith('[') ||
+    /^127\./.test(host) ||
     /^10\./.test(host) ||
     /^192\.168\./.test(host) ||
     /^172\.(1[6-9]|2\d|3[01])\./.test(host) ||
-    /^169\.254\./.test(host)
-  );
+    /^169\.254\./.test(host);
+  return url.protocol === 'https:' && !local;
 }
+
+const VARIANTS = ['development', 'preview', 'production'];
 
 /**
  * The app config for one environment. Expo calls the default export with nothing, so it reads
@@ -38,10 +46,8 @@ function isLocalUrl(value: string | undefined): boolean {
  */
 export function buildConfig(env: NodeJS.ProcessEnv): ExpoConfig {
   const appVariant = env.APP_VARIANT ?? 'development';
-  if (
-    (appVariant === 'preview' || appVariant === 'production') &&
-    isLocalUrl(env.EXPO_PUBLIC_SUPABASE_URL)
-  ) {
+  if (!VARIANTS.includes(appVariant)) throw new Error(`Unknown APP_VARIANT: ${appVariant}`);
+  if (appVariant !== 'development' && !isHostedUrl(env.EXPO_PUBLIC_SUPABASE_URL)) {
     throw new Error(PRODUCTION_URL_MESSAGE);
   }
   const projectId = env.EAS_PROJECT_ID;
