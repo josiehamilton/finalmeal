@@ -1,0 +1,88 @@
+import type { ExpoConfig } from 'expo/config';
+import { buildConfig } from './app.config';
+
+const PROD_URL = 'https://abc.supabase.co';
+
+function build(env: Record<string, string | undefined> = {}): ExpoConfig {
+  return buildConfig(env as NodeJS.ProcessEnv);
+}
+
+describe('app config', () => {
+  it('has the real identity', () => {
+    const c = build();
+    expect(c.scheme).toBe('finalmeal');
+    expect(c.ios?.bundleIdentifier).toBe('app.finalmeal');
+    expect(c.android?.package).toBe('app.finalmeal');
+  });
+
+  it('opens finalmeal.app list links in the app', () => {
+    const c = build();
+    expect(c.ios?.associatedDomains).toEqual(['applinks:finalmeal.app']);
+    expect(c.android?.intentFilters).toEqual([
+      {
+        action: 'VIEW',
+        autoVerify: true,
+        data: [{ scheme: 'https', host: 'finalmeal.app', pathPrefix: '/l/' }],
+        category: ['BROWSABLE', 'DEFAULT'],
+      },
+    ]);
+  });
+
+  it('adds the notifications plugin with the default channel and the ember colour', () => {
+    const plugin = build().plugins?.find((p) => Array.isArray(p) && p[0] === 'expo-notifications');
+    expect(plugin).toEqual(['expo-notifications', { color: '#C04B28', defaultChannel: 'default' }]);
+  });
+
+  it('asks for location only while the app is open', () => {
+    const plugin = build().plugins?.find((p) => Array.isArray(p) && p[0] === 'expo-location');
+    expect(plugin).toEqual([
+      'expo-location',
+      expect.objectContaining({
+        locationAlwaysAndWhenInUsePermission: false,
+        locationAlwaysPermission: false,
+      }),
+    ]);
+  });
+
+  it('leaves out the EAS project (push off) unless EAS_PROJECT_ID is set', () => {
+    expect(build().extra?.eas).toBeUndefined();
+    expect(build({ EAS_PROJECT_ID: '' }).extra?.eas).toBeUndefined();
+    expect(build({ EAS_PROJECT_ID: 'proj-1' }).extra?.eas).toEqual({ projectId: 'proj-1' });
+  });
+
+  it('defaults the variant to development', () => {
+    expect(build().extra?.appVariant).toBe('development');
+    expect(
+      build({ APP_VARIANT: 'preview', EXPO_PUBLIC_SUPABASE_URL: PROD_URL }).extra?.appVariant,
+    ).toBe('preview');
+  });
+
+  describe('production safety check', () => {
+    const MESSAGE = 'Production builds need the production Supabase URL.';
+    it.each(['preview', 'production'])('refuses local URLs in a %s build', (APP_VARIANT) => {
+      for (const url of [
+        undefined,
+        '',
+        'http://127.0.0.1:54321',
+        'http://localhost:54321',
+        'http://10.0.2.2:54321',
+        'http://192.168.1.20:54321',
+        'http://172.16.0.5:54321',
+        'http://10.1.2.3:54321',
+      ]) {
+        expect(() => build({ APP_VARIANT, EXPO_PUBLIC_SUPABASE_URL: url })).toThrow(MESSAGE);
+      }
+    });
+
+    it('accepts the hosted URL', () => {
+      expect(() =>
+        build({ APP_VARIANT: 'production', EXPO_PUBLIC_SUPABASE_URL: PROD_URL }),
+      ).not.toThrow();
+    });
+
+    it('does not check development builds', () => {
+      expect(() => build({ EXPO_PUBLIC_SUPABASE_URL: 'http://127.0.0.1:54321' })).not.toThrow();
+      expect(() => build({ APP_VARIANT: 'development' })).not.toThrow();
+    });
+  });
+});

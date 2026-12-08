@@ -33,6 +33,13 @@ export async function registerForPushIfAvailable(
     // Loaded only here, so nothing imports it while push is unavailable.
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const Notifications = require('expo-notifications') as typeof import('expo-notifications');
+    // Android 8+ needs the channel to exist before it shows (or asks about) notifications.
+    if (Platform.OS === 'android') {
+      await Notifications.setNotificationChannelAsync('default', {
+        name: 'Final Meal',
+        importance: Notifications.AndroidImportance.DEFAULT,
+      });
+    }
     let { status } = await Notifications.getPermissionsAsync();
     if (status !== 'granted') ({ status } = await Notifications.requestPermissionsAsync());
     if (status !== 'granted') return 'denied';

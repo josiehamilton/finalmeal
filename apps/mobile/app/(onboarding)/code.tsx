@@ -9,7 +9,7 @@ import { CODE_LENGTH, CodeInput } from '../../src/components/CodeInput';
 import { OnboardingScreen } from '../../src/components/OnboardingScreen';
 import { PrimaryButton } from '../../src/components/PrimaryButton';
 import { fontFamily } from '../../src/lib/fonts';
-import { routeFor } from '../../src/lib/route-for';
+import { routeAfterSignIn } from '../../src/lib/route-after-sign-in';
 import { getSupabase } from '../../src/lib/supabase';
 import { useSession } from '../../src/providers/SessionProvider';
 
@@ -74,7 +74,7 @@ export default function CodeStep() {
     }
     try {
       const profile = await refreshProfile();
-      router.replace(routeFor({ session: true, profile, loading: false }) ?? '/welcome');
+      router.replace(routeAfterSignIn(profile));
     } catch (e) {
       // Signed in, but the profile could not be read. Verify retries just the read.
       setError(friendlyMessage(e));

@@ -18,3 +18,4 @@ test-results/
 
 # GeoNames download cache (pnpm db:import-cities)
 .cache/
+.prebuild-check-*/

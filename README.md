@@ -6,8 +6,8 @@ A social food app for iOS, Android and the web. Each person picks the five dishe
 
 - **Docker Desktop**, running. The local database lives in Docker.
 - **Node 22 or newer**, plus **pnpm** (`npm install -g pnpm`).
-- **Xcode**, for the iPhone Simulator, with **Expo Go** installed in the Simulator. If it isn't there yet, run `pnpm --filter @finalmeal/mobile ios` once: it opens the Simulator and installs Expo Go (stop it with Ctrl+C afterwards).
-- **Android Studio**, for the `Pixel_10` emulator, with **Expo Go** installed on it (`pnpm --filter @finalmeal/mobile android` installs it the first time).
+- **Xcode**, for the iPhone Simulator (the app runs as a development build, see "Development builds on the Mac" below; Expo Go no longer runs it).
+- **Android Studio**, for the `Pixel_10` emulator (same: a development build).
 
 The database tool (the Supabase CLI) is not a separate install: `pnpm install` adds the exact version the project uses.
 
@@ -19,8 +19,23 @@ pnpm dev         # starts the website and the mobile app
 ```
 
 - The website is at http://localhost:3000.
-- The phone app's Expo server starts too. With the iPhone Simulator open, run `xcrun simctl openurl booted exp://127.0.0.1:8081` in a second terminal to load the app in Expo Go. (Keyboard shortcuts such as `i` don't work inside `pnpm dev`.)
+- The phone app's Expo server starts too. Build the app into the Simulator once (see "Development builds on the Mac"); after that `pnpm dev` serves it. (Keyboard shortcuts such as `i` don't work inside `pnpm dev`.)
 - The website shows the Final Meal foundation screen with live counts from the local database. The phone app opens on Welcome (sign up or log in with an email code).
+
+## Development builds on the Mac
+
+The app now has its own identity (`app.finalmeal`, link domain `finalmeal.app`) and native modules, so **Expo Go no longer runs it**. Build the app once into the simulator or emulator, then `pnpm dev` serves it as before.
+
+```sh
+pnpm --filter @finalmeal/mobile exec expo run:ios       # iPhone Simulator, no Apple account needed
+pnpm --filter @finalmeal/mobile exec expo run:android   # Pixel_10 emulator
+```
+
+- The first build takes several minutes (it creates the git-ignored `apps/mobile/ios` and `apps/mobile/android` folders). After that, `pnpm dev` and the app reload as usual; rebuild only after adding a native package or changing `app.config.ts`.
+- To load the app into a running development build, open `finalmeal://` links, or press `i` / `a` in a standalone `expo start`.
+- Anywhere below that says "Expo Go" now means this development build. The pending Phase 3 to 7 device checklists run on development builds.
+- Config checks that need no Mac: `node scripts/check-prebuild.mjs` (also the CI job `prebuild`) generates the native projects in a throwaway copy and checks the bundle ID, package, associated domain, link filter and that nothing asks for background location.
+- Push stays off until `EAS_PROJECT_ID` is set at build time; `APP_VARIANT=preview` or `production` builds refuse a local Supabase URL.
 
 ## Try the app
 

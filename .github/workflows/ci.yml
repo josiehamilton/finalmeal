@@ -26,6 +26,21 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
 
+  # Turns the app config into the iOS and Android projects (no build) and checks the app's identity,
+  # links and permissions. Needs no database.
+  prebuild:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: node scripts/check-prebuild.mjs
+
   # Needs the local backend in Docker: database tests, API integration tests, web e2e.
   # No secrets: Supabase runs with its default local keys, written by `pnpm env:local`.
   backend:

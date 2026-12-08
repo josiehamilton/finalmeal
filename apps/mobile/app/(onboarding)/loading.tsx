@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors } from '@finalmeal/ui-tokens';
 import { SkullMark } from '../../src/components/SkullMark';
 import { fontFamily } from '../../src/lib/fonts';
+import { routeAfterSignIn } from '../../src/lib/route-after-sign-in';
 import { useBlockBack } from '../../src/lib/use-block-back';
 import { useSession } from '../../src/providers/SessionProvider';
 import { markJustOnboarded } from '../../src/state/landing';
@@ -39,7 +40,8 @@ export default function LoadingStep() {
       if (cancelled) return;
       // The Feed tab shows First landing until the person switches tabs.
       markJustOnboarded();
-      router.replace('/(app)/feed');
+      // The list link they opened before signing up, if any, otherwise the Feed tab.
+      router.replace(routeAfterSignIn(null, { onboardingFinished: true }));
     });
     return () => {
       cancelled = true;

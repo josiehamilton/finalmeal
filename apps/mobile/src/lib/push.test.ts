@@ -28,6 +28,8 @@ const mockNotifications = {
   getPermissionsAsync: jest.fn(),
   requestPermissionsAsync: jest.fn(),
   getExpoPushTokenAsync: jest.fn(),
+  setNotificationChannelAsync: jest.fn(),
+  AndroidImportance: { DEFAULT: 3 },
 };
 jest.mock('expo-notifications', () => {
   mockNotificationsLoaded = true;
@@ -53,6 +55,7 @@ describe('push registration', () => {
     mockNotifications.getPermissionsAsync.mockResolvedValue({ status: 'undetermined' });
     mockNotifications.requestPermissionsAsync.mockResolvedValue({ status: 'granted' });
     mockNotifications.getExpoPushTokenAsync.mockResolvedValue({ data: 'ExponentPushToken[abc]' });
+    mockNotifications.setNotificationChannelAsync.mockResolvedValue(null);
     mockRegister.mockResolvedValue(undefined);
     mockUnregister.mockResolvedValue(undefined);
   });
@@ -139,6 +142,26 @@ describe('push registration', () => {
       jest.replaceProperty(Platform, 'OS', 'android');
       await registerForPushIfAvailable(client);
       expect(mockRegister).toHaveBeenCalledWith(client, 'ExponentPushToken[abc]', 'android');
+    });
+
+    it('creates the default channel on Android before asking for the token', async () => {
+      jest.replaceProperty(Platform, 'OS', 'android');
+      await registerForPushIfAvailable(client);
+      expect(mockNotifications.setNotificationChannelAsync).toHaveBeenCalledWith('default', {
+        name: 'Final Meal',
+        importance: 3,
+      });
+      const channelOrder =
+        mockNotifications.setNotificationChannelAsync.mock.invocationCallOrder[0]!;
+      const tokenOrder = mockNotifications.getExpoPushTokenAsync.mock.invocationCallOrder[0]!;
+      const permissionOrder = mockNotifications.getPermissionsAsync.mock.invocationCallOrder[0]!;
+      expect(channelOrder).toBeLessThan(permissionOrder);
+      expect(channelOrder).toBeLessThan(tokenOrder);
+    });
+
+    it('does not create a channel on iPhone', async () => {
+      await registerForPushIfAvailable(client);
+      expect(mockNotifications.setNotificationChannelAsync).not.toHaveBeenCalled();
     });
 
     it('does not hold sign-out up when the unregister call hangs', async () => {
