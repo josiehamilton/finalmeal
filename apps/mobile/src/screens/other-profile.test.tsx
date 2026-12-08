@@ -9,7 +9,7 @@ import { makeProfile } from '../test-support/profile';
 import { makeAlli } from '../test-support/people';
 import { makePick } from '../test-support/picks';
 import { SEED_PLACES } from '../test-support/seed-picks';
-import { emitMapEvent, resetMapMock, sentCommands, webViewMounts } from '../test-support/map';
+import { emitMapEvent, resetMapMock, sentCommands, mapMounts } from '../test-support/map';
 import { pinsForPicks } from '../map/pins';
 
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), navigate: jest.fn() };
@@ -286,7 +286,7 @@ describe('Other profile', () => {
       expect(screen.getByText('12 followers')).toBeOnTheScreen();
       expect(screen.getByRole('button', { name: 'Follow' })).toBeOnTheScreen();
       expect(screen.queryByRole('tab')).toBeNull();
-      expect(webViewMounts()).toBe(0);
+      expect(mapMounts()).toBe(0);
       expect(screen.queryByTestId('filter-chips')).toBeNull();
       expect(mockGetProfilePicks).not.toHaveBeenCalled();
       expect(mockGetMyPicks).not.toHaveBeenCalled();

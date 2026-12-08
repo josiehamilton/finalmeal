@@ -7,3 +7,4 @@ export * from './links';
 export * from './suggest-username';
 export * from './safety';
 export * from './app-ids';
+export * from './map-style';

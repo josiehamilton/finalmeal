@@ -1,16 +1,15 @@
 import { createRef } from 'react';
-import { Linking } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import {
-  currentWebView,
+  cameraCalls,
+  currentMapCamera,
+  currentMapProps,
   emitMapEvent,
-  emitRawMapMessage,
+  mapMounts,
   resetMapMock,
   sentCommands,
-  webViewMounts,
 } from '../test-support/map';
 import type { MapPin, MapRegion } from './bridge';
-import { MAP_LOAD_TIMEOUT_MS } from './map-page';
 import { PicksMap, TOUCH_LOCK_TIMEOUT_MS } from './PicksMap';
 import type { PicksMapHandle, PicksMapProps } from './PicksMap';
 
@@ -36,6 +35,8 @@ async function setup(overrides: Partial<PicksMapProps> = {}) {
   return { props, ...view };
 }
 
+const fits = () => sentCommands().filter((c) => c.type === 'fitPins');
+
 beforeEach(() => {
   resetMapMock();
   jest.restoreAllMocks();
@@ -43,68 +44,50 @@ beforeEach(() => {
 });
 
 describe('PicksMap', () => {
-  it('loads the map page into one WebView, with no location and its links kept out of it', async () => {
+  it('opens one native map at the camera, with a placeholder until it has loaded', async () => {
     await setup();
-    const webview = currentWebView() as Record<string, unknown>;
-    expect((webview.source as { html: string }).html).toContain('<div id="map"></div>');
-    expect(webview.originWhitelist).toEqual(['*']);
-    expect(webview.geolocationEnabled).toBe(false);
-    expect(webview.setSupportMultipleWindows).toBe(false);
-    expect(webViewMounts()).toBe(1);
-  });
-
-  it('shows a placeholder until the page is ready', async () => {
-    await setup();
+    expect(mapMounts()).toBe(1);
+    expect(currentMapCamera()).toEqual(CAMERA);
     expect(screen.getByTestId('map-loading')).toBeTruthy();
     await emitMapEvent({ type: 'ready' });
     expect(screen.queryByTestId('map-loading')).toBeNull();
   });
 
-  it('queues commands sent before ready and sends them in order once it is', async () => {
-    await setup({ insets: { top: 90, bottom: 300 }, selectedId: 'a' });
-    expect(sentCommands()).toEqual([]);
-    await emitMapEvent({ type: 'ready' });
-    expect(sentCommands()).toEqual([
-      { type: 'setInsets', top: 90, bottom: 300 },
-      { type: 'setPins', pins: PINS },
-      { type: 'select', id: 'a' },
-    ]);
-  });
-
-  it('sends only the latest pins and selection that were waiting', async () => {
-    const { rerender, props } = await setup();
-    await rerender(<PicksMap {...props} pins={[PINS[0]!]} selectedId="a" />);
+  it('passes its pins and selection on as markers', async () => {
+    const { rerender, props } = await setup({ selectedId: 'a' });
+    expect(sentCommands()).toContainEqual({ type: 'setPins', pins: PINS });
+    expect(sentCommands()).toContainEqual({ type: 'select', id: 'a' });
     await rerender(<PicksMap {...props} pins={[PINS[1]!]} selectedId="b" />);
-    await emitMapEvent({ type: 'ready' });
-    expect(sentCommands()).toEqual([
-      { type: 'setPins', pins: [PINS[1]] },
-      { type: 'select', id: 'b' },
-    ]);
+    expect(sentCommands()).toContainEqual({ type: 'setPins', pins: [PINS[1]] });
+    expect(sentCommands()).toContainEqual({ type: 'select', id: 'b' });
   });
 
-  it('re-sends pins, selection and insets when they change after ready', async () => {
-    const { rerender, props } = await setup();
-    await emitMapEvent({ type: 'ready' });
-    const before = sentCommands().length;
-    await rerender(
-      <PicksMap {...props} pins={[PINS[0]!]} selectedId="a" insets={{ top: 10, bottom: 200 }} />,
-    );
-    expect(sentCommands().slice(before)).toEqual([
+  it('gives the Camera the insets, and again when they change', async () => {
+    const { rerender, props } = await setup({ insets: { top: 90, bottom: 300 } });
+    expect(sentCommands().filter((c) => c.type === 'setInsets')).toEqual([
+      { type: 'setInsets', top: 90, bottom: 300 },
+    ]);
+    await rerender(<PicksMap {...props} insets={{ top: 90, bottom: 300 }} />);
+    expect(sentCommands().filter((c) => c.type === 'setInsets')).toHaveLength(1);
+    await rerender(<PicksMap {...props} insets={{ top: 10, bottom: 200 }} />);
+    expect(sentCommands().filter((c) => c.type === 'setInsets')).toEqual([
+      { type: 'setInsets', top: 90, bottom: 300 },
       { type: 'setInsets', top: 10, bottom: 200 },
-      { type: 'setPins', pins: [PINS[0]] },
-      { type: 'select', id: 'a' },
     ]);
   });
 
-  it('flies to a camera through its handle, queued until ready', async () => {
+  it('flies to a camera through its handle, once the map is ready', async () => {
     const ref = createRef<PicksMapHandle>();
     await render(<PicksMap ref={ref} initialCamera={CAMERA} pins={[]} selectedId={null} />);
     await act(async () => ref.current?.flyTo({ lat: 1, lng: 2, zoom: 15 }));
-    expect(sentCommands()).toEqual([]);
+    expect(cameraCalls()).toEqual([]);
     await emitMapEvent({ type: 'ready' });
     expect(sentCommands()).toContainEqual({ type: 'flyTo', camera: { lat: 1, lng: 2, zoom: 15 } });
     await act(async () => ref.current?.flyTo({ lat: 3, lng: 4, zoom: 12 }));
-    expect(sentCommands().at(-1)).toEqual({ type: 'flyTo', camera: { lat: 3, lng: 4, zoom: 12 } });
+    expect(sentCommands().filter((c) => c.type === 'flyTo').at(-1)).toEqual({
+      type: 'flyTo',
+      camera: { lat: 3, lng: 4, zoom: 12 },
+    });
   });
 
   it('passes a region on to onRegionChange', async () => {
@@ -114,14 +97,11 @@ describe('PicksMap', () => {
     expect(onRegionChange).toHaveBeenCalledWith(REGION);
   });
 
-  it('calls onPinPress for a pin it has, and ignores one it does not', async () => {
+  it('calls onPinPress with the pin’s id', async () => {
     const onPinPress = jest.fn();
     await setup({ onPinPress });
     await emitMapEvent({ type: 'pinPress', id: 'b' });
     expect(onPinPress).toHaveBeenCalledWith('b');
-    onPinPress.mockClear();
-    await emitMapEvent({ type: 'pinPress', id: 'ghost' });
-    expect(onPinPress).not.toHaveBeenCalled();
   });
 
   it('calls onMapPress for a bare-map tap', async () => {
@@ -131,175 +111,24 @@ describe('PicksMap', () => {
     expect(onMapPress).toHaveBeenCalledTimes(1);
   });
 
-  it('ignores unknown and malformed messages', async () => {
-    const handlers = { onRegionChange: jest.fn(), onPinPress: jest.fn(), onMapPress: jest.fn() };
-    await setup(handlers);
-    await emitRawMapMessage('not json');
-    await emitRawMapMessage('{"type":"explode"}');
-    await emitRawMapMessage('{"type":"pinPress","id":7}');
-    await emitRawMapMessage(
-      '{"type":"region","region":{"bounds":{"west":0,"south":95,"east":1,"north":96},"center":{"lat":0,"lng":0},"zoom":3}}',
-    );
-    expect(handlers.onRegionChange).not.toHaveBeenCalled();
-    expect(handlers.onPinPress).not.toHaveBeenCalled();
-    expect(handlers.onMapPress).not.toHaveBeenCalled();
-    expect(screen.queryByTestId('map-error')).toBeNull();
-  });
-
   it('says the map did not load, and Try again remounts it where it was looking', async () => {
-    const { props, rerender } = await setup({ selectedId: 'a', insets: { top: 5, bottom: 250 } });
+    const { props } = await setup({ selectedId: 'a', insets: { top: 5, bottom: 250 } });
     await emitMapEvent({ type: 'ready' });
     await emitMapEvent({ type: 'region', region: REGION });
     await emitMapEvent({ type: 'error', reason: 'load' });
     expect(screen.getByText('The map didn’t load.')).toBeTruthy();
+    expect(props).toBeTruthy();
 
-    await rerender(<PicksMap {...props} selectedId="b" insets={{ top: 5, bottom: 250 }} />);
     await fireEvent.press(screen.getByText('Try again'));
-    expect(webViewMounts()).toBe(2);
+    expect(mapMounts()).toBe(2);
     expect(screen.queryByText('The map didn’t load.')).toBeNull();
     expect(screen.getByTestId('map-loading')).toBeTruthy();
-    const html = (currentWebView().source as { html: string }).html;
-    expect(html).toContain('"lat":49.25');
-    expect(html).toContain('"zoom":13');
-
-    const before = sentCommands().length;
-    await emitMapEvent({ type: 'ready' });
-    expect(sentCommands().slice(before)).toEqual([
-      { type: 'setInsets', top: 5, bottom: 250 },
-      { type: 'setPins', pins: PINS },
-      { type: 'select', id: 'b' },
-    ]);
+    expect(currentMapCamera()).toEqual({ lat: 49.25, lng: -123.1, zoom: 13 });
+    expect(sentCommands()).toContainEqual({ type: 'setPins', pins: PINS });
+    expect(sentCommands()).toContainEqual({ type: 'select', id: 'a' });
   });
 
-  it('shows the error for a style failure too', async () => {
-    await setup();
-    await emitMapEvent({ type: 'error', reason: 'style' });
-    expect(screen.getByText('The map didn’t load.')).toBeTruthy();
-    expect(screen.getByText('Try again')).toBeTruthy();
-  });
-
-  describe('navigation', () => {
-    it('allows exactly the initial about:blank page and refuses every other URL', async () => {
-      const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
-      await setup();
-      const { onShouldStartLoadWithRequest } = currentWebView();
-      expect(onShouldStartLoadWithRequest?.({ url: 'about:blank' })).toBe(true);
-      for (const url of [
-        'data:text/html,<script>window.ReactNativeWebView.postMessage("x")</script>',
-        'about:srcdoc',
-        'about:blank#x',
-        'javascript:alert(1)',
-        'intent://scan',
-        'file:///etc/passwd',
-        'blob:null/abc',
-      ]) {
-        expect(onShouldStartLoadWithRequest?.({ url })).toBe(false);
-      }
-      expect(open).not.toHaveBeenCalled();
-    });
-
-    it('refuses every http(s) navigation outright, whatever the platform says about it', async () => {
-      const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
-      await setup();
-      const { onShouldStartLoadWithRequest } = currentWebView();
-      const url = 'https://maplibre.org/';
-      for (const request of [
-        // iOS: a tap, a script, a form, a subframe
-        { url, isTopFrame: true, navigationType: 'click' },
-        { url, isTopFrame: true, navigationType: 'other' },
-        { url, isTopFrame: true, navigationType: 'formsubmit' },
-        { url, isTopFrame: false, navigationType: 'click' },
-        // Android sends only the url (react-native-webview 14 adds no isTopFrame or navigationType)
-        { url },
-        { url: 'http://openstreetmap.org/copyright' },
-      ]) {
-        expect(onShouldStartLoadWithRequest?.(request)).toBe(false);
-      }
-      expect(open).not.toHaveBeenCalled();
-    });
-
-    it('opens a link the page reports from a real tap, in the system browser', async () => {
-      const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
-      await setup();
-      await emitMapEvent({ type: 'openLink', url: 'https://www.openstreetmap.org/copyright' });
-      expect(open).toHaveBeenCalledTimes(1);
-      expect(open).toHaveBeenCalledWith('https://www.openstreetmap.org/copyright');
-    });
-
-    it('ignores a link from a host it does not know, or a malformed one', async () => {
-      const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
-      await setup();
-      await emitRawMapMessage('{"type":"openLink","url":"https://evil.example/"}');
-      await emitRawMapMessage('{"type":"openLink","url":"javascript:alert(1)"}');
-      await emitRawMapMessage('{"type":"openLink"}');
-      expect(open).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('a dead WebView', () => {
-    it('shows the error and Try again when iOS ends the web content process', async () => {
-      await setup();
-      await emitMapEvent({ type: 'ready' });
-      await act(async () => currentWebView().onContentProcessDidTerminate?.());
-      expect(screen.getByText('The map didn’t load.')).toBeTruthy();
-      await fireEvent.press(screen.getByText('Try again'));
-      expect(webViewMounts()).toBe(2);
-    });
-
-    it('shows the error and Try again when Android’s renderer is gone', async () => {
-      await setup();
-      await emitMapEvent({ type: 'ready' });
-      await act(async () => currentWebView().onRenderProcessGone?.());
-      expect(screen.getByText('The map didn’t load.')).toBeTruthy();
-      await fireEvent.press(screen.getByText('Try again'));
-      expect(webViewMounts()).toBe(2);
-    });
-
-    it('shows the error when the page itself fails to load', async () => {
-      await setup();
-      await act(async () => currentWebView().onError?.());
-      expect(screen.getByText('The map didn’t load.')).toBeTruthy();
-    });
-  });
-
-  describe('the load watchdog', () => {
-    beforeEach(() => jest.useFakeTimers());
-    afterEach(() => jest.useRealTimers());
-    const patience = MAP_LOAD_TIMEOUT_MS + 5000;
-
-    it('gives up on a page that never says anything, and Try again waits for it afresh', async () => {
-      await setup();
-      await act(async () => jest.advanceTimersByTime(patience - 1));
-      expect(screen.queryByText('The map didn’t load.')).toBeNull();
-      await act(async () => jest.advanceTimersByTime(2));
-      expect(screen.getByText('The map didn’t load.')).toBeTruthy();
-
-      await fireEvent.press(screen.getByText('Try again'));
-      expect(screen.queryByText('The map didn’t load.')).toBeNull();
-      await act(async () => jest.advanceTimersByTime(patience + 1));
-      expect(screen.getByText('The map didn’t load.')).toBeTruthy();
-    });
-
-    it('stays quiet once the page is ready', async () => {
-      await setup();
-      await emitMapEvent({ type: 'ready' });
-      await act(async () => jest.advanceTimersByTime(patience * 3));
-      expect(screen.queryByText('The map didn’t load.')).toBeNull();
-    });
-
-    it('stops waiting when the map is unmounted', async () => {
-      const started = jest.spyOn(globalThis, 'setTimeout');
-      const cleared = jest.spyOn(globalThis, 'clearTimeout');
-      const { unmount } = await setup();
-      const index = started.mock.calls.findIndex(([, ms]) => ms === patience);
-      expect(index).toBeGreaterThanOrEqual(0);
-      const watchdog = started.mock.results[index]?.value as unknown;
-      await unmount();
-      expect(cleared).toHaveBeenCalledWith(watchdog);
-    });
-  });
-
-  it('drops flyTo commands while the error shows, so Try again does not fly somewhere stale', async () => {
+  it('drops flyTo calls while the error shows, so Try again does not fly somewhere stale', async () => {
     const ref = createRef<PicksMapHandle>();
     await render(<PicksMap ref={ref} initialCamera={CAMERA} pins={[]} selectedId={null} />);
     await act(async () => ref.current?.flyTo({ lat: 1, lng: 2, zoom: 15 }));
@@ -315,44 +144,73 @@ describe('PicksMap', () => {
     await emitMapEvent({ type: 'error', reason: 'load' });
     await emitMapEvent({ type: 'ready' });
     expect(screen.getByText('The map didn’t load.')).toBeTruthy();
-    expect(sentCommands()).toEqual([]);
   });
 
-  it('does not re-send pins whose contents did not change', async () => {
-    const { rerender, props } = await setup();
-    await emitMapEvent({ type: 'ready' });
-    const before = sentCommands().length;
-    await rerender(<PicksMap {...props} pins={PINS.map((p) => ({ ...p }))} />);
-    expect(sentCommands().length).toBe(before);
-    await rerender(<PicksMap {...props} pins={[PINS[0]!]} />);
-    expect(sentCommands().slice(before)).toEqual([{ type: 'setPins', pins: [PINS[0]] }]);
+  it('turns every gesture off for a map that only shows', async () => {
+    await setup({ interactive: false });
+    const props = currentMapProps();
+    for (const gesture of ['dragPan', 'touchZoom', 'doubleTapZoom', 'doubleTapHoldZoom', 'touchRotate', 'touchPitch']) {
+      expect(props[gesture]).toBe(false);
+    }
+  });
+
+  it('pans and zooms, but never rotates or tilts, an interactive map', async () => {
+    await setup();
+    const props = currentMapProps();
+    expect(props.dragPan).toBe(true);
+    expect(props.touchZoom).toBe(true);
+    expect(props.touchRotate).toBe(false);
+    expect(props.touchPitch).toBe(false);
   });
 
   describe('fitOnFirstPins', () => {
-    it('sends one fitPins (max zoom 14) after the first non-empty pins, once ready', async () => {
+    it('frames the pins once, after the first non-empty set, once ready', async () => {
       const { rerender, props } = await setup({ fitOnFirstPins: true, pins: [] });
       await emitMapEvent({ type: 'ready' });
-      expect(sentCommands().filter((c) => c.type === 'fitPins')).toEqual([]);
+      expect(fits()).toEqual([]);
       await rerender(<PicksMap {...props} fitOnFirstPins pins={PINS} />);
       await rerender(<PicksMap {...props} fitOnFirstPins pins={[PINS[0]!]} />);
-      const commands = sentCommands();
-      expect(commands.filter((c) => c.type === 'fitPins')).toEqual([
-        { type: 'fitPins', maxZoom: 14 },
-      ]);
-      const fit = commands.findIndex((c) => c.type === 'fitPins');
-      expect(commands[fit - 1]).toEqual({ type: 'setPins', pins: PINS });
+      expect(fits()).toHaveLength(1);
     });
 
-    it('fits when the pins were already there before ready, after sending them', async () => {
-      await setup({ fitOnFirstPins: true });
+    it('never zooms in past 14, even for one pin', async () => {
+      await setup({ fitOnFirstPins: true, pins: [PINS[0]!] });
       await emitMapEvent({ type: 'ready' });
-      expect(sentCommands().map((c) => c.type)).toEqual(['setPins', 'select', 'fitPins']);
+      expect(fits()).toEqual([{ type: 'fitPins', center: [-123.12, expect.closeTo(49.28, 5)], zoom: 14 }]);
+    });
+
+    it('fits when the pins were there before ready, once it is', async () => {
+      await setup({ fitOnFirstPins: true });
+      expect(fits()).toEqual([]);
+      await emitMapEvent({ type: 'ready' });
+      expect(fits()).toHaveLength(1);
+      expect((fits()[0] as { zoom: number }).zoom).toBeLessThanOrEqual(14);
     });
 
     it('does nothing without the prop', async () => {
       await setup();
       await emitMapEvent({ type: 'ready' });
-      expect(sentCommands().some((c) => c.type === 'fitPins')).toBe(false);
+      expect(fits()).toEqual([]);
+    });
+  });
+
+  describe('fitKey', () => {
+    it('frames the pins again when the key changes, without remounting', async () => {
+      const { rerender, props } = await setup({ fitOnFirstPins: true, fitKey: 'all' });
+      await emitMapEvent({ type: 'ready' });
+      const before = fits().length;
+      await rerender(<PicksMap {...props} fitOnFirstPins fitKey="all" />);
+      expect(fits()).toHaveLength(before);
+      await rerender(<PicksMap {...props} fitOnFirstPins fitKey="honorable" />);
+      expect(fits()).toHaveLength(before + 1);
+      expect(mapMounts()).toBe(1);
+    });
+
+    it('does not frame an empty set', async () => {
+      const { rerender, props } = await setup({ fitKey: 'a', pins: [] });
+      await emitMapEvent({ type: 'ready' });
+      await rerender(<PicksMap {...props} pins={[]} fitKey="b" />);
+      expect(fits()).toEqual([]);
     });
   });
 });

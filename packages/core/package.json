@@ -13,6 +13,9 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
+  "dependencies": {
+    "@finalmeal/ui-tokens": "workspace:*"
+  },
   "devDependencies": {
     "@types/node": "^26.6.5",
     "eslint": "^10.13.0",

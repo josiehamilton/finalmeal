@@ -95,6 +95,7 @@ export function buildConfig(env: NodeJS.ProcessEnv): ExpoConfig {
       'expo-router',
       'expo-font',
       'expo-secure-store',
+      '@maplibre/maplibre-react-native',
       ['expo-notifications', { color: colors.ember, defaultChannel: 'default' }],
       [
         'expo-image-picker',

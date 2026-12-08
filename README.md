@@ -167,7 +167,7 @@ Not yet run on a device: the Phase 5 build was checked by the unit, database, AP
 
 **Pixel 10**
 
-10. Repeat 1, 2, 3 and 5 in the development build, and confirm the WebView map renders (WebGL) and the slider works.
+10. Repeat 1, 2, 3 and 5 in the development build, and confirm the native map renders (pins, the attribution button, no logo, no location dot) and the slider works.
 
 Extra checks on the maps inside scrolling screens (You, other profiles, Saved):
 

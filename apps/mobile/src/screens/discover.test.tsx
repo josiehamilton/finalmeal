@@ -18,7 +18,7 @@ import {
   makeDiscoverPlaces,
   makeKinKaoSelection,
 } from '../test-support/discover';
-import { currentWebView, emitMapEvent, resetMapMock, sentCommands } from '../test-support/map';
+import { currentMapCamera, emitMapEvent, resetMapMock, sentCommands } from '../test-support/map';
 import { makeProfile } from '../test-support/profile';
 
 const mockRouter = { push: jest.fn(), setParams: jest.fn(), back: jest.fn() };
@@ -108,7 +108,7 @@ afterEach(() => jest.useRealTimers());
 describe('Discover tab: the map and the in-view sheet', () => {
   it('opens at the home city and sends the places to the map as pins', async () => {
     await show();
-    expect(currentWebView().source?.html).toContain('"camera":{"lat":49.2827,"lng":-123.1207,"zoom":12}');
+    expect(currentMapCamera()).toEqual({ lat: 49.2827, lng: -123.1207, zoom: 12 });
     const pins = sentCommands().filter((c) => c.type === 'setPins');
     expect(pins[pins.length - 1]).toEqual({ type: 'setPins', pins: pinsForDiscover(makeDiscoverPlaces()) });
   });
@@ -216,7 +216,7 @@ describe('Discover tab: the map and the in-view sheet', () => {
     mockProfile = makeProfile({ homeCity: null });
     await show();
     expect(getCity).not.toHaveBeenCalled();
-    expect(currentWebView().source?.html).toContain(JSON.stringify({ lat: 20, lng: 0, zoom: 1.5 }));
+    expect(currentMapCamera()).toEqual({ lat: 20, lng: 0, zoom: 1.5 });
     expect(WORLD_CAMERA).toEqual({ lat: 20, lng: 0, zoom: 1.5 });
     expect(screen.getByText('Set your home city to start the map there.')).toBeOnTheScreen();
     expect(screen.getByText('Tonkotsu Ramen')).toBeOnTheScreen();

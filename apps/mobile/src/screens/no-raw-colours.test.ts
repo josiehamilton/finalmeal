@@ -20,14 +20,17 @@ describe('colours', () => {
     expect(files.length).toBeGreaterThan(50);
   });
 
-  it('covers the map, its page script and its test support', () => {
+  it('covers the map and its test support', () => {
     const names = files.map((f) => f.replace(root + '/', ''));
     for (const expected of [
       'src/map/PicksMap.tsx',
-      'src/map/map-page.ts',
+      'src/map/NativePicksMap.tsx',
+      'src/map/MapPinMarker.tsx',
+      'src/map/style-cache.ts',
+      'src/map/fit.ts',
       'src/map/bridge.ts',
       'src/map/pins.ts',
-      'src/test-support/fake-maplibre.ts',
+      'src/test-support/map.ts',
     ]) {
       expect(names).toContain(expected);
     }

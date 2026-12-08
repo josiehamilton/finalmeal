@@ -14,7 +14,7 @@ import SharedList from '../../app/(app)/l/[slug]';
 import { openDirections } from '../lib/directions';
 import { clearFollowStates } from '../state/follow-store';
 import { clearSaveStates } from '../state/save';
-import { emitMapEvent, resetMapMock, sentCommands, currentWebView } from '../test-support/map';
+import { currentMapProps, emitMapEvent, resetMapMock, sentCommands } from '../test-support/map';
 import { NOW, makeSharedListPicks, makeSharedListView } from '../test-support/shared-list';
 
 const mockRouter = {
@@ -224,7 +224,7 @@ describe('the map view', () => {
   it('shows a non-interactive map in the list view that opens the map when tapped', async () => {
     await show();
     expect(screen.getByTestId('shared-list-mini-map')).toBeOnTheScreen();
-    expect(currentWebView().source?.html).toMatch(/"interactive":\s*false/);
+    expect(currentMapProps().dragPan).toBe(false);
     await fireEvent.press(screen.getByRole('button', { name: 'Show the map' }));
     expect(screen.getByRole('tab', { name: 'Map' })).toBeSelected();
     expect(screen.queryByTestId('shared-list-mini-map')).toBeNull();
@@ -234,7 +234,7 @@ describe('the map view', () => {
     await show();
     await fireEvent.press(screen.getByRole('tab', { name: 'Map' }));
     expect(screen.getByTestId('shared-list-map')).toBeOnTheScreen();
-    expect(currentWebView().source?.html).toMatch(/"interactive":\s*true/);
+    expect(currentMapProps().dragPan).toBe(true);
     await emitMapEvent({ type: 'ready' });
     const set = sentCommands().filter((c) => c.type === 'setPins');
     const pins = (set[set.length - 1] as { pins: unknown[] }).pins;

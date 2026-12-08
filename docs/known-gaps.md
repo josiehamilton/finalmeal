@@ -55,7 +55,6 @@ Each item names the phase that closes it.
 
 ## Later: Phase 6 leftovers
 
-- One recolour rule set for the app's WebView map and the web map (today `apps/mobile/src/map/map-page.ts` and `apps/web/src/map/recolour.ts` repeat it, with matching tests).
 - Story-image sharing (ShareImage, ShareCard).
 - Share a pick or a profile by link.
 - The `updated …` line on a list only follows picks still in it, so removing a pick doesn't move it and can make it look older (needs a per-owner 'picks changed' time).
@@ -80,8 +79,7 @@ Each item names the phase that closes it.
 
 - Replace the placeholder skull icon and splash with Josie's final designs (re-run `pnpm brand:assets` from new source art).
 - Use development builds instead of Expo Go.
-- Switch the map to `@maplibre/maplibre-react-native` once the app moves to development builds (keep the bridge's `MapPin`/`MapRegion` shapes in `apps/mobile/src/map/bridge.ts`); bundle maplibre-gl with the app instead of loading it from jsDelivr; native pins get accessibility labels (the WebView's markers are not reachable by VoiceOver/TalkBack: Discover's List view is the accessible path until then); the WebView also cannot strictly guarantee "never navigates away" on Android (react-native-webview lets a navigation load if the JS thread is slow to answer within 250 ms), which the native map removes).
-- Map callouts use `system-ui` because Manrope isn't loaded inside the WebView; inline Manrope 700 as an `@font-face` when maplibre-gl is bundled with the app.
+- Native map follow-ups (Phase 8 Task 7 moved the app's maps to `@maplibre/maplibre-react-native`; the WebView, the jsDelivr load and the duplicated recolour rules are gone): the selected pin is not drawn above the others (markers keep their list order); Discover still renders one `Marker` per loaded pin with no cap, so a very dense city may need clustering; the device checks (pins, attribution button, insets, fit zoom, the region on first load, scroll lock in embedded maps) are pending an idle Mac.
 - Check OpenFreeMap's terms and capacity before launch; self-hosted Protomaps is the fallback (spec §7).
 - Verify the splash background colour on real devices.
 - Work through the production configuration checklist in `docs/ops/supabase.md` ("Before the first production push").

@@ -7,7 +7,7 @@ import { makeFinals, makePick } from '../test-support/picks';
 import { announcePicksChanged, resetPickChanges } from '../state/pick-changes';
 import { pinsForPicks } from '../map/pins';
 import { encodeListFilter, filterForChip, filterPicks } from '@finalmeal/core';
-import { currentWebView, emitMapEvent, resetMapMock, sentCommands, webViewMounts } from '../test-support/map';
+import { emitMapEvent, mapMounts, resetMapMock, sentCommands } from '../test-support/map';
 import type { MapPin } from '../map/bridge';
 
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), navigate: jest.fn() };
@@ -292,10 +292,10 @@ describe('You tab', () => {
       await emitMapEvent({ type: 'ready' });
       const fits = () => sentCommands().filter((c) => c.type === 'fitPins').length;
       const before = fits();
-      const mounts = webViewMounts();
+      const mounts = mapMounts();
       await fireEvent.press(chip('Portland'));
       expect(fits()).toBe(before + 1);
-      expect(webViewMounts()).toBe(mounts);
+      expect(mapMounts()).toBe(mounts);
     });
 
     it('locks the page scroll and pull-to-refresh while a finger is on the map', async () => {
@@ -307,9 +307,6 @@ describe('You tab', () => {
       expect(screen.getByTestId('you-scroll').props.scrollEnabled).toBe(false);
       await fireEvent(screen.getByTestId('profile-map'), 'touchEnd');
       expect(screen.getByTestId('you-scroll').props.scrollEnabled).toBe(true);
-      expect(
-        (currentWebView() as unknown as { nestedScrollEnabled?: boolean }).nestedScrollEnabled,
-      ).toBe(true);
     });
 
     it('closes a pin’s card with its close control, which is announced', async () => {
