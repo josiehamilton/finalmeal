@@ -50,6 +50,12 @@ function equal(a: Uint8Array, b: Uint8Array): boolean {
   return diff === 0;
 }
 
+function toBase64(bytes: Uint8Array): string {
+  let binary = '';
+  for (const b of bytes) binary += String.fromCharCode(b);
+  return btoa(binary);
+}
+
 function fromBase64(text: string): Uint8Array {
   const normal = text.replace(/-/g, '+').replace(/_/g, '/');
   const binary = atob(normal);
@@ -149,7 +155,10 @@ export function appAttestVerifier(options: AppAttestOptions): PlatformVerifier {
   return {
     async verify(input) {
       try {
-        if (await check(options, input)) return { result: 'passed', keyId: input.keyId };
+        // The key id was proven equal to the hash of the leaf key, so store its canonical spelling.
+        if ((await check(options, input)) && input.keyId) {
+          return { result: 'passed', keyId: toBase64(fromBase64(input.keyId)) };
+        }
       } catch {
         // Malformed input is a failed check, never an error.
       }

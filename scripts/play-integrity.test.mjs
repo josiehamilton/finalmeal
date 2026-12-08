@@ -55,6 +55,7 @@ const goodPayload = (over = {}) => ({
 // A fake Google: records every call.
 function fakeGoogle({ payload = goodPayload(), decodeStatus = 200, tokenStatus = 200 } = {}) {
   const calls = [];
+  const state = { decodeStatus };
   const fetchImpl = async (url, init) => {
     calls.push({ url: String(url), init });
     if (String(url) === 'https://oauth2.googleapis.com/token') {
@@ -62,12 +63,12 @@ function fakeGoogle({ payload = goodPayload(), decodeStatus = 200, tokenStatus =
       return Response.json({ access_token: 'access-1', expires_in: 3600 });
     }
     if (String(url).startsWith('https://playintegrity.googleapis.com/')) {
-      if (decodeStatus !== 200) return new Response('{}', { status: decodeStatus });
+      if (state.decodeStatus !== 200) return new Response('{}', { status: state.decodeStatus });
       return Response.json(payload);
     }
     throw new Error(`unexpected ${url}`);
   };
-  return { calls, fetchImpl };
+  return { calls, fetchImpl, state };
 }
 
 const make = (google, now = () => NOW) =>
@@ -167,6 +168,28 @@ describe('playIntegrityVerifier', () => {
 
   test('a 400 from Google (a bad token) is failed', async () => {
     assert.equal((await run(make(fakeGoogle({ decodeStatus: 400 })))).result, 'failed');
+  });
+
+  test('a 401, 403 or 404 from Google (our setup is wrong) throws instead of failing the person', async () => {
+    for (const decodeStatus of [401, 403, 404]) {
+      await assert.rejects(run(make(fakeGoogle({ decodeStatus }))), String(decodeStatus));
+    }
+  });
+
+  test('a 401 or 403 drops the cached access token', async () => {
+    for (const bad of [401, 403]) {
+      const google = fakeGoogle();
+      const v = make(google);
+      await run(v);
+      google.state.decodeStatus = bad;
+      await assert.rejects(run(v));
+      google.state.decodeStatus = 200;
+      assert.equal((await run(v)).result, 'passed');
+      const tokenCalls = google.calls.filter(
+        (c) => c.url === 'https://oauth2.googleapis.com/token',
+      );
+      assert.equal(tokenCalls.length, 2, `after ${bad}`);
+    }
   });
 
   test('a Google 503, 429 or network error throws', async () => {

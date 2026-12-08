@@ -110,7 +110,16 @@ export function playIntegrityVerifier(options: PlayIntegrityOptions): PlatformVe
           body: JSON.stringify({ integrity_token: input.token }),
         },
       );
-      if (response.status === 429 || response.status >= 500) {
+      // Google's trouble or ours (API not enabled, service account without access): throw so
+      // nothing is recorded against the person.
+      if (response.status === 401 || response.status === 403) cached = null;
+      if (
+        response.status === 401 ||
+        response.status === 403 ||
+        response.status === 404 ||
+        response.status === 429 ||
+        response.status >= 500
+      ) {
         throw new Error(`Play Integrity answered ${response.status}`);
       }
       if (!response.ok) return failed; // a token Google can't decode

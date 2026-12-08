@@ -29,15 +29,18 @@ const sha = (...parts) => {
 const NOW = new Date('2026-12-08T12:00:00Z');
 const day = 86_400_000;
 
-async function makeCa(name, issuer) {
-  const keys = await webcrypto.subtle.generateKey(ecdsa, true, ['sign', 'verify']);
+async function makeCa(name, issuer, { curve = 'P-256', hash = 'SHA-256', notAfter } = {}) {
+  const keys = await webcrypto.subtle.generateKey({ name: 'ECDSA', namedCurve: curve }, true, [
+    'sign',
+    'verify',
+  ]);
   const cert = await x509.X509CertificateGenerator.create({
     serialNumber: '01',
     subject: `CN=${name}`,
     issuer: issuer ? issuer.cert.subject : `CN=${name}`,
     notBefore: new Date(NOW.getTime() - 30 * day),
-    notAfter: new Date(NOW.getTime() + 30 * day),
-    signingAlgorithm: sign,
+    notAfter: notAfter ?? new Date(NOW.getTime() + 30 * day),
+    signingAlgorithm: { name: 'ECDSA', hash },
     publicKey: keys.publicKey,
     signingKey: issuer ? issuer.keys.privateKey : keys.privateKey,
     extensions: [new x509.BasicConstraintsExtension(true, undefined, true)],
@@ -83,15 +86,18 @@ async function makeAttestation(opts = {}) {
   const leaf = await x509.X509CertificateGenerator.create({
     serialNumber: '02',
     subject: 'CN=leaf',
-    issuer: inter.cert.subject,
+    issuer: (opts.inter ?? inter).cert.subject,
     notBefore: opts.leafNotBefore ?? new Date(NOW.getTime() - day),
     notAfter: opts.leafNotAfter ?? new Date(NOW.getTime() + day),
-    signingAlgorithm: sign,
+    signingAlgorithm: { name: 'ECDSA', hash: opts.leafHash ?? 'SHA-256' },
     publicKey: leafKeys.publicKey,
-    signingKey: inter.keys.privateKey,
+    signingKey: (opts.signWith ?? opts.inter ?? inter).keys.privateKey,
     extensions: [new x509.Extension(NONCE_OID, false, nonceExtensionValue(nonce))],
   });
-  const x5c = opts.x5c ?? [Buffer.from(leaf.rawData), Buffer.from(inter.cert.rawData)];
+  const x5c = opts.x5c ?? [
+    Buffer.from(leaf.rawData),
+    Buffer.from((opts.inter ?? inter).cert.rawData),
+  ];
   const object = {
     fmt: opts.fmt ?? 'apple-appattest',
     attStmt: { x5c, receipt: Buffer.from('receipt') },
@@ -172,8 +178,9 @@ describe('appAttestVerifier', () => {
     assert.equal((await run(verifier(), att)).result, 'failed');
   });
 
-  test('rule 4: a key id that is not the hash of the leaf key fails', async () => {
-    const att = await makeAttestation({ keyId: Buffer.alloc(32, 7).toString('base64') });
+  test('rule 4: a key id that is not the hash of the leaf key fails (rule 8 still satisfied)', async () => {
+    const other = Buffer.alloc(32, 7);
+    const att = await makeAttestation({ credId: other, keyId: other.toString('base64') });
     assert.equal((await run(verifier(), att)).result, 'failed');
   });
 
@@ -204,6 +211,38 @@ describe('appAttestVerifier', () => {
   test('rule 8: a credential id that is not the key hash fails', async () => {
     const att = await makeAttestation({ credId: Buffer.alloc(32, 9) });
     assert.equal((await run(verifier(), att)).result, 'failed');
+  });
+
+  test('the stored key id is canonical standard base64, even if sent as base64url', async () => {
+    let att;
+    for (let i = 0; i < 50; i++) {
+      att = await makeAttestation();
+      if (/[+/]/.test(att.keyId)) break;
+    }
+    const url = att.keyId.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    const out = await run(verifier(), { ...att, keyId: url });
+    assert.equal(out.result, 'passed');
+    assert.equal(out.keyId, att.keyId);
+  });
+
+  test("a leaf signed by a rogue key under the intermediate's name fails", async () => {
+    const rogue = await makeCa('Rogue');
+    const att = await makeAttestation({ signWith: rogue });
+    assert.equal((await run(verifier(), att)).result, 'failed');
+  });
+
+  test('an expired intermediate fails', async () => {
+    const old = await makeCa('Old Intermediate', ca, { notAfter: new Date(NOW.getTime() - day) });
+    const att = await makeAttestation({ inter: old });
+    assert.equal((await run(verifier(), att)).result, 'failed');
+  });
+
+  test("a P-384 / SHA-384 root and intermediate (like Apple's) with a valid leaf passes", async () => {
+    const root384 = await makeCa('Root 384', null, { curve: 'P-384', hash: 'SHA-384' });
+    const inter384 = await makeCa('Inter 384', root384, { curve: 'P-384', hash: 'SHA-384' });
+    const att = await makeAttestation({ inter: inter384, leafHash: 'SHA-384' });
+    const out = await run(verifier({ rootPem: root384.cert.toString('pem') }), att);
+    assert.equal(out.result, 'passed');
   });
 
   test('malformed input fails and never throws', async () => {
