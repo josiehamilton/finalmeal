@@ -29,6 +29,7 @@ function setup({
   onSend,
 }) {
   const calls = [];
+  let ticketCount = 0;
   const rpc = async (name, args) => {
     calls.push({ name, args });
     if (name === 'record_push_tickets' && failRecord)
@@ -43,7 +44,7 @@ function setup({
     name: 'fake',
     send: async (messages) =>
       (onSend?.(messages), messages).map(
-        (m) => results[m.to] ?? { ok: true, ticketId: `tk-${m.to}` },
+        (m) => results[m.to] ?? { ok: true, ticketId: `tk-${++ticketCount}` },
       ),
   };
   const deps = {
@@ -72,7 +73,7 @@ describe('runPushBatch', () => {
     const rec = calls.filter((c) => c.name === 'record_push_tickets');
     assert.equal(rec.length, 1);
     assert.deepEqual(rec[0].args.p_rows, [
-      { outbox_id: 'row-1', expo_token: 'A', ticket_id: 'tk-A' },
+      { outbox_id: 'row-1', expo_token: 'A', ticket_id: 'tk-1' },
     ]);
     assert.deepEqual(calls.find((c) => c.name === 'forget_push_tokens').args.p_tokens, ['B']);
     assert.deepEqual(reply, {
@@ -195,10 +196,27 @@ describe('runPushBatch', () => {
     assert.deepEqual(sends, [4]);
     const rows = calls.find((c) => c.name === 'record_push_tickets').args.p_rows;
     assert.deepEqual(rows, [
-      { outbox_id: 'row-1', expo_token: 'A', ticket_id: 'tk-A' },
-      { outbox_id: 'row-2', expo_token: 'A', ticket_id: 'tk-A' },
-      { outbox_id: 'row-3', expo_token: 'C', ticket_id: 'tk-C' },
+      { outbox_id: 'row-1', expo_token: 'A', ticket_id: 'tk-1' },
+      { outbox_id: 'row-2', expo_token: 'A', ticket_id: 'tk-2' },
+      { outbox_id: 'row-3', expo_token: 'C', ticket_id: 'tk-3' },
     ]);
     assert.deepEqual(finishes(calls), { sent: ['row-1', 'row-2', 'row-3'] });
+  });
+
+  test('a receipts failure still replies and forgets tokens found gone at send time', async () => {
+    const { deps, calls } = setup({
+      rows: [row(1)],
+      tokens: { 'user-1': ['A', 'B'] },
+      results: { B: { ok: false, transient: false, tokenGone: true } },
+      receipts: [{ ticket_id: 't1', expo_token: 'X' }],
+    });
+    deps.receipts = {
+      check: async () => {
+        throw new Error('expo down');
+      },
+    };
+    const reply = await runPushBatch(deps);
+    assert.equal(reply.sent, 1);
+    assert.deepEqual(calls.find((c) => c.name === 'forget_push_tokens').args.p_tokens, ['B']);
   });
 });

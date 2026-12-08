@@ -43,15 +43,12 @@ Deno.serve(async (request) => {
       rpc,
       sender,
       receipts: sender.name === 'expo' ? expoReceipts({ fetch, accessToken }) : undefined,
-      // Task 3 swaps this read for a SQL function.
-      tokensFor: async (userIds) => {
-        const response = await fetch(
-          `${url}/rest/v1/push_tokens?select=user_id,expo_token&user_id=in.(${userIds.join(',')})`,
-          { headers },
-        );
-        if (!response.ok) throw new Error(`push_tokens failed: ${response.status}`);
-        return (await response.json()) as { user_id: string; expo_token: string }[];
-      },
+      // Only tokens of people with a live session (signed out everywhere = no push).
+      tokensFor: async (userIds) =>
+        ((await rpc('push_tokens_for', { p_user_ids: userIds })) ?? []) as {
+          user_id: string;
+          expo_token: string;
+        }[],
     });
     return json(reply);
   } catch (error) {

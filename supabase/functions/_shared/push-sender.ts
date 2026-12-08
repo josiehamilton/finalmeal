@@ -102,7 +102,8 @@ export function expoSender(deps: ExpoDeps): PushSender {
         ),
       });
     } catch {
-      // Network error or timeout: nothing was accepted, so a retry cannot duplicate.
+      // Network error or timeout: nothing was seen to be accepted, so we retry. A timeout can
+      // (rarely) duplicate a push, because Expo may have accepted the request before we gave up.
       return chunk.map(() => TRANSIENT);
     }
     if (response.status === 429 || response.status >= 500) return chunk.map(() => TRANSIENT);

@@ -780,9 +780,11 @@ export type Database = {
           activity_id: string;
           attempts: number;
           body: string;
+          claimed_at: string | null;
           created_at: string;
           data: NonNullable<Json>;
           id: string;
+          not_before: string | null;
           sender: string | null;
           sent_at: string | null;
           status: string;
@@ -794,9 +796,11 @@ export type Database = {
           activity_id: string;
           attempts?: number;
           body: string;
+          claimed_at?: string | null;
           created_at?: string;
           data?: NonNullable<Json>;
           id?: string;
+          not_before?: string | null;
           sender?: string | null;
           sent_at?: string | null;
           status?: string;
@@ -807,9 +811,11 @@ export type Database = {
           activity_id?: string;
           attempts?: number;
           body?: string;
+          claimed_at?: string | null;
           created_at?: string;
           data?: NonNullable<Json>;
           id?: string;
+          not_before?: string | null;
           sender?: string | null;
           sent_at?: string | null;
           status?: string;
@@ -1490,9 +1496,11 @@ export type Database = {
           activity_id: string;
           attempts: number;
           body: string;
+          claimed_at: string | null;
           created_at: string;
           data: NonNullable<Json>;
           id: string;
+          not_before: string | null;
           sender: string | null;
           sent_at: string | null;
           status: string;
@@ -2225,6 +2233,13 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      push_tokens_for: {
+        Args: { p_user_ids: string[] };
+        Returns: {
+          expo_token: string;
+          user_id: string;
+        }[];
+      };
       record_attestation: {
         Args: { p_platform: string; p_result: string; p_user_id: string };
         Returns: string;
@@ -2246,6 +2261,7 @@ export type Database = {
         Args: { p_accept: boolean; p_follower_id: string };
         Returns: undefined;
       };
+      run_cleanup: { Args: Record<PropertyKey, never>; Returns: Json };
       save_dish: { Args: { p_dish_id: string; p_via_pick_id?: string }; Returns: undefined };
       save_list: { Args: { p_slug: string }; Returns: number };
       search_cities: {

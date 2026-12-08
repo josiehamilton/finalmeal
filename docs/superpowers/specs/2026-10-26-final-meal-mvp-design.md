@@ -54,7 +54,9 @@ Feed ads + paid ad removal (pricing decided after the cost model), story-image s
  Both ─▶ MapLibre ─▶ map tiles                    Storage (photos, image resizing)
                                                   Realtime (activity)
                                                   Edge Functions (attestation, push,
-                                                  link previews; trust is a pg_cron SQL job)
+                                                  link previews; pg_cron jobs run trust,
+                                                  cleanup, and call the push and
+                                                  geocoding functions through pg_net)
                                                         ▲
                          Overture Maps places ──────────┘ monthly import job
 ```
@@ -101,7 +103,7 @@ All tables use UUID primary keys and `created_at`/`updated_at` timestamps. Row-l
 | `notifications` | `user_id`, `activity_id`, `read_at` | per-recipient inbox |
 | `push_tokens` | `user_id`, `expo_token`, `platform`, `updated_at` | written only by `register_push_token`; a token seen under another person moves to the caller |
 | `notification_preferences` | `user_id`, `push_dethroned`, `push_new_followers`, `push_saves`, `push_friends_finals` | one row per profile (created by a trigger), all default on; the person can change only these four |
-| `push_outbox` | `user_id`, `activity_id`, `title`, `body`, `data`, `status` (`pending`/`sending`/`sent`/`failed`/`skipped`; skipped = no longer wanted when it came up), `sender`, `attempts`, `sent_at` | queued pushes, filled when an activity is committed; the `push-dispatch` function delivers them through Expo (or `log` / `noop`). A row whose attempts all failed for a temporary reason (Expo 429, 5xx, unreachable) goes back to `pending` and is given up as `failed` after 3 attempts; no client access |
+| `push_outbox` | `user_id`, `activity_id`, `title`, `body`, `data`, `status` (`pending`/`sending`/`sent`/`failed`/`skipped`; skipped = no longer wanted when it came up), `sender`, `attempts`, `claimed_at`, `not_before`, `sent_at` | queued pushes, filled when an activity is committed; the `push-dispatch` function delivers them through Expo (or `log` / `noop`). A row whose attempts all failed for a temporary reason (Expo 429, 5xx, unreachable) goes back to `pending` after a wait (`not_before`, 2^attempts minutes) and is given up as `failed` after 3 attempts; a row left `sending` for more than 10 minutes (`claimed_at`) is claimed again; tokens are read only for people with a live session; `pg_cron` calls `push-dispatch` every minute and `geocode-places` every 5 minutes once the schedules are on (two Vault secrets), and a daily cleanup deletes old rows; no client access |
 | `push_tickets` | `outbox_id`, `expo_token`, `ticket_id` (unique), `created_at`, `checked_at` | the Expo ticket of each delivered message; its receipt is read 15 minutes later and a `DeviceNotRegistered` answer (in the ticket or the receipt) deletes that token; service role only |
 | `follow_push_log` | `actor_id`, `user_id`, `last_pushed_at` | remembers the last "started following you" push so a re-follow within 24 hours does not push again; no client access |
 | `save_push_log` | `actor_id`, `pick_id`, `last_pushed_at` | remembers the last "saved your pick" push so save, unsave, save again does not push the owner twice in 24 hours; no client access |

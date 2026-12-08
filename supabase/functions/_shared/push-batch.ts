@@ -124,14 +124,20 @@ export async function runPushBatch(deps: PushBatchDeps): Promise<PushBatchReply>
   }
 
   if (deps.receipts) {
-    const claimed = (await rpc('claim_push_receipts', { p_limit: 1000 })) as {
-      ticket_id: string;
-      expo_token: string;
-    }[];
-    reply.receiptsChecked = claimed.length;
-    if (claimed.length > 0) {
-      const answers = await deps.receipts.check(claimed.map((c) => c.ticket_id));
-      for (const c of claimed) if (answers[c.ticket_id] === 'gone') gone.add(c.expo_token);
+    // Best effort: a failure here must not hide what the run already did (rows are finished and
+    // tokens found gone at send time are still forgotten below).
+    try {
+      const claimed = (await rpc('claim_push_receipts', { p_limit: 1000 })) as {
+        ticket_id: string;
+        expo_token: string;
+      }[];
+      reply.receiptsChecked = claimed.length;
+      if (claimed.length > 0) {
+        const answers = await deps.receipts.check(claimed.map((c) => c.ticket_id));
+        for (const c of claimed) if (answers[c.ticket_id] === 'gone') gone.add(c.expo_token);
+      }
+    } catch {
+      console.error('[push] could not check receipts');
     }
   }
 

@@ -243,6 +243,18 @@ There is no admin dashboard. `pnpm mod -- <command>` talks to the database direc
 
 An account is also flagged automatically when 3 different trusted people have open reports against it in 30 days. See `docs/ops/supabase.md` ("Reports and moderation").
 
+## Schedules
+
+The database calls `push-dispatch` (every minute) and `geocode-places` (every 5 minutes) itself, and cleans up old queue rows at 03:17 daily. The jobs exist everywhere but only call the functions while two Vault secrets are set, so a local stack stays quiet (and so do tests) until you ask:
+
+| Command | What it does |
+|---|---|
+| `pnpm schedules -- on` | Turns the calls on (local: the gateway and the service key from `packages/api/.env.test.local`). |
+| `pnpm schedules -- off` | Turns them off again. |
+| `pnpm schedules -- status` | Says whether each secret is set (never the value) and shows the last 5 runs of each job. |
+
+`on` and `off` refuse a database that isn't on your machine unless you add `--remote` and set `SCHEDULES_PROJECT_URL` and `SCHEDULES_SERVICE_KEY` (for example `DATABASE_URL=... SCHEDULES_PROJECT_URL=... SCHEDULES_SERVICE_KEY=... pnpm schedules -- --remote on`). Serve the functions first (`pnpm exec supabase functions serve`) or the calls fail. Turn the schedules off after trying them. See `docs/ops/supabase.md` ("Schedules").
+
 ## Local tools
 
 - **Studio** (browse the database): http://127.0.0.1:54323
