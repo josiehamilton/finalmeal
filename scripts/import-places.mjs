@@ -12,6 +12,7 @@
 //   other flags: --out <file> (the seed file to write),
 //                --release YYYY-MM-DD.N (default: the "latest" release in Overture's STAC catalog)
 //                --no-close-missing (with --upsert: skip closing places this release no longer has)
+//                --allow-mass-close (with --upsert: close even if over 10% of the box's open places would close)
 //   After a successful --upsert of a real release, every overture place inside the same box that
 //   the release did not keep (last_seen_release is not this release) is closed with the release's date.
 //   pnpm db:import-places -- <the same flags>
@@ -104,6 +105,7 @@ function parseArgs(argv) {
     out: DEFAULT_OUT,
     release: null,
     closeMissing: true,
+    allowMassClose: false,
   };
   const value = (i, flag) => argv[i + 1] ?? fail(`${flag} needs a value`);
   for (let i = 0; i < argv.length; i++) {
@@ -116,6 +118,7 @@ function parseArgs(argv) {
     else if (arg === '--out') opts.out = resolve(value(i++, arg));
     else if (arg === '--release') opts.release = value(i++, arg);
     else if (arg === '--no-close-missing') opts.closeMissing = false;
+    else if (arg === '--allow-mass-close') opts.allowMassClose = true;
     else fail('unknown argument (see the usage at the top of scripts/import-places.mjs)');
   }
   if (opts.bbox !== null && !BBOXES[opts.bbox]) {
@@ -530,6 +533,30 @@ export async function closeMissingPlaces(sql, { release, releaseDate, box }) {
   return Number(n);
 }
 
+// The upsert of a release and, after it, the close step. `target` = { release, releaseDate, box } where
+// box is the --bbox box, or null for --all (the whole world). `sql` is an open connection.
+// The close step refuses (throws) when more than 10% of the open places in the box would close,
+// unless --allow-mass-close is given; the upserts already done stay.
+export async function runUpsert(rowStream, sql, opts, { release, releaseDate, box }) {
+  await upsertPlaces(rowStream, sql);
+  if (!shouldCloseMissing(opts)) return { closed: null };
+  const b = box ?? WORLD_BOX;
+  if (!opts.allowMassClose) {
+    const [{ open_total: open, would_close: would }] = await sql`
+      select * from public.count_missing_places(
+        ${release}, ${b.minLng}, ${b.minLat}, ${b.maxLng}, ${b.maxLat})`;
+    if (would * 10 > open) {
+      throw new Error(
+        `Refusing to close ${would} of ${open} places (over 10%). ` +
+          'Re-run with --allow-mass-close if this release really dropped them.',
+      );
+    }
+  }
+  const closed = await closeMissingPlaces(sql, { release, releaseDate, box: b });
+  console.log(`${closed} places no longer in Overture marked closed`);
+  return { closed };
+}
+
 // `sql` is an open postgres connection (the caller ends it).
 export async function upsertPlaces(rowStream, sql) {
   let inserted = 0;
@@ -720,20 +747,11 @@ async function main() {
       const { default: postgres } = await import('postgres');
       const sql = postgres(opts.dbUrl, { max: 1, onnotice: () => {} });
       try {
-        await upsertPlaces(stream, sql);
-        if (shouldCloseMissing(opts)) {
-          let closed;
-          try {
-            closed = await closeMissingPlaces(sql, {
-              release,
-              releaseDate: toPlaceOpts.releaseDate,
-              box: box ?? WORLD_BOX,
-            });
-          } catch (err) {
-            fail(`database error: ${err.message}`);
-          }
-          console.log(`${closed} places no longer in Overture marked closed`);
-        }
+        await runUpsert(stream, sql, opts, {
+          release,
+          releaseDate: toPlaceOpts.releaseDate,
+          box,
+        });
       } finally {
         await sql.end();
       }

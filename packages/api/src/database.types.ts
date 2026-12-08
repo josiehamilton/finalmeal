@@ -1470,6 +1470,13 @@ export type Database = {
           isSetofReturn: true;
         };
       };
+      count_missing_places: {
+        Args: { p_release: string; p_xmax: number; p_xmin: number; p_ymax: number; p_ymin: number };
+        Returns: {
+          open_total: number;
+          would_close: number;
+        }[];
+      };
       create_custom_place: {
         Args: {
           p_address?: string;

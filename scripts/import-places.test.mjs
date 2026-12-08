@@ -773,8 +773,94 @@ describe('closing places a release no longer has', () => {
     );
   });
 
-  test('--no-close-missing is an accepted flag', () => {
-    const r = run(['--fixture', fixture, '--upsert', '--all', '--no-close-missing']);
+  // A fake `sql` for runUpsert: answers the count dry run and the close, and records the order.
+  function runSql({ open = 100, would = 5, closed = 5 } = {}) {
+    const order = [];
+    const calls = [];
+    const sql = async (strings, ...values) => {
+      const text = strings.join('?');
+      calls.push({ text, values });
+      if (text.includes('count_missing_places')) {
+        order.push('count');
+        return [{ open_total: open, would_close: would }];
+      }
+      if (text.includes('mark_missing_places_closed')) {
+        order.push('close');
+        return [{ n: closed }];
+      }
+      order.push('other');
+      return [{ total: 1 }];
+    };
+    sql.unsafe = async (text, params) => {
+      order.push('upsert');
+      return JSON.parse(params[0]).map(() => ({ inserted: true }));
+    };
+    return { sql, order, calls };
+  }
+  const oneRow = async function* () {
+    yield { source_id: 'a', last_seen_release: 'r' };
+  };
+  const target = { release: '2026-12-01.0', releaseDate: '2026-12-01', box: mod_box() };
+  function mod_box() {
+    return { minLat: 49, maxLat: 49.45, minLng: -123.35, maxLng: -122.5 };
+  }
+  const real = { upsert: true, closeMissing: true, allowMassClose: false, fixture: null };
+
+  test('runUpsert upserts, then checks the guard, then closes', async () => {
+    const { sql, order } = runSql();
+    const lines = [];
+    const orig = console.log;
+    console.log = (m) => lines.push(m);
+    try {
+      const r = await mod.runUpsert(oneRow(), sql, real, target);
+      assert.equal(r.closed, 5);
+    } finally {
+      console.log = orig;
+    }
+    const iUp = order.indexOf('upsert');
+    assert.ok(
+      iUp >= 0 && iUp < order.indexOf('count') && order.indexOf('count') < order.indexOf('close'),
+    );
+    assert.ok(lines.includes('5 places no longer in Overture marked closed'));
+  });
+
+  test('--all closes in the whole-world box', async () => {
+    const { sql, calls } = runSql();
+    await mod.runUpsert(oneRow(), sql, real, { ...target, box: null });
+    const close = calls.find((c) => c.text.includes('mark_missing_places_closed'));
+    assert.deepEqual(close.values.slice(2), [-180, -90, 180, 90]);
+  });
+
+  test('--no-close-missing and fixture runs upsert but never count or close', async () => {
+    for (const o of [
+      { ...real, closeMissing: false },
+      { ...real, fixture: '/x.csv' },
+    ]) {
+      const { sql, order } = runSql();
+      await mod.runUpsert(oneRow(), sql, o, target);
+      assert.ok(order.includes('upsert'));
+      assert.ok(!order.includes('count') && !order.includes('close'));
+    }
+  });
+
+  test('the guard refuses to close more than 10%, closes at exactly 10%, and --allow-mass-close overrides', async () => {
+    const refused = runSql({ open: 100, would: 11 });
+    await assert.rejects(
+      mod.runUpsert(oneRow(), refused.sql, real, target),
+      /Refusing to close 11 of 100 places \(over 10%\)\. Re-run with --allow-mass-close if this release really dropped them\./,
+    );
+    assert.ok(!refused.order.includes('close'));
+    assert.ok(refused.order.includes('upsert'));
+    const ok = runSql({ open: 100, would: 10 });
+    await mod.runUpsert(oneRow(), ok.sql, real, target);
+    assert.ok(ok.order.includes('close'));
+    const forced = runSql({ open: 100, would: 11 });
+    await mod.runUpsert(oneRow(), forced.sql, { ...real, allowMassClose: true }, target);
+    assert.ok(forced.order.includes('close') && !forced.order.includes('count'));
+  });
+
+  test('--allow-mass-close is parsed', () => {
+    const r = run(['--fixture', fixture, '--upsert', '--all', '--allow-mass-close']);
     assert.doesNotMatch(r.all, /unknown argument/);
   });
 });
