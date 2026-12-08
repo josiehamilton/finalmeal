@@ -15,7 +15,11 @@ import { useSession } from '../../src/providers/SessionProvider';
 export default function NameStep() {
   const router = useRouter();
   const { session } = useSession();
-  const viaProvider = ['apple', 'google'].includes(String(session?.user?.app_metadata?.provider));
+  // `providers` lists every way the account signs in; older sessions only have `provider`.
+  const meta = session?.user?.app_metadata;
+  const viaProvider = (Array.isArray(meta?.providers) ? meta.providers : [meta?.provider]).some(
+    (p) => p === 'apple' || p === 'google',
+  );
   const params = useLocalSearchParams<{ first?: string; last?: string }>();
   const [first, setFirst] = useState(typeof params.first === 'string' ? params.first : '');
   const [last, setLast] = useState(typeof params.last === 'string' ? params.last : '');

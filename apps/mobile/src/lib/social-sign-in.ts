@@ -76,6 +76,8 @@ export async function signInWithApple(client: FinalMealClient): Promise<AppleNam
   };
 }
 
+const GOOGLE_SIGN_OUT_TIMEOUT_MS = 3000;
+
 let googleConfigured = false;
 
 /** Test only: forgets that the Google SDK was configured. */
@@ -111,6 +113,14 @@ export async function signInWithGoogle(
     await signInWithIdToken(client, { provider: 'google', token: idToken });
     return 'signed-in';
   } finally {
-    await GoogleSignin.signOut().catch(() => {});
+    // Bounded: a native call that never settles must not leave the buttons disabled.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([
+      GoogleSignin.signOut().catch(() => {}),
+      new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, GOOGLE_SIGN_OUT_TIMEOUT_MS);
+      }),
+    ]);
+    clearTimeout(timer);
   }
 }

@@ -53,7 +53,8 @@ function signInMessage(e: unknown): string {
 /** The canvas "Welcome" board, map version, with Apple and Google when the build has them. */
 export function WelcomeScreen({ notice, onRetry, retrying = false }: WelcomeScreenProps) {
   const router = useRouter();
-  const { refreshProfile } = useSession();
+  const { refreshProfile, session } = useSession();
+  const sessionUserId = session?.user?.id ?? null;
   const toEmail = () => router.push('/email');
   const [appleAvailable, setAppleAvailable] = useState(false);
   const googleAvailable = isGoogleSignInAvailable();
@@ -63,7 +64,7 @@ export function WelcomeScreen({ notice, onRetry, retrying = false }: WelcomeScre
   const running = useRef(false);
   // Once Supabase has signed the person in, a failed profile read is retried without asking Apple
   // or Google again (Apple only shares the name the first time).
-  const signedIn = useRef<{ first: string; last: string } | null>(null);
+  const signedIn = useRef<{ first: string; last: string; userId: string } | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -75,15 +76,34 @@ export function WelcomeScreen({ notice, onRetry, retrying = false }: WelcomeScre
     };
   }, []);
 
+  // The kept result belongs to one session: drop it when that session ends or changes hands.
+  useEffect(() => {
+    if (signedIn.current && signedIn.current.userId !== sessionUserId) signedIn.current = null;
+  }, [sessionUserId]);
+
+  async function currentUserId(): Promise<string | null> {
+    const { data } = await getSupabase().auth.getSession();
+    return data.session?.user?.id ?? null;
+  }
+
   async function provider(run: () => Promise<{ first: string; last: string } | 'cancelled'>) {
     if (running.current) return;
     running.current = true;
     setSigningIn(true);
     setSignInError(null);
     try {
-      const result = signedIn.current ?? (await run());
-      if (result === 'cancelled') return;
-      signedIn.current = result;
+      // Reuse a kept result only while the session is still the person it was made for.
+      let kept = signedIn.current;
+      if (kept && kept.userId !== (await currentUserId())) kept = signedIn.current = null;
+      let result: { first: string; last: string };
+      if (kept) {
+        result = kept;
+      } else {
+        const fresh = await run();
+        if (fresh === 'cancelled') return;
+        result = fresh;
+        signedIn.current = { ...fresh, userId: (await currentUserId()) ?? '' };
+      }
       const profile = await refreshProfile();
       signedIn.current = null;
       const href = routeAfterSignIn(profile);

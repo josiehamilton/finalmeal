@@ -23,8 +23,11 @@ jest.mock('@finalmeal/api', () => ({
 }));
 jest.mock('../lib/supabase', () => ({ getSupabase: () => ({ fake: 'client' }) }));
 let mockProvider: string | undefined = 'email';
+let mockProviders: string[] | undefined;
 jest.mock('../providers/SessionProvider', () => ({
-  useSession: () => ({ session: { user: { app_metadata: { provider: mockProvider } } } }),
+  useSession: () => ({
+    session: { user: { app_metadata: { provider: mockProvider, providers: mockProviders } } },
+  }),
 }));
 const mockSignOut = jest.mocked(signOut);
 
@@ -35,6 +38,7 @@ describe('Name step', () => {
     jest.clearAllMocks();
     mockParams = {};
     mockProvider = 'email';
+    mockProviders = undefined;
     mockRouter.canGoBack.mockReturnValue(false);
     mockSignOut.mockResolvedValue(undefined);
   });
@@ -171,4 +175,14 @@ describe('Name step', () => {
       expect(mockSignOut).toHaveBeenCalledWith({ fake: 'client' }, 'local');
     },
   );
+
+  it('reads the providers list too: an account linked with Apple goes back to Welcome', async () => {
+    mockProvider = 'email';
+    mockProviders = ['email', 'apple'];
+    mockRouter.canGoBack.mockReturnValue(true);
+    await render(<Name />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+    expect(mockRouter.replace).toHaveBeenCalledWith('/welcome');
+    expect(mockRouter.dismissTo).not.toHaveBeenCalled();
+  });
 });

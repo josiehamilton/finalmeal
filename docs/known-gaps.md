@@ -95,6 +95,7 @@ Each item names the phase that closes it.
 - **Phase 8:** onboarding resume from a stored step. Today `routeFor` infers it from the profile: someone who quit on the photo step resumes at the first-pick step (the photo can still be added from Edit profile), and someone whose finish call failed after the pick saved sees the first-pick intro again (Skip for now still works).
 - **Phase 8:** Google Play needs a web page where people can ask to delete their account (the in-app deletion is built; the store also wants a public web path).
 - **Phase 8:** Email a confirmation when an account is deleted (needs the production email sender).
+- Settings, Sign-in method shows the account's first provider (`app_metadata.provider`), so an email account later linked through Apple or Google still reads `Email`.
 
 ## Merging places-overture and phase-6-sharing (done 2026-12-07)
 

@@ -179,6 +179,25 @@ describe('social sign-in', () => {
       expect(google.signOut).toHaveBeenCalledTimes(1);
     });
 
+    it('ends the Google session when signIn itself throws', async () => {
+      google.signIn.mockRejectedValue(new Error('x'));
+      await expect(signInWithGoogle(client)).rejects.toMatchObject({ code: 'sign_in_failed' });
+      expect(google.signOut).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not wait for ever on a Google signOut that never settles', async () => {
+      jest.useFakeTimers();
+      try {
+        google.signIn.mockResolvedValue({ type: 'success', data: { idToken: 't' } } as never);
+        google.signOut.mockReturnValue(new Promise(() => {}));
+        const done = signInWithGoogle(client);
+        await jest.advanceTimersByTimeAsync(3100);
+        await expect(done).resolves.toBe('signed-in');
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
     it('does not fail the sign-in when ending the Google session fails', async () => {
       google.signIn.mockResolvedValue({ type: 'success', data: { idToken: 't' } } as never);
       google.signOut.mockRejectedValue(new Error('x'));

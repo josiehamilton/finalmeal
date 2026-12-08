@@ -15,10 +15,14 @@ jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockPush, replace: mockReplace }),
 }));
 const mockRefreshProfile = jest.fn();
+let mockSession: { user: { id: string } } | null = null;
 jest.mock('../providers/SessionProvider', () => ({
-  useSession: () => ({ refreshProfile: mockRefreshProfile }),
+  useSession: () => ({ refreshProfile: mockRefreshProfile, session: mockSession }),
 }));
-jest.mock('../lib/supabase', () => ({ getSupabase: () => ({ fake: 'client' }) }));
+const mockGetSession = jest.fn();
+jest.mock('../lib/supabase', () => ({
+  getSupabase: () => ({ fake: 'client', auth: { getSession: mockGetSession } }),
+}));
 jest.mock('../lib/social-sign-in', () => ({
   isAppleSignInAvailable: jest.fn(),
   isGoogleSignInAvailable: jest.fn(),
@@ -36,6 +40,8 @@ const COPY = 'That didn’t work. Try again, or use your email.';
 describe('WelcomeScreen', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockSession = null;
+    mockGetSession.mockResolvedValue({ data: { session: { user: { id: 'a' } } } });
     mockAppleAvailable.mockResolvedValue(false);
     mockGoogleAvailable.mockReturnValue(false);
     mockRefreshProfile.mockResolvedValue(null);
@@ -214,6 +220,43 @@ describe('WelcomeScreen', () => {
       );
       expect(mockApple).toHaveBeenCalledTimes(1);
       expect(mockRefreshProfile).toHaveBeenCalledTimes(2);
+    });
+
+    it.each([
+      ['the session is gone', { data: { session: null } }],
+      ['the session belongs to someone else', { data: { session: { user: { id: 'b' } } } }],
+    ])('runs the sheet again, reusing no names, when %s before the retry', async (_n, after) => {
+      mockAppleAvailable.mockResolvedValue(true);
+      mockApple
+        .mockResolvedValueOnce({ givenName: 'Ann', familyName: 'A' })
+        .mockResolvedValueOnce({ givenName: null, familyName: null });
+      mockRefreshProfile.mockRejectedValueOnce(new TypeError('Network request failed'));
+      await render(<WelcomeScreen />);
+      await fireEvent.press(await screen.findByRole('button', { name: 'Continue with Apple' }));
+      await screen.findByText('Can’t reach the kitchen right now.');
+      mockGetSession.mockResolvedValue(after);
+      await fireEvent.press(screen.getByRole('button', { name: 'Continue with Apple' }));
+      await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/name'));
+      expect(mockApple).toHaveBeenCalledTimes(2);
+      expect(mockReplace).not.toHaveBeenCalledWith(expect.stringContaining('Ann'));
+    });
+
+    it('forgets the kept result when the session ends', async () => {
+      mockAppleAvailable.mockResolvedValue(true);
+      mockApple
+        .mockResolvedValueOnce({ givenName: 'Ann', familyName: 'A' })
+        .mockResolvedValueOnce({ givenName: null, familyName: null });
+      mockRefreshProfile.mockRejectedValueOnce(new TypeError('Network request failed'));
+      mockSession = { user: { id: 'a' } };
+      const view = await render(<WelcomeScreen />);
+      await fireEvent.press(await screen.findByRole('button', { name: 'Continue with Apple' }));
+      await screen.findByText('Can’t reach the kitchen right now.');
+      mockSession = null;
+      await view.rerender(<WelcomeScreen />);
+      // getSession still says "a" (a stale answer); the session change alone must clear it.
+      await fireEvent.press(screen.getByRole('button', { name: 'Continue with Apple' }));
+      await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/name'));
+      expect(mockApple).toHaveBeenCalledTimes(2);
     });
 
     it('shows the friendly message when the profile cannot be read after signing in', async () => {
