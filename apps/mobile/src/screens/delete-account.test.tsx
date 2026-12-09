@@ -12,6 +12,7 @@ import {
   signOut,
   verifyEmailCode,
 } from '@finalmeal/api';
+import { forgetAttestation } from '../lib/attestation';
 import DeleteAccount from '../../app/(app)/settings/delete-account';
 import { makeExport } from '../test-support/export';
 
@@ -38,12 +39,14 @@ jest.mock('../lib/link-origin', () => ({ appLinkOrigin: () => 'https://finalmeal
 let mockEmail: string | undefined = 'josie@example.com';
 jest.mock('../providers/SessionProvider', () => ({
   useSession: () => ({
-    session: { user: { email: mockEmail } },
+    session: { user: { id: 'user-1', email: mockEmail } },
     profile: jest.requireActual('../test-support/profile').makeProfile(),
     loading: false,
     error: null,
   }),
 }));
+jest.mock('../lib/attestation', () => ({ forgetAttestation: jest.fn() }));
+const mockForget = jest.mocked(forgetAttestation);
 const mockSend = jest.mocked(sendEmailCode);
 const mockVerify = jest.mocked(verifyEmailCode);
 const mockDelete = jest.mocked(deleteMyAccount);
@@ -177,6 +180,7 @@ describe('Delete account', () => {
     expect(mockDelete).toHaveBeenCalledWith({ fake: 'client' });
     expect(mockSignOut).toHaveBeenCalledWith({ fake: 'client' }, 'local');
     expect(alert).toHaveBeenLastCalledWith('Your account is deleted.');
+    expect(mockForget).toHaveBeenCalledWith('user-1');
     // The sign-in gate sends a signed-out person to Welcome; the screen does not navigate itself.
     expect(mockRouter.replace).not.toHaveBeenCalled();
   });
@@ -279,6 +283,13 @@ describe('Delete account', () => {
     await act(async () => alertButton('Delete your account for good?', 'Delete').onPress?.());
     expect(mockSignOut).toHaveBeenCalledWith({ fake: 'client' }, 'local');
     expect(alert).not.toHaveBeenCalledWith('Your account is deleted.');
+  });
+
+  it('forgets the device-check state even when signing out fails after the deletion', async () => {
+    mockSignOut.mockRejectedValue(new TypeError('Network request failed'));
+    await reachConfirmation();
+    await act(async () => alertButton('Delete your account for good?', 'Delete').onPress?.());
+    expect(mockForget).toHaveBeenCalledWith('user-1');
   });
 
   it('clears the saved copies even when signing out fails after the deletion', async () => {

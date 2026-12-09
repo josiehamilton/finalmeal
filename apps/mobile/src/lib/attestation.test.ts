@@ -3,7 +3,7 @@ import * as SecureStore from 'expo-secure-store';
 import * as AppIntegrity from '@expo/app-integrity';
 import { attestDevice, getAttestationChallenge } from '@finalmeal/api';
 import type { FinalMealClient } from '@finalmeal/api';
-import { __resetAttestationForTests, attestOncePerLaunch } from './attestation';
+import { __resetAttestationForTests, attestOncePerLaunch, forgetAttestation } from './attestation';
 
 jest.mock('@finalmeal/api', () => ({
   ...jest.requireActual('@finalmeal/api'),
@@ -34,10 +34,13 @@ jest.mock('expo-constants', () => ({
 const mockAttest = jest.mocked(attestDevice);
 const mockChallenge = jest.mocked(getAttestationChallenge);
 // The manual mock (__mocks__/@expo/app-integrity.ts) typed as the real API's jest.fn()s; `isSupported` is writable.
-const integrity = AppIntegrity as unknown as jest.Mocked<typeof AppIntegrity> & { isSupported: boolean };
+const integrity = AppIntegrity as unknown as jest.Mocked<typeof AppIntegrity> & {
+  isSupported: boolean;
+};
 const secureStore = SecureStore as unknown as { __store: Map<string, string> };
 const client = { fake: 'client' } as unknown as FinalMealClient;
-const setOS = (os: string) => Object.defineProperty(Platform, 'OS', { value: os, configurable: true });
+const setOS = (os: string) =>
+  Object.defineProperty(Platform, 'OS', { value: os, configurable: true });
 const flush = async () => {
   for (let i = 0; i < 20; i++) await new Promise((resolve) => setImmediate(resolve));
 };
@@ -178,7 +181,9 @@ describe('attestOncePerLaunch', () => {
       mockConstants.expoConfig = { extra: { playCloudProjectNumber: '123456' } };
       integrity.prepareIntegrityTokenProviderAsync.mockRejectedValueOnce(new Error('play down'));
       await run('u1');
-      expect(mockAttest).toHaveBeenCalledWith(client, 'android', null, { challenge: 'challenge-1' });
+      expect(mockAttest).toHaveBeenCalledWith(client, 'android', null, {
+        challenge: 'challenge-1',
+      });
       await run('u2');
       expect(integrity.prepareIntegrityTokenProviderAsync).toHaveBeenCalledTimes(2);
       expect(mockAttest).toHaveBeenLastCalledWith(client, 'android', 'integrity-1', {
@@ -190,7 +195,9 @@ describe('attestOncePerLaunch', () => {
       await run('u1');
       expect(integrity.prepareIntegrityTokenProviderAsync).not.toHaveBeenCalled();
       expect(integrity.requestIntegrityCheckAsync).not.toHaveBeenCalled();
-      expect(mockAttest).toHaveBeenCalledWith(client, 'android', null, { challenge: 'challenge-1' });
+      expect(mockAttest).toHaveBeenCalledWith(client, 'android', null, {
+        challenge: 'challenge-1',
+      });
     });
   });
 
@@ -277,5 +284,33 @@ describe('attestOncePerLaunch', () => {
   it('still uses the manual mock after the stale-build test', async () => {
     await run('u1');
     expect(integrity.generateKeyAsync).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('forgetAttestation', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    secureStore.__store.clear();
+    __resetAttestationForTests();
+  });
+
+  it('deletes the passed mark and any half-made key for that person only', async () => {
+    secureStore.__store.set('attest.passed.u1', '1');
+    secureStore.__store.set('attest.key.u1', 'key-1');
+    secureStore.__store.set('attest.passed.u2', '1');
+    await forgetAttestation('u1');
+    expect([...secureStore.__store.keys()]).toEqual(['attest.passed.u2']);
+  });
+
+  it('lets the same person be checked again in this launch, and never throws', async () => {
+    setOS('android');
+    mockChallenge.mockResolvedValue('challenge');
+    mockAttest.mockResolvedValue('unsupported');
+    await run('u1');
+    expect(mockAttest).toHaveBeenCalledTimes(1);
+    (SecureStore.deleteItemAsync as jest.Mock).mockRejectedValueOnce(new Error('locked'));
+    await expect(forgetAttestation('u1')).resolves.toBeUndefined();
+    await run('u1');
+    expect(mockAttest).toHaveBeenCalledTimes(2);
   });
 });

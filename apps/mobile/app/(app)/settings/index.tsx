@@ -11,6 +11,7 @@ import { ScreenHeader } from '../../../src/components/ScreenHeader';
 import { SettingsRow } from '../../../src/components/SettingsRow';
 import { fontFamily } from '../../../src/lib/fonts';
 import { appLinkOrigin } from '../../../src/lib/link-origin';
+import { forgetAttestation } from '../../../src/lib/attestation';
 import { unregisterPushOnSignOut } from '../../../src/lib/push';
 import { getSupabase } from '../../../src/lib/supabase';
 import { clearCached } from '../../../src/lib/offline-cache';
@@ -28,6 +29,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 export default function Settings() {
   const router = useRouter();
   const { profile, session } = useSession();
+  const userId = session?.user?.id;
   const provider = session?.user?.app_metadata?.provider;
   const signInMethod = provider === 'apple' ? 'Apple' : provider === 'google' ? 'Google' : 'Email';
   const [error, setError] = useState<string | null>(null);
@@ -40,6 +42,8 @@ export default function Settings() {
       // Forget this device's push token first: it needs the session that sign-out ends.
       await unregisterPushOnSignOut(getSupabase());
       await signOut(getSupabase());
+      // Nor does this person's device-check state.
+      if (userId) await forgetAttestation(userId);
       // Nothing saved for offline viewing outlives the sign-in it belongs to.
       await clearCached();
     } catch (e) {

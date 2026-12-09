@@ -19,6 +19,7 @@ import { ScreenHeader } from '../../../src/components/ScreenHeader';
 import { useDownloadMyData } from '../../../src/lib/export-file';
 import { fontFamily } from '../../../src/lib/fonts';
 import { useBlockBack, useBlockSwipeBack } from '../../../src/lib/use-block-back';
+import { forgetAttestation } from '../../../src/lib/attestation';
 import { clearCached } from '../../../src/lib/offline-cache';
 import { getSupabase } from '../../../src/lib/supabase';
 import { useSession } from '../../../src/providers/SessionProvider';
@@ -34,6 +35,7 @@ export default function DeleteAccount() {
   const router = useRouter();
   const { session } = useSession();
   const email = session?.user.email ?? null;
+  const userId = session?.user.id ?? null;
   const downloadData = useDownloadMyData();
 
   const [step, setStep] = useState<'start' | 'code'>('start');
@@ -86,6 +88,7 @@ export default function DeleteAccount() {
     // The account is gone whether or not signing out works: its saved copies must not be left on
     // the phone, or an offline launch could open the Feed from them.
     await clearCached();
+    if (userId) await forgetAttestation(userId);
     try {
       await signOut(getSupabase(), 'local');
       return true;

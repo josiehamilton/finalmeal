@@ -4,6 +4,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { Alert } from 'react-native';
 import type { AlertButton } from 'react-native';
 import { signOut } from '@finalmeal/api';
+import { forgetAttestation } from '../lib/attestation';
 import { unregisterPushOnSignOut } from '../lib/push';
 import Settings from '../../app/(app)/settings/index';
 import { makeProfile } from '../test-support/profile';
@@ -25,12 +26,14 @@ let mockProfile = makeProfile();
 let mockProvider: string | undefined = 'email';
 jest.mock('../providers/SessionProvider', () => ({
   useSession: () => ({
-    session: { user: { app_metadata: { provider: mockProvider } } },
+    session: { user: { id: 'user-1', app_metadata: { provider: mockProvider } } },
     profile: mockProfile,
     loading: false,
     error: null,
   }),
 }));
+jest.mock('../lib/attestation', () => ({ forgetAttestation: jest.fn() }));
+const mockForget = jest.mocked(forgetAttestation);
 const mockSignOut = jest.mocked(signOut);
 const mockUnregisterPush = jest.mocked(unregisterPushOnSignOut);
 
@@ -150,6 +153,16 @@ describe('Settings', () => {
     const logOut = confirmButtons().find((b) => b.text === 'Log out');
     await logOut?.onPress?.();
     expect(mockSignOut).toHaveBeenCalledWith({ fake: 'client' });
+  });
+
+  it('forgets the device-check state of the person signing out', async () => {
+    jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    await render(<Settings />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Log out' }));
+    await confirmButtons()
+      .find((b) => b.text === 'Log out')
+      ?.onPress?.();
+    expect(mockForget).toHaveBeenCalledWith('user-1');
   });
 
   it('clears what was saved for offline viewing when signing out', async () => {

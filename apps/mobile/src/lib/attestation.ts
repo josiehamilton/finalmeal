@@ -106,6 +106,20 @@ export function attestOncePerLaunch(client: FinalMealClient, userId: string): vo
   }
 }
 
+/**
+ * Forgets this person's device-check state on this phone: the "passed" mark and any half-made App
+ * Attest key. Called on sign-out and when the account is deleted, so nothing about them stays in
+ * SecureStore, and the next person to sign in here is checked afresh. Never throws.
+ */
+export async function forgetAttestation(userId: string): Promise<void> {
+  attested.delete(userId);
+  await Promise.all(
+    [passedKey(userId), keyIdKey(userId)].map((key) =>
+      SecureStore.deleteItemAsync(key).catch(() => {}),
+    ),
+  );
+}
+
 /** For tests: a new app launch (SecureStore is kept). */
 export function __resetAttestationForTests(): void {
   attested.clear();
