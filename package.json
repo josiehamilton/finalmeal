@@ -45,9 +45,6 @@
     "onlyBuiltDependencies": [
       "sharp",
       "supabase"
-    ],
-    "ignoredBuiltDependencies": [
-      "cbor-extract"
     ]
   }
 }
