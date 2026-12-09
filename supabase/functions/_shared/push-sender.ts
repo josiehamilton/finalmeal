@@ -108,7 +108,11 @@ export function expoSender(deps: ExpoDeps): PushSender {
     }
     if (response.status === 429 || response.status >= 500) return chunk.map(() => TRANSIENT);
     if (!response.ok) {
-      console.error(`[push:expo] send refused: ${response.status}`);
+      console.error(
+        response.status === 401 || response.status === 403
+          ? `[push:expo] send refused: ${response.status} (check EXPO_ACCESS_TOKEN)`
+          : `[push:expo] send refused: ${response.status}`,
+      );
       // A refused access token (EXPO_ACCESS_TOKEN) fails every message the same way, so do not
       // re-send them one at a time: the whole chunk is permanent.
       if (response.status === 401 || response.status === 403) return permanent();

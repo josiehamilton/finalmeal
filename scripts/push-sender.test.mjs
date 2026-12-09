@@ -219,7 +219,10 @@ describe('the expo sender', () => {
           results,
           many(3).map(() => ({ ok: false, transient: false, tokenGone: false })),
         );
-        assert.match(String(error.mock.calls[0].arguments[0]), new RegExp(String(status)));
+        assert.equal(
+          String(error.mock.calls[0].arguments[0]),
+          `[push:expo] send refused: ${status} (check EXPO_ACCESS_TOKEN)`,
+        );
       } finally {
         error.mock.restore();
       }
