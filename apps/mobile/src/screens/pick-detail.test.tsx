@@ -91,7 +91,9 @@ describe('Pick detail', () => {
   });
 
   it('hides the pickers row when nobody else has it as a Final Meal', async () => {
-    mockDetail.mockResolvedValue(makePickDetail({ pick: makePick({ id: 'f2' }), isMine: true, finalCount: 0, pickers: [] }));
+    mockDetail.mockResolvedValue(
+      makePickDetail({ pick: makePick({ id: 'f2' }), isMine: true, finalCount: 0, pickers: [] }),
+    );
     await render(<PickDetail />);
     await settle();
     expect(screen.queryByText(/On \d+ Final Meal/)).toBeNull();

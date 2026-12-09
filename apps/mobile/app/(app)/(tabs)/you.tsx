@@ -132,8 +132,14 @@ export default function You() {
     () => (chip ? new Set(finals.filter((p) => !matchingIds.has(p.id)).map((p) => p.id)) : null),
     [chip, finals, matchingIds],
   );
-  const matchingFinals = useMemo(() => matching.filter((p) => p.tier === 'final').length, [matching]);
-  const matchingHonorables = useMemo(() => matching.filter((p) => p.tier === 'honorable'), [matching]);
+  const matchingFinals = useMemo(
+    () => matching.filter((p) => p.tier === 'final').length,
+    [matching],
+  );
+  const matchingHonorables = useMemo(
+    () => matching.filter((p) => p.tier === 'honorable'),
+    [matching],
+  );
   const groups = useMemo(() => groupPicksByPlace(matchingHonorables), [matchingHonorables]);
   const summary = useMemo(
     () => (chip ? `${chip.label} · ${summarizeGroups(groupPicksByPlace(matching))}` : null),
@@ -141,7 +147,10 @@ export default function You() {
   );
 
   // The list a selected chip stands for. A chip with no tag on the picks cannot be shared.
-  const shareFilter = useMemo(() => (chip ? filterForChip(chip, picks ?? []) : null), [chip, picks]);
+  const shareFilter = useMemo(
+    () => (chip ? filterForChip(chip, picks ?? []) : null),
+    [chip, picks],
+  );
   function shareThese() {
     if (!shareFilter) return;
     router.push({ pathname: '/share/list', params: { f: encodeListFilter(shareFilter) } });
@@ -231,7 +240,11 @@ export default function You() {
           {TABS.map(({ key, label }) => {
             const on = tab === key;
             const count =
-              key === 'final' ? matchingFinals : key === 'honorable' ? matchingHonorables.length : null;
+              key === 'final'
+                ? matchingFinals
+                : key === 'honorable'
+                  ? matchingHonorables.length
+                  : null;
             return (
               <Pressable
                 key={key}
@@ -288,7 +301,12 @@ export default function You() {
               onShareThese={shareFilter ? shareThese : undefined}
             />
           ) : tab === 'final' ? (
-            <FinalMealList picks={finals} dimmedIds={dimmedIds} onOpen={openPick} onAdd={addFinal} />
+            <FinalMealList
+              picks={finals}
+              dimmedIds={dimmedIds}
+              onOpen={openPick}
+              onAdd={addFinal}
+            />
           ) : groups.length > 0 ? (
             <HonorableList groups={groups} onOpen={openPick} />
           ) : (

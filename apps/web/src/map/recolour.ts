@@ -19,7 +19,8 @@ export function recolour(map: RecolourableMap): void {
   if (!layers) return;
   for (const layer of layers) {
     try {
-      for (const [property, value] of paintFor(layer)) map.setPaintProperty(layer.id, property, value);
+      for (const [property, value] of paintFor(layer))
+        map.setPaintProperty(layer.id, property, value);
     } catch {
       /* leave the layer as it is */
     }

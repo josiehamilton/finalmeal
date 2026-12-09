@@ -16,7 +16,13 @@ interface TagChipProps {
 }
 
 /** The canvas pill: 36 high, ember-wash when selected. */
-export function TagChip({ label, onPress, variant = 'tag', selected = false, disabled = false }: TagChipProps) {
+export function TagChip({
+  label,
+  onPress,
+  variant = 'tag',
+  selected = false,
+  disabled = false,
+}: TagChipProps) {
   const isTag = variant === 'tag';
   return (
     <Pressable

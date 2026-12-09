@@ -75,7 +75,14 @@ export function makeDiscoverDishes(): DiscoverDish[] {
     makeDiscoverDish({
       dishId: 'd-khaosoi',
       dishName: 'Khao Soi',
-      place: { ...PLACE, id: 'pl-kinkao', name: 'Kin Kao', area: 'Main St', lat: 49.26, lng: -123.1 },
+      place: {
+        ...PLACE,
+        id: 'pl-kinkao',
+        name: 'Kin Kao',
+        area: 'Main St',
+        lat: 49.26,
+        lng: -123.1,
+      },
       bestTier: 'honorable',
       finalCount: 2,
       honorableCount: 6,

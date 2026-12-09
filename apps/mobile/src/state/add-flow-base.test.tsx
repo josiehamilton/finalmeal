@@ -36,9 +36,7 @@ describe('the shared place screens inside the onboarding flow', () => {
   });
 
   it('Add a spot opens the onboarding stack’s own screen', async () => {
-    await render(
-      <AddFlowBase base="/add-first">{withDraft(<ChooseRestaurant />)}</AddFlowBase>,
-    );
+    await render(<AddFlowBase base="/add-first">{withDraft(<ChooseRestaurant />)}</AddFlowBase>);
     await act(async () => {});
     await fireEvent.changeText(screen.getByPlaceholderText('Search restaurants'), 'Taco Truck');
     await fireEvent.press(screen.getByRole('button', { name: 'Can’t find it? Add it' }));
@@ -52,7 +50,9 @@ describe('the shared place screens inside the onboarding flow', () => {
     jest.mocked(createCustomPlace).mockResolvedValue(PLACE);
     const city = { id: 'c1', label: 'Vancouver, BC, Canada', point: { lat: 49.28, lng: -123.12 } };
     await render(
-      <AddFlowBase base="/add-first">{withDraft(<CustomPlace />, { searchCity: city })}</AddFlowBase>,
+      <AddFlowBase base="/add-first">
+        {withDraft(<CustomPlace />, { searchCity: city })}
+      </AddFlowBase>,
     );
     await fireEvent.changeText(screen.getByPlaceholderText('123 Main St'), '123 Main St');
     await fireEvent.press(

@@ -8,8 +8,7 @@ const NARROW = { width: 390, height: 844 };
 const WIDE = { width: 1280, height: 900 };
 
 /** The page is laid out for both widths at once; only the visible copy counts. */
-const seen = (page: Page, text: string | RegExp) =>
-  page.getByText(text).locator('visible=true');
+const seen = (page: Page, text: string | RegExp) => page.getByText(text).locator('visible=true');
 
 test.beforeEach(async ({ page }) => {
   await stubMap(page);
@@ -35,7 +34,9 @@ test.describe('a shared list on a phone', () => {
 
   test('groups picks by restaurant, Final Meal first, with a directions link', async ({ page }) => {
     await page.goto('/l/josies-vancouver');
-    const groups = page.getByRole('listitem').filter({ has: page.getByRole('link', { name: /^Directions to / }) });
+    const groups = page
+      .getByRole('listitem')
+      .filter({ has: page.getByRole('link', { name: /^Directions to / }) });
     await expect(groups.first()).toContainText('Skewers');
     await expect(groups.first()).toContainText('Final Meal #1');
     await expect(groups.first()).toContainText('Pork Gyro');
@@ -111,7 +112,9 @@ test.describe('a shared list on a wide screen', () => {
     await expect(page.getByRole('link', { name: 'Map', exact: true })).toHaveCount(0);
     await expect(seen(page, /1 Final Meal/)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Create your Final Meal' })).toBeVisible();
-    await expect(seen(page, 'Save Josie’s picks, follow live lists, and choose your own Final Meal. Free.')).toBeVisible();
+    await expect(
+      seen(page, 'Save Josie’s picks, follow live lists, and choose your own Final Meal. Free.'),
+    ).toBeVisible();
     await expect(page.getByText('Get the app')).toHaveCount(0);
   });
 });
@@ -120,7 +123,10 @@ test.describe('link previews', () => {
   test('sets the title, description and an absolute preview image', async ({ page, request }) => {
     await page.goto('/l/josies-vancouver');
     const meta = (property: string) =>
-      page.locator(`meta[property="${property}"], meta[name="${property}"]`).first().getAttribute('content');
+      page
+        .locator(`meta[property="${property}"], meta[name="${property}"]`)
+        .first()
+        .getAttribute('content');
     expect(await meta('og:title')).toBe('Josie’s Vancouver');
     expect(await meta('og:description')).toBe(
       '8 picks at 6 spots, shared by @josiehamilton on Final Meal.',
@@ -152,7 +158,10 @@ test.describe('lists that are not there', () => {
       await expect(
         page.getByText('The link may have been turned off, or the list was removed.'),
       ).toBeVisible();
-      await expect(page.getByRole('link', { name: 'Get Final Meal' })).toHaveAttribute('href', '/join');
+      await expect(page.getByRole('link', { name: 'Get Final Meal' })).toHaveAttribute(
+        'href',
+        '/join',
+      );
     }
   });
 
@@ -184,7 +193,9 @@ test.describe('other people’s lists', () => {
 
 test.describe('app-link files', () => {
   test('serves the Apple association', async ({ request }) => {
-    const response = await request.get('/.well-known/apple-app-site-association', { maxRedirects: 0 });
+    const response = await request.get('/.well-known/apple-app-site-association', {
+      maxRedirects: 0,
+    });
     expect(response.status()).toBe(200);
     expect(response.headers()['content-type']).toContain('application/json');
     const body = JSON.stringify(await response.json());
@@ -245,7 +256,11 @@ test.describe('when the tiles fail after the style loads', () => {
     await page.unroute(TILE_HOST);
     await page.route(TILE_HOST, (route) => {
       if (route.request().url().includes('/tile/')) {
-        return route.fulfill({ status: 500, headers: { 'access-control-allow-origin': '*' }, body: 'no' });
+        return route.fulfill({
+          status: 500,
+          headers: { 'access-control-allow-origin': '*' },
+          body: 'no',
+        });
       }
       return route.fulfill({
         status: 200,
@@ -291,7 +306,9 @@ test.describe('hostile titles', () => {
     await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
     await expect(seen(page, '“<img src=x onerror="window.__pwned=2">”')).toBeVisible();
     await expect(page.getByText('<i>Italic</i> Rice')).toBeVisible();
-    expect(await page.evaluate(() => (window as unknown as { __pwned?: number }).__pwned)).toBeUndefined();
+    expect(
+      await page.evaluate(() => (window as unknown as { __pwned?: number }).__pwned),
+    ).toBeUndefined();
     await expect(page.locator('main img[src="x"]')).toHaveCount(0);
     await expect(page.locator('main i')).toHaveCount(0);
     expect(errors).toEqual([]);

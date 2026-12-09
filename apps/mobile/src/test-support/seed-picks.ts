@@ -68,8 +68,16 @@ const food = (name: string): Tag => ({
   slug: name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
   featured: false,
 });
-const diet = (name: string): Tag => ({ ...food(name), id: tagId('dietary', name), kind: 'dietary' });
-const mine = (name: string): Tag => ({ ...food(name), id: tagId('personal', name), kind: 'personal' });
+const diet = (name: string): Tag => ({
+  ...food(name),
+  id: tagId('dietary', name),
+  kind: 'dietary',
+});
+const mine = (name: string): Tag => ({
+  ...food(name),
+  id: tagId('personal', name),
+  kind: 'personal',
+});
 
 type Row = [
   slot: number | null,

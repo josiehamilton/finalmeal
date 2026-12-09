@@ -17,7 +17,12 @@ import { useAddDish } from '../../../src/state/add-dish';
 type Kind = 'food_type' | 'dietary';
 
 const KINDS: { kind: Kind; segment: string; title: string; placeholder: string }[] = [
-  { kind: 'food_type', segment: 'Food type', title: 'Add food type', placeholder: 'Search food types' },
+  {
+    kind: 'food_type',
+    segment: 'Food type',
+    title: 'Add food type',
+    placeholder: 'Search food types',
+  },
   { kind: 'dietary', segment: 'Dietary', title: 'Add dietary', placeholder: 'Search dietary' },
 ];
 const SEARCH_DEBOUNCE_MS = 300;
@@ -238,7 +243,13 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.line,
   },
-  segment: { flex: 1, height: 38, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  segment: {
+    flex: 1,
+    height: 38,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   segmentOn: { backgroundColor: colors.ashRaised },
   segmentText: { fontFamily: fontFamily.uiBold, fontSize: 13, color: colors.smoke },
   segmentTextOn: { color: colors.bone },

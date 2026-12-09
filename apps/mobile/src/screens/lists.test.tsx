@@ -1,5 +1,11 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { ApiError, friendlyMessage, getMyLists, getMyPicks, updateSharedList } from '@finalmeal/api';
+import {
+  ApiError,
+  friendlyMessage,
+  getMyLists,
+  getMyPicks,
+  updateSharedList,
+} from '@finalmeal/api';
 import type { OwnedList } from '@finalmeal/api';
 import { encodeListFilter } from '@finalmeal/core';
 import type { ListFilter } from '@finalmeal/core';
@@ -51,8 +57,21 @@ function ownedList(overrides: Partial<OwnedList> = {}): OwnedList {
 }
 const THREE = [
   ownedList(),
-  ownedList({ id: 'l2', slug: 'josies-old-list', title: 'Josie’s old list', filter: { scope: 'everything' }, isActive: false, pickCount: 17 }),
-  ownedList({ id: 'l3', slug: 'sushi', title: 'Sushi', filter: { scope: 'final_five' }, pickCount: 4 }),
+  ownedList({
+    id: 'l2',
+    slug: 'josies-old-list',
+    title: 'Josie’s old list',
+    filter: { scope: 'everything' },
+    isActive: false,
+    pickCount: 17,
+  }),
+  ownedList({
+    id: 'l3',
+    slug: 'sushi',
+    title: 'Sushi',
+    filter: { scope: 'final_five' },
+    pickCount: 4,
+  }),
 ];
 
 beforeEach(() => {

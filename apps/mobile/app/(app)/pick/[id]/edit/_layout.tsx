@@ -9,7 +9,9 @@ import { AddDishProvider } from '../../../../../src/state/add-dish';
 export default function EditLayout() {
   return (
     <AddDishProvider>
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.night } }} />
+      <Stack
+        screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.night } }}
+      />
     </AddDishProvider>
   );
 }

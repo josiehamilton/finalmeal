@@ -40,7 +40,13 @@ async function pointOf(id: string): Promise<SearchCity['point']> {
  * around the city's point. An empty field lists that city's most-picked spots (`getPopularPlaces`,
  * keyed by the city's id); without a city there is nothing to list yet.
  */
-export function PlaceSearch({ homeCity, city, onCityChange, onChoose, onAddNew }: PlaceSearchProps) {
+export function PlaceSearch({
+  homeCity,
+  city,
+  onCityChange,
+  onChoose,
+  onAddNew,
+}: PlaceSearchProps) {
   const [text, setText] = useState('');
   const [results, setResults] = useState<Place[]>([]);
   const [error, setError] = useState<string | null>(null);

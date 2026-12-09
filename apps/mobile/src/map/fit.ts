@@ -36,7 +36,10 @@ function wrapLng(lng: number): number {
  * worked out here. The box leaves out the widest empty stretch of longitude, so pins on either
  * side of 180 fit the short way round.
  */
-export function fitCamera(pins: Array<{ lat: number; lng: number }>, box: FitBox): MapCamera | null {
+export function fitCamera(
+  pins: Array<{ lat: number; lng: number }>,
+  box: FitBox,
+): MapCamera | null {
   if (pins.length === 0) return null;
   const lngs = pins.map((p) => p.lng).sort((a, b) => a - b);
   let west = lngs[0]!;
@@ -57,7 +60,10 @@ export function fitCamera(pins: Array<{ lat: number; lng: number }>, box: FitBox
   const dx = (east - west) / 360;
   const dy = bottom - top;
   const availableWidth = Math.max(1, box.width - 2 * box.padding);
-  const availableHeight = Math.max(1, box.height - box.insets.top - box.insets.bottom - 2 * box.padding);
+  const availableHeight = Math.max(
+    1,
+    box.height - box.insets.top - box.insets.bottom - 2 * box.padding,
+  );
   const zoomX = dx > 0 ? Math.log2(availableWidth / (WORLD * dx)) : Infinity;
   const zoomY = dy > 0 ? Math.log2(availableHeight / (WORLD * dy)) : Infinity;
   const zoom = Math.max(0, Math.min(zoomX, zoomY, box.maxZoom));

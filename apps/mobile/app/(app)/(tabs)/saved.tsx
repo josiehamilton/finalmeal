@@ -161,7 +161,9 @@ export default function Saved() {
       pins.length === 0 ? (
         <View style={styles.center}>
           <Text style={styles.emptyBody}>
-            {filter === 'all' ? 'None of these spots are on the map yet.' : 'Nothing here with this filter.'}
+            {filter === 'all'
+              ? 'None of these spots are on the map yet.'
+              : 'Nothing here with this filter.'}
           </Text>
         </View>
       ) : (
@@ -278,9 +280,25 @@ const styles = StyleSheet.create({
   chipOn: { backgroundColor: colors.bone, borderColor: colors.bone },
   chipText: { fontFamily: fontFamily.uiSemiBold, fontSize: 13, color: colors.bone },
   chipTextOn: { color: colors.night },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16, paddingHorizontal: 32 },
-  problem: { fontFamily: fontFamily.uiMedium, fontSize: 15, color: colors.bone, textAlign: 'center' },
-  emptyTitle: { fontFamily: fontFamily.display, fontSize: 28, color: colors.bone, textAlign: 'center' },
+  center: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 16,
+    paddingHorizontal: 32,
+  },
+  problem: {
+    fontFamily: fontFamily.uiMedium,
+    fontSize: 15,
+    color: colors.bone,
+    textAlign: 'center',
+  },
+  emptyTitle: {
+    fontFamily: fontFamily.display,
+    fontSize: 28,
+    color: colors.bone,
+    textAlign: 'center',
+  },
   emptyBody: {
     fontFamily: fontFamily.ui,
     fontSize: 15,
@@ -288,5 +306,11 @@ const styles = StyleSheet.create({
     color: colors.smoke,
     textAlign: 'center',
   },
-  error: { fontFamily: fontFamily.uiMedium, fontSize: 13, color: colors.danger, paddingHorizontal: 20, paddingBottom: 8 },
+  error: {
+    fontFamily: fontFamily.uiMedium,
+    fontSize: 13,
+    color: colors.danger,
+    paddingHorizontal: 20,
+    paddingBottom: 8,
+  },
 });

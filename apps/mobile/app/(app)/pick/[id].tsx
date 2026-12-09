@@ -1,6 +1,14 @@
 import { useLocalSearchParams, usePathname, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   ApiError,
@@ -27,7 +35,11 @@ import { openDirections } from '../../../src/lib/directions';
 import { fontFamily } from '../../../src/lib/fonts';
 import { getSupabase } from '../../../src/lib/supabase';
 import { swapHref } from '../../../src/state/add-flow-base';
-import { announcePicksChanged, getPicksVersion, usePicksVersion } from '../../../src/state/pick-changes';
+import {
+  announcePicksChanged,
+  getPicksVersion,
+  usePicksVersion,
+} from '../../../src/state/pick-changes';
 
 const HERO_HEIGHT = 400;
 
@@ -36,7 +48,13 @@ function applyUpdated(picks: Pick[], updated: Pick): Pick[] {
   const before = picks.find((p) => p.id === updated.id);
   return picks.map((p) => {
     if (p.id === updated.id) return updated;
-    if (before?.tier === 'final' && updated.tier === 'honorable' && p.slot !== null && before.slot !== null && p.slot > before.slot) {
+    if (
+      before?.tier === 'final' &&
+      updated.tier === 'honorable' &&
+      p.slot !== null &&
+      before.slot !== null &&
+      p.slot > before.slot
+    ) {
       return { ...p, slot: p.slot - 1 };
     }
     return p;
@@ -154,7 +172,9 @@ export default function PickDetail() {
   function move(target: Pick, direction: 'up' | 'down') {
     if (target.slot === null) return;
     void run(async () => {
-      setPicks(await moveFinal(getSupabase(), target.id, target.slot! + (direction === 'up' ? -1 : 1)));
+      setPicks(
+        await moveFinal(getSupabase(), target.id, target.slot! + (direction === 'up' ? -1 : 1)),
+      );
       announce();
     });
   }
@@ -177,7 +197,9 @@ export default function PickDetail() {
   if (!pick || !detail) {
     const problem =
       loadError ??
-      (detail !== undefined ? friendlyMessage(new ApiError('Pick not found', 'pick_not_found')) : null);
+      (detail !== undefined
+        ? friendlyMessage(new ApiError('Pick not found', 'pick_not_found'))
+        : null);
     return (
       <SafeAreaView style={styles.screen}>
         <ScreenHeader title="" onBack={() => router.back()} />
@@ -288,13 +310,33 @@ export default function PickDetail() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.night },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 20, paddingHorizontal: 32 },
-  problem: { fontFamily: fontFamily.uiMedium, fontSize: 15, color: colors.bone, textAlign: 'center' },
+  center: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 20,
+    paddingHorizontal: 32,
+  },
+  problem: {
+    fontFamily: fontFamily.uiMedium,
+    fontSize: 15,
+    color: colors.bone,
+    textAlign: 'center',
+  },
   scroll: { paddingBottom: 40 },
   hero: { width: '100%', height: HERO_HEIGHT },
-  placeholder: { backgroundColor: colors.ashRaised, alignItems: 'center', justifyContent: 'center' },
+  placeholder: {
+    backgroundColor: colors.ashRaised,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   bar: { position: 'absolute', top: 0, left: 0, right: 0 },
-  barRow: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 12, paddingTop: 4 },
+  barRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingHorizontal: 12,
+    paddingTop: 4,
+  },
   circle: {
     width: 44,
     height: 44,

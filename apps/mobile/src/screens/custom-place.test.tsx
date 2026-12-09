@@ -144,7 +144,13 @@ describe('Add a spot', () => {
   });
 
   it('makes the city chosen here the flow’s search city', async () => {
-    mockCreate.mockResolvedValue({ ...PLACE, id: 'p-new', name: 'Taco Truck', lat: 35.68, lng: 139.69 });
+    mockCreate.mockResolvedValue({
+      ...PLACE,
+      id: 'p-new',
+      name: 'Taco Truck',
+      lat: 35.68,
+      lng: 139.69,
+    });
     await show();
     await fireEvent.press(screen.getByText('pick Tokyo'));
     await fireEvent.changeText(screen.getByPlaceholderText('123 Main St'), '1 Chome');

@@ -14,7 +14,9 @@ export async function stubMap(page: Page): Promise<void> {
         version: 8,
         name: 'stub',
         sources: {},
-        layers: [{ id: 'background', type: 'background', paint: { 'background-color': '#141210' } }],
+        layers: [
+          { id: 'background', type: 'background', paint: { 'background-color': '#141210' } },
+        ],
       }),
     }),
   );

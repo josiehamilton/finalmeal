@@ -48,7 +48,15 @@ describe('loadSharedList', () => {
   });
 
   it('refuses a bad slug before any request', async () => {
-    for (const slug of ['../x', 'a', 'x'.repeat(61), 'x'.repeat(500), 'bad%00slug', 'bad\u0000slug', '']) {
+    for (const slug of [
+      '../x',
+      'a',
+      'x'.repeat(61),
+      'x'.repeat(500),
+      'bad%00slug',
+      'bad\u0000slug',
+      '',
+    ]) {
       expect(await loadSharedList(slug, client)).toEqual({ status: 'not_found' });
     }
     expect(getSharedList).not.toHaveBeenCalled();

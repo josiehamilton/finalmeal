@@ -37,7 +37,10 @@ export function DiscoverDishCard({ dish, onOpenPick }: DiscoverDishCardProps) {
         <Text style={styles.place} numberOfLines={1}>
           {dish.place.name}
         </Text>
-        <Text style={[styles.meta, { color: isFinal ? colors.emberGlow : colors.honorable }]} numberOfLines={1}>
+        <Text
+          style={[styles.meta, { color: isFinal ? colors.emberGlow : colors.honorable }]}
+          numberOfLines={1}
+        >
           {tierMeta(dish)}
         </Text>
       </View>

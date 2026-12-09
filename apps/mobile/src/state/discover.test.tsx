@@ -160,7 +160,12 @@ describe('useDiscover', () => {
       result.current.setFilters(next);
     });
     expect(mockPicks).toHaveBeenCalledTimes(1);
-    expect(mockPicks).toHaveBeenCalledWith(client, VANCOUVER_REGION.bounds, next, VANCOUVER_REGION.center);
+    expect(mockPicks).toHaveBeenCalledWith(
+      client,
+      VANCOUVER_REGION.bounds,
+      next,
+      VANCOUVER_REGION.center,
+    );
     expect(result.current.selectedId).toBeNull();
     expect(result.current.selected).toBeNull();
     expect(result.current.filters).toEqual(next);
@@ -364,7 +369,9 @@ describe('useDiscover', () => {
     const { result } = await mount();
     const first = deferred<{ id: string; name: string }>();
     const second = deferred<{ id: string; name: string }>();
-    mockCity.mockReturnValueOnce(first.promise as never).mockReturnValueOnce(second.promise as never);
+    mockCity
+      .mockReturnValueOnce(first.promise as never)
+      .mockReturnValueOnce(second.promise as never);
     await act(async () => {
       result.current.onRegionChange({ ...VANCOUVER_REGION, center: { lat: 35.68, lng: 139.69 } });
     });
@@ -391,9 +398,15 @@ describe('useDiscover', () => {
       result.current.select('pl-kinkao', { lat: 1, lng: 2 });
     });
     await settle();
-    expect(mockDishes).toHaveBeenLastCalledWith(client, null, { ...filters, radiusKm: null }, { lat: 1, lng: 2 }, {
-      placeId: 'pl-kinkao',
-    });
+    expect(mockDishes).toHaveBeenLastCalledWith(
+      client,
+      null,
+      { ...filters, radiusKm: null },
+      { lat: 1, lng: 2 },
+      {
+        placeId: 'pl-kinkao',
+      },
+    );
   });
 
   it('measures a selection from the point it is given, and clears one with no dishes', async () => {
@@ -402,9 +415,15 @@ describe('useDiscover', () => {
       result.current.select('pl-kinkao', { lat: 1, lng: 2 });
     });
     await settle();
-    expect(mockDishes).toHaveBeenLastCalledWith(client, null, DEFAULT_DISCOVER_FILTERS, { lat: 1, lng: 2 }, {
-      placeId: 'pl-kinkao',
-    });
+    expect(mockDishes).toHaveBeenLastCalledWith(
+      client,
+      null,
+      DEFAULT_DISCOVER_FILTERS,
+      { lat: 1, lng: 2 },
+      {
+        placeId: 'pl-kinkao',
+      },
+    );
     mockDishes.mockResolvedValueOnce([]);
     await act(async () => {
       result.current.select('pl-skewers');

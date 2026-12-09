@@ -24,7 +24,10 @@ describe('SavedGrid', () => {
   it('shows the photo of the pick it was saved from, else a placeholder tile', async () => {
     await render(
       <SavedGrid
-        saves={[makeSavedDish({ photoUrl: 'https://x/p.jpg' }), makeSavedDish({ dish: { id: 'd2', name: 'Gyoza' } })]}
+        saves={[
+          makeSavedDish({ photoUrl: 'https://x/p.jpg' }),
+          makeSavedDish({ dish: { id: 'd2', name: 'Gyoza' } }),
+        ]}
         onOpen={noop}
         onRemove={noop}
       />,

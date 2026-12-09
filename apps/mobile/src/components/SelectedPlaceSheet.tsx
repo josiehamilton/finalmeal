@@ -26,7 +26,13 @@ export function whereLine(dish: DiscoverDish): string {
     .join(' · ');
 }
 
-function DishBlock({ dish, onOpenPick }: { dish: DiscoverDish; onOpenPick: (pickId: string) => void }) {
+function DishBlock({
+  dish,
+  onOpenPick,
+}: {
+  dish: DiscoverDish;
+  onOpenPick: (pickId: string) => void;
+}) {
   const { pickId } = dish;
   const isFinal = dish.bestTier === 'final';
   const counts = tierCountsLabel(dish.finalCount, dish.honorableCount, dish.bestTier);
@@ -55,7 +61,11 @@ function DishBlock({ dish, onOpenPick }: { dish: DiscoverDish; onOpenPick: (pick
           {dish.people.length > 0 ? (
             <View style={styles.avatars}>
               {dish.people.map((person, i) => (
-                <View key={person.id} testID="selected-avatar" style={[styles.ring, i > 0 && styles.overlap]}>
+                <View
+                  key={person.id}
+                  testID="selected-avatar"
+                  style={[styles.ring, i > 0 && styles.overlap]}
+                >
                   <Avatar
                     uri={person.avatarUrl}
                     name={person.displayName}
@@ -74,7 +84,12 @@ function DishBlock({ dish, onOpenPick }: { dish: DiscoverDish; onOpenPick: (pick
 }
 
 /** Replaces the in-view sheet while a pin is selected: every dish picked at that place. */
-export function SelectedPlaceSheet({ dishes, onOpenPick, onClose, onLayout }: SelectedPlaceSheetProps) {
+export function SelectedPlaceSheet({
+  dishes,
+  onOpenPick,
+  onClose,
+  onLayout,
+}: SelectedPlaceSheetProps) {
   const { height } = useWindowDimensions();
   return (
     <View

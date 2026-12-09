@@ -81,8 +81,8 @@ describe('PlaceSearch', () => {
     mockPopular.mockResolvedValue([RESULT]);
     mockGetCity.mockImplementation(async (_client, id) =>
       id === 'c9'
-        ? { id: 'c9', label: 'Tokyo, Japan', name: 'Tokyo', ...TOKYO } as never
-        : { id: 'c1', label: HOME.label, name: 'Vancouver', ...VANCOUVER } as never,
+        ? ({ id: 'c9', label: 'Tokyo, Japan', name: 'Tokyo', ...TOKYO } as never)
+        : ({ id: 'c1', label: HOME.label, name: 'Vancouver', ...VANCOUVER } as never),
     );
   });
   afterEach(() => jest.useRealTimers());
@@ -91,7 +91,9 @@ describe('PlaceSearch', () => {
     await render(<Harness />);
     await wait(0);
     expect(mockGetCity).toHaveBeenCalledWith({ fake: 'client' }, 'c1');
-    expect(screen.getByRole('button', { name: 'In Vancouver, BC, Canada · Change' })).toBeOnTheScreen();
+    expect(
+      screen.getByRole('button', { name: 'In Vancouver, BC, Canada · Change' }),
+    ).toBeOnTheScreen();
     await wait(300);
     expect(mockPopular).toHaveBeenCalledWith({ fake: 'client' }, 'c1', 12);
     expect(mockSearch).not.toHaveBeenCalled();
@@ -107,7 +109,10 @@ describe('PlaceSearch', () => {
   });
 
   it('shows the city’s most-picked spots for an empty field (by city id), with name and area · city', async () => {
-    mockPopular.mockResolvedValue([RESULT, { ...RESULT, id: 'p2', name: 'Kin Kao', label: 'Main St · Vancouver' }]);
+    mockPopular.mockResolvedValue([
+      RESULT,
+      { ...RESULT, id: 'p2', name: 'Kin Kao', label: 'Main St · Vancouver' },
+    ]);
     await render(<Harness />);
     await wait(300);
     expect(screen.getByText('Kin Kao')).toBeOnTheScreen();
@@ -140,7 +145,9 @@ describe('PlaceSearch', () => {
     await fireEvent.changeText(screen.getByPlaceholderText('Search restaurants'), 'ramen');
     await wait(300);
     mockSearch.mockClear();
-    await fireEvent.press(screen.getByRole('button', { name: 'In Vancouver, BC, Canada · Change' }));
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'In Vancouver, BC, Canada · Change' }),
+    );
     await fireEvent.press(screen.getByText('pick Tokyo'));
     await wait(0);
     expect(mockGetCity).toHaveBeenCalledWith({ fake: 'client' }, 'c9');
@@ -154,10 +161,14 @@ describe('PlaceSearch', () => {
     await wait(300);
     mockGetCity.mockRejectedValue(new TypeError('Network request failed'));
     mockPopular.mockClear();
-    await fireEvent.press(screen.getByRole('button', { name: 'In Vancouver, BC, Canada · Change' }));
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'In Vancouver, BC, Canada · Change' }),
+    );
     await fireEvent.press(screen.getByText('pick Tokyo'));
     await wait(0);
-    expect(screen.getByRole('button', { name: 'In Vancouver, BC, Canada · Change' })).toBeOnTheScreen();
+    expect(
+      screen.getByRole('button', { name: 'In Vancouver, BC, Canada · Change' }),
+    ).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'In Tokyo, Japan · Change' })).toBeNull();
     expect(screen.getByText('Can’t reach the kitchen right now.')).toBeOnTheScreen();
     await wait(300);
@@ -168,10 +179,14 @@ describe('PlaceSearch', () => {
     await render(<Harness />);
     await wait(300);
     mockGetCity.mockResolvedValue(null);
-    await fireEvent.press(screen.getByRole('button', { name: 'In Vancouver, BC, Canada · Change' }));
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'In Vancouver, BC, Canada · Change' }),
+    );
     await fireEvent.press(screen.getByText('pick Tokyo'));
     await wait(0);
-    expect(screen.getByRole('button', { name: 'In Vancouver, BC, Canada · Change' })).toBeOnTheScreen();
+    expect(
+      screen.getByRole('button', { name: 'In Vancouver, BC, Canada · Change' }),
+    ).toBeOnTheScreen();
     expect(screen.getByText('Something went wrong. Try again.')).toBeOnTheScreen();
   });
 
@@ -179,7 +194,9 @@ describe('PlaceSearch', () => {
     await render(<Harness />);
     await wait(300);
     mockPopular.mockClear();
-    await fireEvent.press(screen.getByRole('button', { name: 'In Vancouver, BC, Canada · Change' }));
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'In Vancouver, BC, Canada · Change' }),
+    );
     await fireEvent.press(screen.getByText('pick Tokyo'));
     await wait(300);
     expect(mockPopular).toHaveBeenCalledWith({ fake: 'client' }, 'c9', 12);
@@ -201,7 +218,9 @@ describe('PlaceSearch', () => {
   it('opens the city picker without the current-location button', async () => {
     await render(<Harness />);
     await wait(300);
-    await fireEvent.press(screen.getByRole('button', { name: 'In Vancouver, BC, Canada · Change' }));
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'In Vancouver, BC, Canada · Change' }),
+    );
     expect(screen.getByText('no location button')).toBeOnTheScreen();
   });
 
@@ -233,7 +252,9 @@ describe('PlaceSearch', () => {
     mockGetCity.mockRejectedValue(new TypeError('Network request failed'));
     await render(<Harness />);
     await wait(0);
-    expect(screen.getByRole('button', { name: 'In Vancouver, BC, Canada · Change' })).toBeOnTheScreen();
+    expect(
+      screen.getByRole('button', { name: 'In Vancouver, BC, Canada · Change' }),
+    ).toBeOnTheScreen();
     await fireEvent.changeText(screen.getByPlaceholderText('Search restaurants'), 'maru');
     await wait(300);
     expect(mockSearch).toHaveBeenLastCalledWith({ fake: 'client' }, 'maru', undefined, 12);

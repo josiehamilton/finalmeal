@@ -117,9 +117,8 @@ describe('WelcomeScreen', () => {
     });
 
     it('hides Apple on a build without the Apple flag, even on an iPhone whose system offers it', async () => {
-      const real = jest.requireActual<typeof import('../lib/social-sign-in')>(
-        '../lib/social-sign-in',
-      );
+      const real =
+        jest.requireActual<typeof import('../lib/social-sign-in')>('../lib/social-sign-in');
       mockAppleAvailable.mockImplementation(real.isAppleSignInAvailable);
       jest.mocked(AppleAuthentication).isAvailableAsync.mockResolvedValue(true);
       Object.defineProperty(Platform, 'OS', { configurable: true, get: () => 'ios' });

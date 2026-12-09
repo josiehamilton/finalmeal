@@ -86,12 +86,17 @@ describe('the share draft', () => {
   it('round-trips a filter through its normal form', () => {
     const f: ListFilter = { scope: 'custom', cities: ['Vancouver|BC|CA'], tiers: ['honorable'] };
     expect(filterFromDraft(draftFromFilter(f))).toEqual(f);
-    expect(filterFromDraft(draftFromFilter({ scope: 'final_five' }))).toEqual({ scope: 'final_five' });
+    expect(filterFromDraft(draftFromFilter({ scope: 'final_five' }))).toEqual({
+      scope: 'final_five',
+    });
   });
 
   it('turns Final Meal and Everything into custom lists when a choice narrows them', () => {
     expect(toCustom(draftFromFilter({ scope: 'final_five' })).tiers).toEqual(['final']);
-    expect(toCustom(draftFromFilter({ scope: 'everything' })).tiers).toEqual(['final', 'honorable']);
+    expect(toCustom(draftFromFilter({ scope: 'everything' })).tiers).toEqual([
+      'final',
+      'honorable',
+    ]);
     const next = toggleCityInDraft(draftFromFilter({ scope: 'everything' }), 'Tokyo|Tokyo|JP');
     expect(filterFromDraft(next)).toEqual({ scope: 'custom', cities: ['Tokyo|Tokyo|JP'] });
   });

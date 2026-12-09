@@ -113,7 +113,12 @@ const styles = StyleSheet.create({
   },
   thumbImage: { width: 42, height: 42 },
   dishText: { flex: 1, gap: 3, minWidth: 0 },
-  dishName: { fontFamily: fontFamily.serif, fontSize: 18, lineHeight: 18 * 1.1, color: colors.bone },
+  dishName: {
+    fontFamily: fontFamily.serif,
+    fontSize: 18,
+    lineHeight: 18 * 1.1,
+    color: colors.bone,
+  },
   badge: {
     fontFamily: fontFamily.uiBold,
     fontSize: 11,

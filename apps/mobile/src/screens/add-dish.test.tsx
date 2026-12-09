@@ -29,7 +29,8 @@ jest.mock('expo-router', () => ({
   useRouter: () => mockRouter,
   useLocalSearchParams: () => mockParams,
   useNavigation: () => ({ getParent: () => ({ setOptions: mockModalSetOptions }) }),
-  useFocusEffect: (cb: () => void | (() => void)) => jest.requireActual('react').useEffect(cb, [cb]),
+  useFocusEffect: (cb: () => void | (() => void)) =>
+    jest.requireActual('react').useEffect(cb, [cb]),
 }));
 jest.mock('@finalmeal/api', () => ({
   ...jest.requireActual('@finalmeal/api'),
@@ -49,7 +50,12 @@ jest.mock('../lib/supabase', () => ({ getSupabase: () => ({ fake: 'client' }) })
 jest.mock('../lib/pick-photo', () => ({ pickPhoto: jest.fn() }));
 jest.mock('../lib/prepare-pick-photo', () => ({ preparePickPhoto: jest.fn() }));
 jest.mock('../providers/SessionProvider', () => ({
-  useSession: () => ({ session: {}, profile: jest.requireActual('../test-support/profile').makeProfile(), loading: false, error: null }),
+  useSession: () => ({
+    session: {},
+    profile: jest.requireActual('../test-support/profile').makeProfile(),
+    loading: false,
+    error: null,
+  }),
 }));
 const mockLocation = {
   requestForegroundPermissionsAsync: jest.fn(),
@@ -163,7 +169,9 @@ describe('Add a dish form', () => {
   });
 
   it('adds a Final Meal pick and returns to You', async () => {
-    await render(withDraft(<AddDish />, { ...READY, note: 'The broth is a religious experience.' }));
+    await render(
+      withDraft(<AddDish />, { ...READY, note: 'The broth is a religious experience.' }),
+    );
     await settle();
     await fireEvent.press(cta('Add to Final Meal'));
     await settle();
@@ -298,8 +306,13 @@ describe('Add a dish form', () => {
       await settle();
       await fireEvent.press(cta('Add to Final Meal'));
       await settle();
-      expect(screen.getByRole('button', { name: 'Make it a Final Meal instead' })).toBeOnTheScreen();
-      await fireEvent.changeText(screen.getByPlaceholderText('e.g. Smash Burger'), 'Spicy Miso Ramen');
+      expect(
+        screen.getByRole('button', { name: 'Make it a Final Meal instead' }),
+      ).toBeOnTheScreen();
+      await fireEvent.changeText(
+        screen.getByPlaceholderText('e.g. Smash Burger'),
+        'Spicy Miso Ramen',
+      );
       expect(screen.queryByText('That dish is already on your list.')).toBeNull();
       expect(screen.queryByRole('button', { name: 'Make it a Final Meal instead' })).toBeNull();
     });
@@ -386,7 +399,10 @@ describe('Add a dish form', () => {
         jest.mocked(preparePickPhoto).mockResolvedValue(new ArrayBuffer(8));
         await promoteFrom({
           ...pickAt('honorable', null, 'pk9'),
-          tags: [VEGAN, { id: 'tp1', kind: 'personal', name: 'Rainy day', slug: 'rainy-day', featured: false }],
+          tags: [
+            VEGAN,
+            { id: 'tp1', kind: 'personal', name: 'Rainy day', slug: 'rainy-day', featured: false },
+          ],
         });
         expect(mockPromote).toHaveBeenCalledWith(CLIENT, 'pk9');
         expect(mockUpdate).toHaveBeenCalledWith(CLIENT, 'pk9', {
@@ -511,7 +527,9 @@ describe('Add a dish form', () => {
     it('counts a duplicate after a lost connection as saved, instead of showing an error', async () => {
       mockAddPick
         .mockRejectedValueOnce(new TypeError('Network request failed'))
-        .mockRejectedValueOnce(new ApiError('duplicate', 'duplicate_pick', { id: 'pk1', tier: 'final' }));
+        .mockRejectedValueOnce(
+          new ApiError('duplicate', 'duplicate_pick', { id: 'pk1', tier: 'final' }),
+        );
       await render(withDraft(<AddDish />, READY));
       await settle();
       await fireEvent.press(cta('Add to Final Meal'));
@@ -527,7 +545,9 @@ describe('Add a dish form', () => {
     it('keeps a duplicate of a different tier a refusal after a lost connection', async () => {
       mockAddPick
         .mockRejectedValueOnce(new TypeError('Network request failed'))
-        .mockRejectedValueOnce(new ApiError('duplicate', 'duplicate_pick', { id: 'pk1', tier: 'honorable' }));
+        .mockRejectedValueOnce(
+          new ApiError('duplicate', 'duplicate_pick', { id: 'pk1', tier: 'honorable' }),
+        );
       mockGetPick.mockResolvedValue(pickAt('honorable', null, 'pk1'));
       await render(withDraft(<AddDish />, READY));
       await settle();
@@ -549,7 +569,9 @@ describe('Add a dish form', () => {
         jest.mocked(preparePickPhoto).mockResolvedValue(new ArrayBuffer(8));
         mockAddPick
           .mockRejectedValueOnce(new TypeError('Network request failed'))
-          .mockRejectedValueOnce(new ApiError('duplicate', 'duplicate_pick', { id: 'pk1', tier: 'final' }));
+          .mockRejectedValueOnce(
+            new ApiError('duplicate', 'duplicate_pick', { id: 'pk1', tier: 'final' }),
+          );
         await render(withNotice({ ...READY, photoUri: 'file:///a.jpg' }));
         await settle();
         await fireEvent.press(cta('Add to Final Meal'));
@@ -563,7 +585,9 @@ describe('Add a dish form', () => {
     );
 
     it('still reports a duplicate that was there before any retry', async () => {
-      mockAddPick.mockRejectedValue(new ApiError('duplicate', 'duplicate_pick', { id: 'pk1', tier: 'final' }));
+      mockAddPick.mockRejectedValue(
+        new ApiError('duplicate', 'duplicate_pick', { id: 'pk1', tier: 'final' }),
+      );
       await render(withDraft(<AddDish />, READY));
       await settle();
       await fireEvent.press(cta('Add to Final Meal'));
@@ -585,8 +609,15 @@ describe('Add a dish form', () => {
 
     it('returns to it after making an honorable pick a Final Meal', async () => {
       mockParams = { from: '/feed' };
-      mockAddPick.mockRejectedValue(new ApiError('duplicate', 'duplicate_pick', { id: 'pk9', tier: 'honorable' }));
-      mockGetPick.mockResolvedValue({ ...pickAt('final', 3), id: 'pk9', tier: 'honorable', slot: null });
+      mockAddPick.mockRejectedValue(
+        new ApiError('duplicate', 'duplicate_pick', { id: 'pk9', tier: 'honorable' }),
+      );
+      mockGetPick.mockResolvedValue({
+        ...pickAt('final', 3),
+        id: 'pk9',
+        tier: 'honorable',
+        slot: null,
+      });
       await render(withDraft(<AddDish />, READY));
       await settle();
       await fireEvent.press(cta('Add to Final Meal'));
@@ -693,15 +724,27 @@ describe('Add a dish form', () => {
           featured: true,
         }));
       mockSearchTags.mockImplementation(async (_c, kind) =>
-        kind === 'food_type' ? many('food_type', 9, 'F') : kind === 'dietary' ? many('dietary', 10, 'D') : [],
+        kind === 'food_type'
+          ? many('food_type', 9, 'F')
+          : kind === 'dietary'
+            ? many('dietary', 10, 'D')
+            : [],
       );
-      const extra = { id: 'x1', kind: 'food_type' as const, name: 'Korean', slug: 'korean', featured: false };
+      const extra = {
+        id: 'x1',
+        kind: 'food_type' as const,
+        name: 'Korean',
+        slug: 'korean',
+        featured: false,
+      };
       await render(withDraft(<AddDish />, { ...READY, tags: [extra] }));
       await settle();
       await expand();
-      for (let i = 0; i < 5; i++) expect(screen.getByRole('button', { name: `F${i}` })).toBeOnTheScreen();
+      for (let i = 0; i < 5; i++)
+        expect(screen.getByRole('button', { name: `F${i}` })).toBeOnTheScreen();
       expect(screen.queryByRole('button', { name: 'F5' })).toBeNull();
-      for (let i = 0; i < 7; i++) expect(screen.getByRole('button', { name: `D${i}` })).toBeOnTheScreen();
+      for (let i = 0; i < 7; i++)
+        expect(screen.getByRole('button', { name: `D${i}` })).toBeOnTheScreen();
       expect(screen.queryByRole('button', { name: 'D7' })).toBeNull();
       expect(screen.getByRole('button', { name: 'Korean' })).toBeSelected();
       expect(screen.getAllByRole('button', { name: 'More' })).toHaveLength(2);
@@ -745,7 +788,13 @@ describe('Add a dish form', () => {
     });
 
     it('shows a selected tag that is not featured, so it can be unselected', async () => {
-      const korean = { id: 't7', kind: 'food_type' as const, name: 'Korean', slug: 'korean', featured: false };
+      const korean = {
+        id: 't7',
+        kind: 'food_type' as const,
+        name: 'Korean',
+        slug: 'korean',
+        featured: false,
+      };
       await render(withDraft(<AddDish />, { ...READY, tags: [korean] }));
       await settle();
       await expand();

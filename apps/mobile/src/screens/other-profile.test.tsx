@@ -146,7 +146,9 @@ describe('Other profile', () => {
     expect(screen.getByText('4 picks in 3 cities')).toBeOnTheScreen();
     await emitMapEvent({ type: 'ready' });
     const set = sentCommands().filter((c) => c.type === 'setPins');
-    expect((set[set.length - 1] as { pins: unknown }).pins).toEqual(byId(pinsForPicks(alliPicks())));
+    expect((set[set.length - 1] as { pins: unknown }).pins).toEqual(
+      byId(pinsForPicks(alliPicks())),
+    );
     await emitMapEvent({ type: 'pinPress', id: SEED_PLACES.kinKao.id });
     await fireEvent.press(screen.getByRole('button', { name: 'Khao Soi · Final Meal' }));
     expect(mockRouter.push).toHaveBeenLastCalledWith('/pick/a2');

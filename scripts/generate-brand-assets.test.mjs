@@ -27,14 +27,20 @@ function hexToRgb(hex) {
 }
 
 async function pixel(file, x, y) {
-  const { data, info } = await sharp(file).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const { data, info } = await sharp(file)
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
   const i = (y * info.width + x) * 4;
   return [data[i], data[i + 1], data[i + 2], data[i + 3]];
 }
 
 function near(actual, expected, tolerance = 2) {
   for (let i = 0; i < 3; i++) {
-    assert.ok(Math.abs(actual[i] - expected[i]) <= tolerance, `channel ${i}: ${actual[i]} vs ${expected[i]}`);
+    assert.ok(
+      Math.abs(actual[i] - expected[i]) <= tolerance,
+      `channel ${i}: ${actual[i]} vs ${expected[i]}`,
+    );
   }
 }
 
@@ -67,7 +73,10 @@ function checkAssets(getRoot) {
   });
 
   test('web icons share the app icon look', async () => {
-    for (const [name, size] of [['icon.png', 512], ['apple-icon.png', 180]]) {
+    for (const [name, size] of [
+      ['icon.png', 512],
+      ['apple-icon.png', 180],
+    ]) {
       const img = file(`apps/web/src/app/${name}`);
       assert.deepEqual((await pixel(img, 0, 0)).slice(0, 3), hexToRgb(colors.night));
       near(await pixel(img, size / 2, size / 2), hexToRgb(colors.ember));
@@ -79,7 +88,9 @@ describe('generated into a temp folder', () => {
   let tmp;
   before(() => {
     tmp = mkdtempSync(join(tmpdir(), 'finalmeal-brand-'));
-    execFileSync(process.execPath, [join(repoRoot, 'scripts/generate-brand-assets.mjs'), tmp], { stdio: 'pipe' });
+    execFileSync(process.execPath, [join(repoRoot, 'scripts/generate-brand-assets.mjs'), tmp], {
+      stdio: 'pipe',
+    });
   });
   after(() => rmSync(tmp, { recursive: true, force: true }));
   checkAssets(() => tmp);

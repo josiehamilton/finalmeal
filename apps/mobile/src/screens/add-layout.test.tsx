@@ -6,7 +6,8 @@ let mockParams: Record<string, string | string[]> = {};
 jest.mock('expo-router', () => {
   const { createElement } = jest.requireActual<typeof import('react')>('react');
   const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
-  const { useAddDish } = jest.requireActual<typeof import('../state/add-dish')>('../state/add-dish');
+  const { useAddDish } =
+    jest.requireActual<typeof import('../state/add-dish')>('../state/add-dish');
   // The stack stands in for the add screens: it just shows the tier the draft starts with.
   const Stack = () => createElement(Text, { testID: 'tier' }, useAddDish().draft.tier);
   Stack.Screen = () => null;

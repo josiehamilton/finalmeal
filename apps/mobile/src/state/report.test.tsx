@@ -2,7 +2,10 @@ import { act, renderHook } from '@testing-library/react-native';
 import { ApiError, reportContent } from '@finalmeal/api';
 import { useReport } from './report';
 
-jest.mock('@finalmeal/api', () => ({ ...jest.requireActual('@finalmeal/api'), reportContent: jest.fn() }));
+jest.mock('@finalmeal/api', () => ({
+  ...jest.requireActual('@finalmeal/api'),
+  reportContent: jest.fn(),
+}));
 jest.mock('../lib/supabase', () => ({ getSupabase: () => ({ fake: 'client' }) }));
 
 const target = { type: 'list' as const, id: 'l1' };

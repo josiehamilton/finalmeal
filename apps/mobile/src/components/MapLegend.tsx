@@ -11,7 +11,12 @@ interface MapLegendProps {
 /** What the two pin styles mean: the ember skull is a Final Meal, the bone dot an Honorable Mention. */
 export function MapLegend({ top }: MapLegendProps) {
   return (
-    <View style={[styles.box, { top }]} pointerEvents="none" accessible accessibilityLabel="Final Meal, Honorable">
+    <View
+      style={[styles.box, { top }]}
+      pointerEvents="none"
+      accessible
+      accessibilityLabel="Final Meal, Honorable"
+    >
       <View style={styles.row}>
         <View style={styles.disc}>
           <SkullMark size={9} color={colors.white} />

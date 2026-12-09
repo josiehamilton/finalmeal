@@ -14,7 +14,12 @@ interface SharedLinkRowProps {
 export function SharedLinkRow({ title, pickCount, isActive, onPress }: SharedLinkRowProps) {
   const picks = `${pickCount} ${pickCount === 1 ? 'pick' : 'picks'}`;
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={title} onPress={onPress} style={styles.row}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      onPress={onPress}
+      style={styles.row}
+    >
       <View style={styles.tile}>
         <Icon name="list" size={18} color={colors.emberGlow} />
       </View>

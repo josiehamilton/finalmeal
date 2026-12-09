@@ -19,7 +19,11 @@ export function SaveButton({ saved, busy = false, onPress }: SaveButtonProps) {
       accessibilityLabel={label}
       accessibilityState={{ busy }}
       onPress={onPress}
-      style={({ pressed }) => [styles.button, saved ? styles.saved : styles.primary, pressed && styles.pressed]}
+      style={({ pressed }) => [
+        styles.button,
+        saved ? styles.saved : styles.primary,
+        pressed && styles.pressed,
+      ]}
     >
       <Icon
         name="bookmark"
@@ -45,6 +49,11 @@ const styles = StyleSheet.create({
   primary: { backgroundColor: colors.ember },
   saved: { borderWidth: 1, borderColor: colors.lineStrong },
   pressed: { opacity: 0.85 },
-  label: { fontFamily: fontFamily.uiBold, fontSize: 14, letterSpacing: 0.01 * 14, color: colors.white },
+  label: {
+    fontFamily: fontFamily.uiBold,
+    fontSize: 14,
+    letterSpacing: 0.01 * 14,
+    color: colors.white,
+  },
   labelSaved: { color: colors.bone },
 });

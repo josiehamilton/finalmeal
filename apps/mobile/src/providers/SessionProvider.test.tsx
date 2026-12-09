@@ -22,7 +22,10 @@ jest.mock('../lib/push', () => ({ registerForPushIfAvailable: jest.fn() }));
 const mockRegisterPush = jest.mocked(registerForPushIfAvailable);
 jest.mock('../lib/crash-reports', () => ({ setCrashUser: jest.fn() }));
 const mockSetCrashUser = jest.mocked(setCrashUser);
-jest.mock('../lib/attestation', () => ({ attestOncePerLaunch: jest.fn(), forgetAttestation: jest.fn() }));
+jest.mock('../lib/attestation', () => ({
+  attestOncePerLaunch: jest.fn(),
+  forgetAttestation: jest.fn(),
+}));
 const mockForget = jest.mocked(forgetAttestation);
 const mockAttest = jest.mocked(attestOncePerLaunch);
 

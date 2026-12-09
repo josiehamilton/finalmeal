@@ -70,7 +70,12 @@ const MAP_FILES = sources('src/map').filter((f) => !/\.test\.tsx?$/.test(f));
 describe('the map and the current location', () => {
   it('covers the map’s files', () => {
     const names = MAP_FILES.map((f) => f.replace(root + '/', ''));
-    for (const expected of ['src/map/PicksMap.tsx', 'src/map/NativePicksMap.tsx', 'src/map/MapPinMarker.tsx', 'src/map/bridge.ts']) {
+    for (const expected of [
+      'src/map/PicksMap.tsx',
+      'src/map/NativePicksMap.tsx',
+      'src/map/MapPinMarker.tsx',
+      'src/map/bridge.ts',
+    ]) {
       expect(names).toContain(expected);
     }
   });
@@ -87,7 +92,9 @@ describe('the map and the current location', () => {
   it('never uses the library’s location pieces: UserLocation, NativeUserLocation, useCurrentPosition, trackUserLocation', () => {
     for (const file of MAP_FILES) {
       const text = readFileSync(file, 'utf8');
-      expect(text).not.toMatch(/\bUserLocation\b|NativeUserLocation|useCurrentPosition|trackUserLocation/);
+      expect(text).not.toMatch(
+        /\bUserLocation\b|NativeUserLocation|useCurrentPosition|trackUserLocation/,
+      );
       expect(text).not.toMatch(/geolocation|GeolocateControl|watchPosition/i);
     }
   });
@@ -114,9 +121,10 @@ const DISCOVER_FILES = [
   'src/components/SpotResultRow.tsx',
   'src/state/discover.ts',
   ...readdirSync(join(root, 'src/components'))
-    .filter(
-      (name: string) =>
-        /^(Discover.*|FiltersSheet|MapLegend|SelectedPlaceSheet|DishResultRow|DishPhoto)\.tsx$/.test(name),
+    .filter((name: string) =>
+      /^(Discover.*|FiltersSheet|MapLegend|SelectedPlaceSheet|DishResultRow|DishPhoto)\.tsx$/.test(
+        name,
+      ),
     )
     .map((name: string) => join('src/components', name)),
 ].filter((f) => !/\.test\.tsx?$/.test(f));
@@ -146,7 +154,9 @@ describe('Discover and the current location', () => {
     (file) => {
       const text = readFileSync(join(root, file), 'utf8');
       expect(text).not.toMatch(/expo-location/);
-      expect(text).not.toMatch(/requestForegroundPermissions|getCurrentPosition|watchPosition|geolocation/i);
+      expect(text).not.toMatch(
+        /requestForegroundPermissions|getCurrentPosition|watchPosition|geolocation/i,
+      );
       if (file !== 'src/state/discover.ts') expect(text).not.toMatch(/nearestCity/);
     },
   );
@@ -201,10 +211,15 @@ describe('sharing and the current location', () => {
     }
   });
 
-  it.each(SHARE_FILES.map((f) => [f]))('%s never imports expo-location or asks for a permission', (file) => {
-    const text = readFileSync(join(root, file), 'utf8');
-    expect(text).not.toMatch(/expo-location/);
-    expect(text).not.toMatch(/requestForegroundPermissions|getCurrentPosition|watchPosition|geolocation/i);
-    expect(text).not.toMatch(/nearestCity/);
-  });
+  it.each(SHARE_FILES.map((f) => [f]))(
+    '%s never imports expo-location or asks for a permission',
+    (file) => {
+      const text = readFileSync(join(root, file), 'utf8');
+      expect(text).not.toMatch(/expo-location/);
+      expect(text).not.toMatch(
+        /requestForegroundPermissions|getCurrentPosition|watchPosition|geolocation/i,
+      );
+      expect(text).not.toMatch(/nearestCity/);
+    },
+  );
 });

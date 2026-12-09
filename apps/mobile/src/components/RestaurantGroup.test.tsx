@@ -29,7 +29,12 @@ describe('RestaurantGroup', () => {
   it('view mode: a chevron, the global tags, never a personal tag, and dishes open when asked', async () => {
     const onOpen = jest.fn();
     await render(
-      <RestaurantGroup place={SEED_PLACES.skewers} picks={[gyro]} mode="view" onOpenPick={onOpen} />,
+      <RestaurantGroup
+        place={SEED_PLACES.skewers}
+        picks={[gyro]}
+        mode="view"
+        onOpenPick={onOpen}
+      />,
     );
     expect(screen.getByText('Greek')).toBeOnTheScreen();
     expect(screen.queryByText('Late night')).toBeNull();
@@ -99,11 +104,21 @@ describe('RestaurantGroup', () => {
 
   it('opens every dish when canOpen is not given, and none without onOpenPick', async () => {
     const view = await render(
-      <RestaurantGroup place={SEED_PLACES.marutama} picks={marutama} mode="view" onOpenPick={jest.fn()} />,
+      <RestaurantGroup
+        place={SEED_PLACES.marutama}
+        picks={marutama}
+        mode="view"
+        onOpenPick={jest.fn()}
+      />,
     );
     expect(screen.getAllByRole('button')).toHaveLength(2);
     await view.rerender(
-      <RestaurantGroup place={SEED_PLACES.marutama} picks={marutama} mode="view" canOpen={() => true} />,
+      <RestaurantGroup
+        place={SEED_PLACES.marutama}
+        picks={marutama}
+        mode="view"
+        canOpen={() => true}
+      />,
     );
     expect(screen.queryAllByRole('button')).toHaveLength(0);
   });

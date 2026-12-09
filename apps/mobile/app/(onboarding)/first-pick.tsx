@@ -43,7 +43,9 @@ export default function FirstPick() {
         <Text style={styles.title} accessibilityRole="header">
           Now for the hard part.
         </Text>
-        <Text style={styles.body}>Five dishes. Forever. What’s the first one on your Final Meal?</Text>
+        <Text style={styles.body}>
+          Five dishes. Forever. What’s the first one on your Final Meal?
+        </Text>
         <View
           style={styles.seats}
           accessible={false}

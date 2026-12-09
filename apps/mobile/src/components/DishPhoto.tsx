@@ -12,7 +12,14 @@ interface DishPhotoProps {
 export function DishPhoto({ uri, size, radius }: DishPhotoProps) {
   const frame = { width: size, height: size, borderRadius: radius };
   if (uri) {
-    return <Image testID="dish-photo" source={{ uri }} accessible={false} style={[styles.frame, frame]} />;
+    return (
+      <Image
+        testID="dish-photo"
+        source={{ uri }}
+        accessible={false}
+        style={[styles.frame, frame]}
+      />
+    );
   }
   return (
     <View testID="dish-photo-placeholder" style={[styles.frame, styles.placeholder, frame]}>

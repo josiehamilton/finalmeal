@@ -121,7 +121,9 @@ export default function AddFirst() {
               onToggleTag={(tag) => dispatch({ type: 'toggleTag', tag })}
               onTogglePersonal={(name) => dispatch({ type: 'togglePersonalTag', name })}
               onSelectPersonal={(name) => dispatch({ type: 'selectPersonalTag', name })}
-              onMore={(kind) => router.push({ pathname: '/add-first/tags-search', params: { kind } })}
+              onMore={(kind) =>
+                router.push({ pathname: '/add-first/tags-search', params: { kind } })
+              }
             />
           </View>
           <View testID="first-pick-note" style={locked ? styles.locked : undefined}>

@@ -40,9 +40,7 @@ export function TierChooser({ value, onChange, finalCount }: TierChooserProps) {
           style={[styles.card, !finalOn ? styles.cardOn : styles.cardOff]}
         >
           <View style={styles.title}>
-            <View style={styles.dot}>
-              {!finalOn ? <View style={styles.dotFill} /> : null}
-            </View>
+            <View style={styles.dot}>{!finalOn ? <View style={styles.dotFill} /> : null}</View>
             <Text style={styles.titleText}>Honorable</Text>
           </View>
           <Text style={styles.sub}>Unlimited runners-up.</Text>

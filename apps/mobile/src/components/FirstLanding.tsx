@@ -1,6 +1,14 @@
 import { usePathname, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { friendlyMessage, getMyPicks, getNearbyFeed, getPlacePickers } from '@finalmeal/api';
 import type { FeedItem, Pick } from '@finalmeal/api';
@@ -68,9 +76,7 @@ export function FirstLanding() {
 
   const finals = useMemo(
     () =>
-      (picks ?? [])
-        .filter((p) => p.tier === 'final')
-        .sort((a, b) => (a.slot ?? 0) - (b.slot ?? 0)),
+      (picks ?? []).filter((p) => p.tier === 'final').sort((a, b) => (a.slot ?? 0) - (b.slot ?? 0)),
     [picks],
   );
   const hero = finals[0] ?? null;
@@ -113,14 +119,18 @@ export function FirstLanding() {
     };
   }, [homeCityId]);
 
-  const othersLine = hero && pickers
-    ? othersAtPlaceLabel(pickers.otherCount, hero.place.city, hero.place.name)
-    : null;
+  const othersLine =
+    hero && pickers
+      ? othersAtPlaceLabel(pickers.otherCount, hero.place.city, hero.place.name)
+      : null;
 
   function addDish() {
     // navigate, not push: a quick double tap must not stack two Add modals. With all five seats
     // taken, the next dish can only be an Honorable Mention.
-    router.navigate({ pathname: '/add', params: { tier: full ? 'honorable' : 'final', from: pathname } });
+    router.navigate({
+      pathname: '/add',
+      params: { tier: full ? 'honorable' : 'final', from: pathname },
+    });
   }
 
   return (
@@ -227,7 +237,11 @@ export function FirstLanding() {
             <View style={styles.cta}>
               <PrimaryButton
                 label={
-                  full ? 'Add an Honorable Mention' : hero ? 'Add your next dish' : 'Add your first dish'
+                  full
+                    ? 'Add an Honorable Mention'
+                    : hero
+                      ? 'Add your next dish'
+                      : 'Add your first dish'
                 }
                 icon={<Icon name="plus" size={18} color={colors.white} />}
                 onPress={addDish}
@@ -344,7 +358,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  seatOn: { borderStyle: 'solid', borderColor: colors.emberGlow, backgroundColor: colors.emberWash },
+  seatOn: {
+    borderStyle: 'solid',
+    borderColor: colors.emberGlow,
+    backgroundColor: colors.emberWash,
+  },
   seatOff: { borderStyle: 'dashed', borderColor: colors.lineStrong },
   seatNumber: { fontFamily: fontFamily.serifItalic, fontSize: 16, color: colors.dim },
   seatNumberOn: { color: colors.emberGlow },

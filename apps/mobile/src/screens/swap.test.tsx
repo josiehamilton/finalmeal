@@ -18,7 +18,8 @@ jest.mock('expo-router', () => ({
     setOptions: mockSetOptions,
     getParent: () => ({ setOptions: mockParentSetOptions }),
   }),
-  useFocusEffect: (cb: () => void | (() => void)) => jest.requireActual('react').useEffect(cb, [cb]),
+  useFocusEffect: (cb: () => void | (() => void)) =>
+    jest.requireActual('react').useEffect(cb, [cb]),
 }));
 jest.mock('@finalmeal/api', () => ({
   ...jest.requireActual('@finalmeal/api'),
@@ -70,7 +71,12 @@ describe('Swap', () => {
       mockParams = { promote: 'h9', from: '/pick/h9' };
       mockGetPicks.mockResolvedValue([
         ...makeFinals(5),
-        makePick({ id: 'h9', tier: 'honorable', slot: null, dish: { id: 'dh9', name: 'Honorable Soup' } }),
+        makePick({
+          id: 'h9',
+          tier: 'honorable',
+          slot: null,
+          dish: { id: 'dh9', name: 'Honorable Soup' },
+        }),
       ]);
       await render(withDraft(<Swap />));
       await settle();
@@ -99,7 +105,13 @@ describe('Swap', () => {
   });
 
   it('shows the incoming dish as <restaurant> · <city>, not the area', async () => {
-    const place = { ...PLACE, id: 'p9', name: 'Kin Kao', area: 'Main St', label: 'Main St · Vancouver' };
+    const place = {
+      ...PLACE,
+      id: 'p9',
+      name: 'Kin Kao',
+      area: 'Main St',
+      label: 'Main St · Vancouver',
+    };
     await render(withDraft(<Swap />, { place, dishName: 'Khao Soi' }));
     await settle();
     expect(screen.getByText('Kin Kao · Vancouver')).toBeOnTheScreen();
@@ -198,7 +210,9 @@ describe('Swap', () => {
   it('counts a duplicate after a lost connection as saved, instead of showing an error', async () => {
     mockAddPick
       .mockRejectedValueOnce(new TypeError('Network request failed'))
-      .mockRejectedValueOnce(new ApiError('duplicate', 'duplicate_pick', { id: 'n1', tier: 'final' }));
+      .mockRejectedValueOnce(
+        new ApiError('duplicate', 'duplicate_pick', { id: 'n1', tier: 'final' }),
+      );
     await render(withDraft(<Swap />, READY));
     await settle();
     await fireEvent.press(row('Dish 4'));
@@ -207,7 +221,9 @@ describe('Swap', () => {
     expect(screen.getByText('Can’t reach the kitchen right now.')).toBeOnTheScreen();
     expect(mockRouter.dismissTo).not.toHaveBeenCalled();
     // The first attempt did save: the list now holds the dish as a Final Meal pick.
-    mockGetPick.mockResolvedValue(makePick({ id: 'n1', slot: 5, dish: { id: 'd1', name: 'Tonkotsu Ramen' } }));
+    mockGetPick.mockResolvedValue(
+      makePick({ id: 'n1', slot: 5, dish: { id: 'd1', name: 'Tonkotsu Ramen' } }),
+    );
     await fireEvent.press(screen.getByRole('button', { name: 'Replace Dish 4' }));
     await settle();
     expect(mockAddPick).toHaveBeenCalledTimes(2);
@@ -253,7 +269,12 @@ describe('Swap', () => {
 
   describe('the dish is already an honorable pick (five full)', () => {
     const honorable = () =>
-      makePick({ id: 'h9', tier: 'honorable', slot: null, dish: { id: 'd1', name: 'Tonkotsu Ramen' } });
+      makePick({
+        id: 'h9',
+        tier: 'honorable',
+        slot: null,
+        dish: { id: 'd1', name: 'Tonkotsu Ramen' },
+      });
     const replaceDish4 = async () => {
       await fireEvent.press(row('Dish 4'));
       await fireEvent.press(screen.getByRole('button', { name: 'Replace Dish 4' }));
@@ -261,7 +282,9 @@ describe('Swap', () => {
     };
 
     beforeEach(() => {
-      mockAddPick.mockRejectedValue(new ApiError('duplicate', 'duplicate_pick', { id: 'h9', tier: 'honorable' }));
+      mockAddPick.mockRejectedValue(
+        new ApiError('duplicate', 'duplicate_pick', { id: 'h9', tier: 'honorable' }),
+      );
       mockGetPick.mockResolvedValue(honorable());
       mockGetPicks.mockResolvedValue([...makeFinals(5), honorable()]);
     });
@@ -280,7 +303,9 @@ describe('Swap', () => {
     });
 
     it('offers nothing when the refusal names a Final Meal pick', async () => {
-      mockAddPick.mockRejectedValue(new ApiError('duplicate', 'duplicate_pick', { id: 'f1', tier: 'final' }));
+      mockAddPick.mockRejectedValue(
+        new ApiError('duplicate', 'duplicate_pick', { id: 'f1', tier: 'final' }),
+      );
       await render(withDraft(<Swap />, READY));
       await settle();
       await replaceDish4();
@@ -357,7 +382,9 @@ describe('Swap', () => {
       await render(withDraft(<Swap />, { ...READY, dishName: 'tonkotsu  ramen!' }));
       await settle();
       await replaceDish4();
-      expect(screen.getByRole('button', { name: 'Make it a Final Meal instead' })).toBeOnTheScreen();
+      expect(
+        screen.getByRole('button', { name: 'Make it a Final Meal instead' }),
+      ).toBeOnTheScreen();
     });
 
     it('shows friendly copy when that promote fails', async () => {

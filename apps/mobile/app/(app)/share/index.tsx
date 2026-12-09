@@ -146,7 +146,10 @@ export default function ShareHub() {
                       />
                     ))}
                     {more > 0 ? (
-                      <ShareOptionChip name={`+${more} more`} onPress={() => router.push('/lists')} />
+                      <ShareOptionChip
+                        name={`+${more} more`}
+                        onPress={() => router.push('/lists')}
+                      />
                     ) : null}
                   </View>
                 </View>

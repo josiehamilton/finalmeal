@@ -58,7 +58,9 @@ describe('useBlock', () => {
     result.current.confirmUnblock(person, onDone);
     const call = jest.mocked(Alert.alert).mock.calls[0]!;
     expect(call[0]).toBe('Unblock @arimitchell?');
-    expect(call[1]).toBe('They’ll be able to find you and follow you again. Old follows don’t come back.');
+    expect(call[1]).toBe(
+      'They’ll be able to find you and follow you again. Old follows don’t come back.',
+    );
     expect(buttons().map((b) => b.text)).toEqual(['Cancel', 'Unblock']);
     await act(async () => buttons()[1]!.onPress?.());
     expect(unblockUser).toHaveBeenCalledWith({ fake: 'client' }, 'u-ari');

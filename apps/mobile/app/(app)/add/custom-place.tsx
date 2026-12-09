@@ -37,10 +37,7 @@ export default function CustomPlace() {
   const [error, setError] = useState<string | null>(null);
 
   const ready =
-    name.trim() !== '' &&
-    city !== null &&
-    (noFixedAddress || address.trim() !== '') &&
-    isPublic;
+    name.trim() !== '' && city !== null && (noFixedAddress || address.trim() !== '') && isPublic;
 
   async function submit() {
     if (!ready || busy || !city) return;
@@ -105,7 +102,11 @@ export default function CustomPlace() {
           initialLabel={start?.label}
           onChange={(next) => setCity(next ? { id: next.id, label: next.label } : null)}
         />
-        <Checkbox label="This spot is open to the public" checked={isPublic} onChange={setIsPublic} />
+        <Checkbox
+          label="This spot is open to the public"
+          checked={isPublic}
+          onChange={setIsPublic}
+        />
         {error ? (
           <Text style={styles.error} accessibilityRole="alert">
             {error}

@@ -165,7 +165,8 @@ describe('Your first pick', () => {
     expect(screen.getByLabelText('Dish')).toBeDisabled();
     expect(screen.getByLabelText('Why this one? (optional)')).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Add a photo (optional)' })).toBeDisabled();
-    for (const chip of screen.getAllByRole('button', { name: 'Ramen' })) expect(chip).toBeDisabled();
+    for (const chip of screen.getAllByRole('button', { name: 'Ramen' }))
+      expect(chip).toBeDisabled();
     for (const more of screen.getAllByRole('button', { name: 'More' })) expect(more).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Your own' })).toBeDisabled();
     expect(screen.getByRole('button', { name: /Restaurant/ })).toBeDisabled();

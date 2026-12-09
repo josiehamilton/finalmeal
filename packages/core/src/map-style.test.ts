@@ -33,7 +33,12 @@ describe('paintFor', () => {
       mapTokens.park,
     ]);
     expect(
-      paintFor({ id: 'u', type: 'fill', 'source-layer': 'landuse', filter: ['==', 'class', 'park'] })[0],
+      paintFor({
+        id: 'u',
+        type: 'fill',
+        'source-layer': 'landuse',
+        filter: ['==', 'class', 'park'],
+      })[0],
     ).toEqual(['fill-color', mapTokens.park]);
   });
 
@@ -76,7 +81,13 @@ describe('recolourStyle', () => {
       name: 'dark',
       layers: [
         { id: 'bg', type: 'background', paint: { 'background-color': '#000' } },
-        { id: 'w', type: 'fill', 'source-layer': 'water', source: 'o', paint: { 'fill-opacity': 0.5 } },
+        {
+          id: 'w',
+          type: 'fill',
+          'source-layer': 'water',
+          source: 'o',
+          paint: { 'fill-opacity': 0.5 },
+        },
         { id: 'b', type: 'fill', 'source-layer': 'building', paint: { 'fill-color': '#111' } },
         { id: 'l', type: 'symbol' },
       ],
@@ -84,7 +95,11 @@ describe('recolourStyle', () => {
     const out = recolourStyle(style);
     expect(out.version).toBe(8);
     expect(out.name).toBe('dark');
-    expect(out.layers[0]).toEqual({ id: 'bg', type: 'background', paint: { 'background-color': mapTokens.land } });
+    expect(out.layers[0]).toEqual({
+      id: 'bg',
+      type: 'background',
+      paint: { 'background-color': mapTokens.land },
+    });
     expect(out.layers[1]).toEqual({
       id: 'w',
       type: 'fill',
@@ -102,13 +117,22 @@ describe('recolourStyle', () => {
 
   it('deletes a fill pattern, because a null is not a style value', () => {
     const out = recolourStyle({
-      layers: [{ id: 'p', type: 'fill', 'source-layer': 'park', paint: { 'fill-pattern': 'grass', 'fill-opacity': 0.3 } }],
+      layers: [
+        {
+          id: 'p',
+          type: 'fill',
+          'source-layer': 'park',
+          paint: { 'fill-pattern': 'grass', 'fill-opacity': 0.3 },
+        },
+      ],
     });
     expect(out.layers[0]?.paint).toEqual({ 'fill-color': mapTokens.park, 'fill-opacity': 1 });
   });
 
   it('does not change the style it was given', () => {
-    const style = { layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#000' } }] };
+    const style = {
+      layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#000' } }],
+    };
     const copy = JSON.parse(JSON.stringify(style));
     recolourStyle(style);
     expect(style).toEqual(copy);

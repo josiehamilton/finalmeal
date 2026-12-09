@@ -150,7 +150,11 @@ export function OtherPickView({ detail }: { detail: PickDetail }) {
                 fill={save.saved ? colors.emberGlow : 'none'}
               />
             </Pressable>
-            <MoreOptionsButton reports={reports} owner={{ id: owner.id, username: owner.username }} overlay />
+            <MoreOptionsButton
+              reports={reports}
+              owner={{ id: owner.id, username: owner.username }}
+              overlay
+            />
           </View>
         </View>
       </SafeAreaView>
@@ -162,9 +166,18 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.night },
   scroll: { paddingBottom: 40 },
   hero: { width: '100%', height: HERO_HEIGHT },
-  placeholder: { backgroundColor: colors.ashRaised, alignItems: 'center', justifyContent: 'center' },
+  placeholder: {
+    backgroundColor: colors.ashRaised,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   bar: { position: 'absolute', top: 0, left: 0, right: 0 },
-  barRow: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 12, paddingTop: 4 },
+  barRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingHorizontal: 12,
+    paddingTop: 4,
+  },
   barRight: { flexDirection: 'row', gap: 8 },
   circle: {
     width: 44,
@@ -216,7 +229,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.lineStrong,
   },
-  directionsLabel: { fontFamily: fontFamily.uiBold, fontSize: 14, letterSpacing: 0.01 * 14, color: colors.bone },
+  directionsLabel: {
+    fontFamily: fontFamily.uiBold,
+    fontSize: 14,
+    letterSpacing: 0.01 * 14,
+    color: colors.bone,
+  },
   pressed: { opacity: 0.85 },
   error: { fontFamily: fontFamily.uiMedium, fontSize: 13, color: colors.danger },
   quote: {

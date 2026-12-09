@@ -184,7 +184,11 @@ function OtherProfileBody({ view, refreshing, refreshError, onRefresh, onReload 
             {TABS.map(({ key, label }) => {
               const on = tab === key;
               const count =
-                key === 'final' ? matchingFinals : key === 'honorable' ? matchingHonorables.length : null;
+                key === 'final'
+                  ? matchingFinals
+                  : key === 'honorable'
+                    ? matchingHonorables.length
+                    : null;
               return (
                 <Pressable
                   key={key}

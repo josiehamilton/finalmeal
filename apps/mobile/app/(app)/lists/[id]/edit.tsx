@@ -178,7 +178,13 @@ export default function EditList() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.night },
-  center: { flex: 1, alignItems: 'stretch', justifyContent: 'center', gap: 20, paddingHorizontal: 32 },
+  center: {
+    flex: 1,
+    alignItems: 'stretch',
+    justifyContent: 'center',
+    gap: 20,
+    paddingHorizontal: 32,
+  },
   problem: { fontFamily: fontFamily.uiMedium, fontSize: 13, color: colors.danger },
   content: { gap: 18, paddingHorizontal: 20, paddingBottom: 24 },
   footer: { gap: 12, paddingTop: 12, paddingHorizontal: 20, paddingBottom: 34 },

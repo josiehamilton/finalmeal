@@ -48,7 +48,9 @@ export function SlotRow({
           <Text style={styles.dish} numberOfLines={1}>
             {pick.dish.name}
           </Text>
-          {selected ? <View testID="strike-line" pointerEvents="none" style={styles.strike} /> : null}
+          {selected ? (
+            <View testID="strike-line" pointerEvents="none" style={styles.strike} />
+          ) : null}
         </View>
         <Text style={styles.where} numberOfLines={1}>
           {where}

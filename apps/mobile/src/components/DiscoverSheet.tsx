@@ -54,14 +54,23 @@ export function DiscoverSheet({
       <View accessible={false} style={styles.handle} />
       {mode === 'picks' ? (
         loading ? (
-          <ActivityIndicator accessibilityLabel="Loading" color={colors.dim} style={styles.spinner} />
+          <ActivityIndicator
+            accessibilityLabel="Loading"
+            color={colors.dim}
+            style={styles.spinner}
+          />
         ) : (
           <>
             <View style={styles.titleRow}>
               <Text style={styles.title} accessibilityRole="header">
                 {title}
               </Text>
-              <Pressable accessibilityRole="link" accessibilityLabel="List view" onPress={onOpenList} hitSlop={8}>
+              <Pressable
+                accessibilityRole="link"
+                accessibilityLabel="List view"
+                onPress={onOpenList}
+                hitSlop={8}
+              >
                 <Text style={styles.link}>List view</Text>
               </Pressable>
             </View>
@@ -82,7 +91,12 @@ export function DiscoverSheet({
           <Text style={styles.title} accessibilityRole="header">
             No picks match these filters.
           </Text>
-          <Pressable accessibilityRole="link" accessibilityLabel="Reset filters" onPress={onResetFilters} hitSlop={8}>
+          <Pressable
+            accessibilityRole="link"
+            accessibilityLabel="Reset filters"
+            onPress={onResetFilters}
+            hitSlop={8}
+          >
             <Text style={styles.link}>Reset filters</Text>
           </Pressable>
         </View>
@@ -94,7 +108,12 @@ export function DiscoverSheet({
           </Text>
           {truncated ? <Text style={styles.note}>Zoom in to see every pick.</Text> : null}
           <View style={styles.outline}>
-            <PrimaryButton variant="ghost" size="compact" label="Choose home city" onPress={onChooseHomeCity} />
+            <PrimaryButton
+              variant="ghost"
+              size="compact"
+              label="Choose home city"
+              onPress={onChooseHomeCity}
+            />
           </View>
         </View>
       ) : null}
@@ -116,7 +135,11 @@ export function DiscoverSheet({
           contentContainerStyle={styles.cards}
         >
           {dishes.map((dish) => (
-            <DiscoverDishCard key={`${dish.dishId}:${dish.place.id}`} dish={dish} onOpenPick={onOpenPick} />
+            <DiscoverDishCard
+              key={`${dish.dishId}:${dish.place.id}`}
+              dish={dish}
+              onOpenPick={onOpenPick}
+            />
           ))}
         </ScrollView>
       ) : null}
@@ -154,7 +177,13 @@ const styles = StyleSheet.create({
   },
   title: { flexShrink: 1, fontFamily: fontFamily.uiBold, fontSize: 17, color: colors.bone },
   link: { fontFamily: fontFamily.uiBold, fontSize: 13, color: colors.emberGlow },
-  note: { paddingHorizontal: 20, marginTop: -6, fontFamily: fontFamily.ui, fontSize: 12, color: colors.dim },
+  note: {
+    paddingHorizontal: 20,
+    marginTop: -6,
+    fontFamily: fontFamily.ui,
+    fontSize: 12,
+    color: colors.dim,
+  },
   message: { paddingHorizontal: 20, gap: 8, alignItems: 'flex-start' },
   body: { fontFamily: fontFamily.ui, fontSize: 14, color: colors.smoke },
   outline: { minWidth: 180 },

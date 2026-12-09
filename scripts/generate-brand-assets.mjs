@@ -14,7 +14,10 @@ const outRoot = resolve(process.argv[2] ?? process.env.BRAND_ASSETS_OUT ?? root)
 const SKULL_SVG = resolve(root, 'design/brand/icon-skull.svg');
 
 // Recolour the source skull to the ember token so the art never carries its own hex.
-const skullSvg = readFileSync(SKULL_SVG, 'utf8').replace(/fill="#[0-9a-fA-F]{3,8}"/g, `fill="${colors.ember}"`);
+const skullSvg = readFileSync(SKULL_SVG, 'utf8').replace(
+  /fill="#[0-9a-fA-F]{3,8}"/g,
+  `fill="${colors.ember}"`,
+);
 
 /** A square PNG with the skull centred at `heightRatio` of the canvas height. */
 async function render({ size, heightRatio, background }) {
@@ -25,7 +28,12 @@ async function render({ size, heightRatio, background }) {
     .png()
     .toBuffer();
   return sharp({
-    create: { width: size, height: size, channels: 4, background: background ?? { r: 0, g: 0, b: 0, alpha: 0 } },
+    create: {
+      width: size,
+      height: size,
+      channels: 4,
+      background: background ?? { r: 0, g: 0, b: 0, alpha: 0 },
+    },
   })
     .composite([{ input: skull, gravity: 'center' }])
     .png()

@@ -94,7 +94,9 @@ export function PickActions({
                   }}
                   style={[styles.item, item.disabled && styles.itemOff]}
                 >
-                  <Text style={[styles.itemText, item.danger && styles.itemDanger]}>{item.label}</Text>
+                  <Text style={[styles.itemText, item.danger && styles.itemDanger]}>
+                    {item.label}
+                  </Text>
                 </Pressable>
               ))}
             </View>

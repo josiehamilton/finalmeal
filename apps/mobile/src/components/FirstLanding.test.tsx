@@ -159,7 +159,9 @@ describe('First landing', () => {
       it('is singular for one', async () => {
         mockPickers.mockResolvedValue({ otherCount: 1, people: [person(1)] });
         await show();
-        expect(screen.getByText('1 other in Vancouver has Skewers on their list')).toBeOnTheScreen();
+        expect(
+          screen.getByText('1 other in Vancouver has Skewers on their list'),
+        ).toBeOnTheScreen();
       });
 
       it('is hidden at zero', async () => {
@@ -180,8 +182,16 @@ describe('First landing', () => {
         Array.from({ length: n }, (_, i) =>
           makeFeedItem({
             key: `n${i + 1}`,
-            actor: { id: `x${i}`, username: `near${i + 1}`, displayName: `Near ${i + 1}`, avatarUrl: null },
-            pick: makePick({ id: `np${i + 1}`, dish: { id: `nd${i + 1}`, name: `Nearby dish ${i + 1}` } }),
+            actor: {
+              id: `x${i}`,
+              username: `near${i + 1}`,
+              displayName: `Near ${i + 1}`,
+              avatarUrl: null,
+            },
+            pick: makePick({
+              id: `np${i + 1}`,
+              dish: { id: `nd${i + 1}`, name: `Nearby dish ${i + 1}` },
+            }),
           }),
         );
 
@@ -245,7 +255,12 @@ describe('First landing', () => {
 
   it('counts only Final Meal picks, and takes slot 1 as the hero whatever the order', async () => {
     mockGetPicks.mockResolvedValue([
-      makePick({ id: 'h1', tier: 'honorable', slot: null, dish: { id: 'x', name: 'Honorable Soup' } }),
+      makePick({
+        id: 'h1',
+        tier: 'honorable',
+        slot: null,
+        dish: { id: 'x', name: 'Honorable Soup' },
+      }),
       ...makeFinals(3).reverse(),
     ]);
     await show();

@@ -153,7 +153,9 @@ describe('the report sheet', () => {
   it('keeps Send report off until a reason is chosen, then sends once even on a double tap', async () => {
     await openProfileReport();
     expect(screen.getByText('Report @arimitchell')).toBeOnTheScreen();
-    expect(screen.getByText('Reports are private. Nobody is told who sent them.')).toBeOnTheScreen();
+    expect(
+      screen.getByText('Reports are private. Nobody is told who sent them.'),
+    ).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Send report' })).toBeDisabled();
     await fireEvent.press(screen.getByRole('radio', { name: 'Spam or fake' }));
     expect(screen.getByRole('radio', { name: 'Spam or fake' })).toBeChecked();
@@ -184,7 +186,10 @@ describe('the report sheet', () => {
   it('sends the details when given', async () => {
     await openProfileReport();
     await fireEvent.press(screen.getByRole('radio', { name: 'Harassment or bullying' }));
-    await fireEvent.changeText(screen.getByPlaceholderText('Add details (optional)'), 'Keeps messaging me');
+    await fireEvent.changeText(
+      screen.getByPlaceholderText('Add details (optional)'),
+      'Keeps messaging me',
+    );
     await fireEvent.press(screen.getByRole('button', { name: 'Send report' }));
     await settle();
     expect(mockReport).toHaveBeenCalledWith(CLIENT, {
@@ -210,7 +215,9 @@ describe('the report sheet', () => {
     await fireEvent.press(screen.getByRole('radio', { name: 'Spam or fake' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Send report' }));
     await settle();
-    expect(screen.getByText('You’ve sent a lot of reports today. Try again tomorrow.')).toBeOnTheScreen();
+    expect(
+      screen.getByText('You’ve sent a lot of reports today. Try again tomorrow.'),
+    ).toBeOnTheScreen();
     expect(screen.queryByText('Thanks for telling us.')).toBeNull();
     expect(screen.getByRole('button', { name: 'Send report' })).toBeEnabled();
   });

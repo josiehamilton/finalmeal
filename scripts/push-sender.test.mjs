@@ -215,7 +215,10 @@ describe('the expo sender', () => {
           },
         }).send(many(3));
         assert.equal(calls, 1);
-        assert.deepEqual(results, many(3).map(() => ({ ok: false, transient: false, tokenGone: false })));
+        assert.deepEqual(
+          results,
+          many(3).map(() => ({ ok: false, transient: false, tokenGone: false })),
+        );
         assert.match(String(error.mock.calls[0].arguments[0]), new RegExp(String(status)));
       } finally {
         error.mock.restore();

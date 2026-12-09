@@ -21,7 +21,10 @@ jest.mock('../components/CityPicker', () => {
       allowCurrentLocation?: boolean;
     }) => (
       <>
-        <Pressable accessibilityRole="button" onPress={() => onChange({ id: 'c9', label: 'Tokyo' })}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => onChange({ id: 'c9', label: 'Tokyo' })}
+        >
           <Text>pick Tokyo</Text>
         </Pressable>
         <Text>{allowCurrentLocation ? 'location button' : 'no location button'}</Text>

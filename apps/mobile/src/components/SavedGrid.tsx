@@ -1,4 +1,12 @@
-import { FlatList, Image, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import {
+  FlatList,
+  Image,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import type { SavedDish } from '@finalmeal/api';
 import { colors, radii } from '@finalmeal/ui-tokens';
 import { fontFamily } from '../lib/fonts';
@@ -98,7 +106,12 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: SIDE, paddingBottom: 24, gap: 20 },
   row: { gap: GAP },
   card: { gap: 8 },
-  photo: { height: PHOTO_HEIGHT, borderRadius: 16, overflow: 'hidden', backgroundColor: colors.ashRaised },
+  photo: {
+    height: PHOTO_HEIGHT,
+    borderRadius: 16,
+    overflow: 'hidden',
+    backgroundColor: colors.ashRaised,
+  },
   photoImage: { width: '100%', height: '100%' },
   placeholder: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   badge: {

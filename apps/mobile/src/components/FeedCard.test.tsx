@@ -167,7 +167,7 @@ describe('FeedCard', () => {
       expect(screen.getByRole('button', { name: 'Save' })).toBeOnTheScreen();
     });
 
-        it('follows a fresh answer from the server when idle', async () => {
+    it('follows a fresh answer from the server when idle', async () => {
       const view = await render(<FeedCard item={makeFeedItem()} />);
       await view.rerender(<FeedCard item={makeFeedItem({ savedByMe: true })} />);
       expect(screen.getByRole('button', { name: 'Saved' })).toBeOnTheScreen();

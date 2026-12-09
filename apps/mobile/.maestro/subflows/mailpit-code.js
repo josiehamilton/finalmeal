@@ -2,7 +2,8 @@
 // Maestro scripts can't run shell commands, so this repeats the query that
 // scripts/mailpit-code.mjs makes (same search, same six-digit match); keep the two in step.
 var address = String(EMAIL).trim().toLowerCase();
-var url = 'http://127.0.0.1:54324/api/v1/search?limit=1&query=' + encodeURIComponent('to:' + address);
+var url =
+  'http://127.0.0.1:54324/api/v1/search?limit=1&query=' + encodeURIComponent('to:' + address);
 var code = null;
 function wait(ms) {
   var end = Date.now() + ms;

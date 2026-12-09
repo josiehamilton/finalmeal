@@ -4,8 +4,18 @@
 export const LOCAL_LINK_ORIGIN = 'http://localhost:3000';
 
 const TARGETS = [
-  ['apps/web/.env.local', 'NEXT_PUBLIC_SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_KEY', 'NEXT_PUBLIC_LINK_ORIGIN'],
-  ['apps/mobile/.env.local', 'EXPO_PUBLIC_SUPABASE_URL', 'EXPO_PUBLIC_SUPABASE_KEY', 'EXPO_PUBLIC_LINK_ORIGIN'],
+  [
+    'apps/web/.env.local',
+    'NEXT_PUBLIC_SUPABASE_URL',
+    'NEXT_PUBLIC_SUPABASE_KEY',
+    'NEXT_PUBLIC_LINK_ORIGIN',
+  ],
+  [
+    'apps/mobile/.env.local',
+    'EXPO_PUBLIC_SUPABASE_URL',
+    'EXPO_PUBLIC_SUPABASE_KEY',
+    'EXPO_PUBLIC_LINK_ORIGIN',
+  ],
   ['packages/api/.env.test.local', 'SUPABASE_URL', 'SUPABASE_KEY'],
 ];
 const TEST_FILE = 'packages/api/.env.test.local';

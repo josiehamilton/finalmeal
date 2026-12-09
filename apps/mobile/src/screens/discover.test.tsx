@@ -18,7 +18,13 @@ import {
   makeDiscoverPlaces,
   makeKinKaoSelection,
 } from '../test-support/discover';
-import { byId, currentMapCamera, emitMapEvent, resetMapMock, sentCommands } from '../test-support/map';
+import {
+  byId,
+  currentMapCamera,
+  emitMapEvent,
+  resetMapMock,
+  sentCommands,
+} from '../test-support/map';
 import { makeProfile } from '../test-support/profile';
 
 const mockRouter = { push: jest.fn(), setParams: jest.fn(), back: jest.fn() };
@@ -53,10 +59,34 @@ jest.mock('../providers/SessionProvider', () => ({
 const mockPicks = jest.mocked(getPicksInView);
 const mockDishes = jest.mocked(getDishesInView);
 
-const SUSHI = { id: 't-sushi', kind: 'food_type', name: 'Sushi', slug: 'sushi', featured: true } as const;
-const NOODLES = { id: 't-noodles', kind: 'food_type', name: 'Noodles', slug: 'noodles', featured: true } as const;
-const GLUTEN_FREE = { id: 't-gf', kind: 'dietary', name: 'Gluten-free', slug: 'gluten-free', featured: true } as const;
-const KOREAN = { id: 't-korean', kind: 'food_type', name: 'Korean', slug: 'korean', featured: false } as const;
+const SUSHI = {
+  id: 't-sushi',
+  kind: 'food_type',
+  name: 'Sushi',
+  slug: 'sushi',
+  featured: true,
+} as const;
+const NOODLES = {
+  id: 't-noodles',
+  kind: 'food_type',
+  name: 'Noodles',
+  slug: 'noodles',
+  featured: true,
+} as const;
+const GLUTEN_FREE = {
+  id: 't-gf',
+  kind: 'dietary',
+  name: 'Gluten-free',
+  slug: 'gluten-free',
+  featured: true,
+} as const;
+const KOREAN = {
+  id: 't-korean',
+  kind: 'food_type',
+  name: 'Korean',
+  slug: 'korean',
+  featured: false,
+} as const;
 
 async function settle(ms = 0) {
   await act(async () => {
@@ -110,7 +140,10 @@ describe('Discover tab: the map and the in-view sheet', () => {
     await show();
     expect(currentMapCamera()).toEqual({ lat: 49.2827, lng: -123.1207, zoom: 12 });
     const pins = sentCommands().filter((c) => c.type === 'setPins');
-    expect(pins[pins.length - 1]).toEqual({ type: 'setPins', pins: byId(pinsForDiscover(makeDiscoverPlaces())) });
+    expect(pins[pins.length - 1]).toEqual({
+      type: 'setPins',
+      pins: byId(pinsForDiscover(makeDiscoverPlaces())),
+    });
   });
 
   it('reads the count, the city and the first card from the data', async () => {
@@ -135,9 +168,15 @@ describe('Discover tab: the map and the in-view sheet', () => {
     await show();
     await emitMapEvent({ type: 'pinPress', id: 'pl-kinkao' });
     await settle();
-    expect(mockDishes).toHaveBeenLastCalledWith(client, null, DEFAULT_DISCOVER_FILTERS, expect.anything(), {
-      placeId: 'pl-kinkao',
-    });
+    expect(mockDishes).toHaveBeenLastCalledWith(
+      client,
+      null,
+      DEFAULT_DISCOVER_FILTERS,
+      expect.anything(),
+      {
+        placeId: 'pl-kinkao',
+      },
+    );
     const sheet = within(screen.getByLabelText('Selected pick'));
     expect(sheet.getByText('Honorable')).toBeOnTheScreen();
     expect(sheet.getByText('Khao Soi')).toBeOnTheScreen();
@@ -145,14 +184,22 @@ describe('Discover tab: the map and the in-view sheet', () => {
     expect(sheet.getAllByTestId('selected-avatar')).toHaveLength(2);
     expect(sheet.getByText('Honorable for 6 people · Final Meal for 2')).toBeOnTheScreen();
     expect(screen.queryByText('12 picks near Vancouver')).toBeNull();
-    expect(sentCommands().filter((c) => c.type === 'select').pop()).toEqual({ type: 'select', id: 'pl-kinkao' });
+    expect(
+      sentCommands()
+        .filter((c) => c.type === 'select')
+        .pop(),
+    ).toEqual({ type: 'select', id: 'pl-kinkao' });
     await fireEvent.press(screen.getByRole('button', { name: /^Khao Soi/ }));
     expect(mockRouter.push).toHaveBeenCalledWith('/pick/pk-khaosoi');
 
     await emitMapEvent({ type: 'mapPress' });
     await settle();
     expect(screen.getByText('12 picks near Vancouver')).toBeOnTheScreen();
-    expect(sentCommands().filter((c) => c.type === 'select').pop()).toEqual({ type: 'select', id: null });
+    expect(
+      sentCommands()
+        .filter((c) => c.type === 'select')
+        .pop(),
+    ).toEqual({ type: 'select', id: null });
   });
 
   it('says there are no picks here when the view is empty', async () => {
@@ -245,7 +292,11 @@ describe('Discover tab: selected spot, zoom and session', () => {
     await settle();
     await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
     expect(screen.getByText('12 picks near Vancouver')).toBeOnTheScreen();
-    expect(sentCommands().filter((c) => c.type === 'select').pop()).toEqual({ type: 'select', id: null });
+    expect(
+      sentCommands()
+        .filter((c) => c.type === 'select')
+        .pop(),
+    ).toEqual({ type: 'select', id: null });
     await fireEvent.press(screen.getByRole('link', { name: 'List view' }));
     await settle();
     expect(screen.getByTestId('discover-list')).toBeOnTheScreen();
@@ -316,7 +367,11 @@ describe('Discover tab: the chip row, search and focus', () => {
     expect(lastFilters()).toEqual({ ...DEFAULT_DISCOVER_FILTERS, tier: 'final' });
     expect(screen.getByRole('button', { name: 'Final Meals' })).toBeSelected();
     await fireEvent.press(screen.getByRole('button', { name: 'Following' }));
-    expect(lastFilters()).toEqual({ ...DEFAULT_DISCOVER_FILTERS, tier: 'final', followingOnly: true });
+    expect(lastFilters()).toEqual({
+      ...DEFAULT_DISCOVER_FILTERS,
+      tier: 'final',
+      followingOnly: true,
+    });
     expect(screen.getByRole('button', { name: 'Final Meals' })).toBeSelected();
     await fireEvent.press(screen.getByRole('button', { name: 'All' }));
     expect(lastFilters()).toEqual({ ...DEFAULT_DISCOVER_FILTERS, followingOnly: true });
@@ -340,10 +395,20 @@ describe('Discover tab: the chip row, search and focus', () => {
       type: 'flyTo',
       camera: { lat: 49.26, lng: -123.1, zoom: FOCUS_ZOOM },
     });
-    expect(mockRouter.setParams).toHaveBeenCalledWith({ placeId: undefined, lat: undefined, lng: undefined });
-    expect(mockDishes).toHaveBeenCalledWith(client, null, DEFAULT_DISCOVER_FILTERS, expect.anything(), {
-      placeId: 'pl-kinkao',
+    expect(mockRouter.setParams).toHaveBeenCalledWith({
+      placeId: undefined,
+      lat: undefined,
+      lng: undefined,
     });
+    expect(mockDishes).toHaveBeenCalledWith(
+      client,
+      null,
+      DEFAULT_DISCOVER_FILTERS,
+      expect.anything(),
+      {
+        placeId: 'pl-kinkao',
+      },
+    );
     expect(screen.getByText('Kin Kao · Main St · 1.8 km')).toBeOnTheScreen();
     // Distances come from where the map was, never from the focused place itself.
     expect(mockDishes).toHaveBeenLastCalledWith(
@@ -364,10 +429,20 @@ describe('Discover tab: a spot with no pin', () => {
       type: 'flyTo',
       camera: { lat: 49.26, lng: -123.1, zoom: HOME_ZOOM },
     });
-    expect(mockRouter.setParams).toHaveBeenCalledWith({ placeId: undefined, lat: undefined, lng: undefined });
-    expect(mockDishes).not.toHaveBeenCalledWith(client, null, expect.anything(), expect.anything(), {
-      placeId: expect.anything(),
+    expect(mockRouter.setParams).toHaveBeenCalledWith({
+      placeId: undefined,
+      lat: undefined,
+      lng: undefined,
     });
+    expect(mockDishes).not.toHaveBeenCalledWith(
+      client,
+      null,
+      expect.anything(),
+      expect.anything(),
+      {
+        placeId: expect.anything(),
+      },
+    );
   });
 });
 
@@ -397,10 +472,16 @@ describe('Discover tab: List view', () => {
     await show();
     await fireEvent.press(screen.getByRole('link', { name: 'List view' }));
     await settle();
-    await fireEvent.press(within(screen.getByTestId('discover-list')).getByRole('button', { name: /^Pork Gyro/ }));
+    await fireEvent.press(
+      within(screen.getByTestId('discover-list')).getByRole('button', { name: /^Pork Gyro/ }),
+    );
     await settle();
     expect(screen.queryByTestId('discover-list')).toBeNull();
-    expect(sentCommands().filter((c) => c.type === 'select').pop()).toEqual({ type: 'select', id: 'pl-skewers' });
+    expect(
+      sentCommands()
+        .filter((c) => c.type === 'select')
+        .pop(),
+    ).toEqual({ type: 'select', id: 'pl-skewers' });
     expect(mockRouter.push).not.toHaveBeenCalled();
   });
 });
@@ -437,7 +518,9 @@ describe('Discover tab: Filters', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Show 9 picks' }));
     await settle();
     expect(screen.queryByRole('button', { name: 'Show 9 picks' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Filters' })).toHaveAccessibilityValue({ text: '4 on' });
+    expect(screen.getByRole('button', { name: 'Filters' })).toHaveAccessibilityValue({
+      text: '4 on',
+    });
     expect(screen.getByTestId('filters-dot')).toBeOnTheScreen();
   });
 
@@ -451,7 +534,10 @@ describe('Discover tab: Filters', () => {
     await moveSlider(3);
     await settle(300);
     expect(screen.getByRole('button', { name: 'No picks match' })).toBeOnTheScreen();
-    mockPicks.mockResolvedValue({ places: [{ ...makeDiscoverPlaces()[0]!, pickCount: 1 }], truncated: false });
+    mockPicks.mockResolvedValue({
+      places: [{ ...makeDiscoverPlaces()[0]!, pickCount: 1 }],
+      truncated: false,
+    });
     await moveSlider(4);
     await settle(300);
     expect(screen.getByRole('button', { name: 'Show 1 pick' })).toBeOnTheScreen();

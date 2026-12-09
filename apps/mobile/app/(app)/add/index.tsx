@@ -172,7 +172,10 @@ export default function AddDish() {
                     {draft.dishName.trim() || 'Your dish'}
                   </Text>
                   <Text style={styles.summaryWhere} numberOfLines={1}>
-                    {[place ? `${place.name} · ${place.city}` : 'No restaurant yet', draft.note.trim() ? 'note added' : null]
+                    {[
+                      place ? `${place.name} · ${place.city}` : 'No restaurant yet',
+                      draft.note.trim() ? 'note added' : null,
+                    ]
                       .filter(Boolean)
                       .join(' · ')}
                   </Text>
@@ -192,15 +195,16 @@ export default function AddDish() {
                 onToggleTag={(tag) => dispatch({ type: 'toggleTag', tag })}
                 onTogglePersonal={(name) => dispatch({ type: 'togglePersonalTag', name })}
                 onSelectPersonal={(name) => dispatch({ type: 'selectPersonalTag', name })}
-                onMore={(kind) =>
-                  router.push({ pathname: '/add/tags-search', params: { kind } })
-                }
+                onMore={(kind) => router.push({ pathname: '/add/tags-search', params: { kind } })}
                 onHide={() => setTagsOpen(false)}
               />
             </>
           ) : (
             <>
-              <PhotoField uri={draft.photoUri} onChange={(uri) => dispatch({ type: 'setPhoto', uri })} />
+              <PhotoField
+                uri={draft.photoUri}
+                onChange={(uri) => dispatch({ type: 'setPhoto', uri })}
+              />
               <DishField
                 value={draft.dishName}
                 placeId={place?.id ?? null}

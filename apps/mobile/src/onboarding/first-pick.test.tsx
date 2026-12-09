@@ -38,7 +38,9 @@ describe('The hard part (first pick intro)', () => {
     await render(<FirstPick />);
     const tiles = screen.getAllByTestId(/^seat-tile-/, { hidden: true });
     expect(tiles).toHaveLength(5);
-    expect(screen.getByTestId('seat-tile-1', { hidden: true })).toHaveStyle({ borderStyle: 'solid' });
+    expect(screen.getByTestId('seat-tile-1', { hidden: true })).toHaveStyle({
+      borderStyle: 'solid',
+    });
     for (const n of [2, 3, 4, 5]) {
       expect(screen.getByTestId(`seat-tile-${n}`, { hidden: true })).toHaveStyle({
         borderStyle: 'dashed',

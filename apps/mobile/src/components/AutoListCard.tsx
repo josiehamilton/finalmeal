@@ -17,7 +17,12 @@ interface AutoListCardProps {
 export function AutoListCard({ name, photos, sub, onOpen, onShare }: AutoListCardProps) {
   return (
     <View style={styles.card}>
-      <Pressable accessibilityRole="button" accessibilityLabel={name} onPress={onOpen} style={styles.main}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={name}
+        onPress={onOpen}
+        style={styles.main}
+      >
         <View style={styles.photos}>
           {photos.slice(0, 3).map((uri, i) => (
             <View key={i} style={[styles.ring, i > 0 && styles.overlap]}>

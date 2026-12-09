@@ -50,7 +50,8 @@ export default function Discover() {
     let cancelled = false;
     getCity(getSupabase(), homeId).then(
       (city) => {
-        if (!cancelled) setStart({ id: homeId, point: city ? { lat: city.lat, lng: city.lng } : null });
+        if (!cancelled)
+          setStart({ id: homeId, point: city ? { lat: city.lat, lng: city.lng } : null });
       },
       // Without the point the map opens on the world view; the sheet still works.
       () => {
@@ -138,7 +139,8 @@ function DiscoverScreen({ home, hasHomeCity, profileError, onRetryProfile }: Dis
   const total = d.places.reduce((sum, p) => sum + p.pickCount, 0);
   const title = picksNearLabel(total, d.cityName);
   const worldView = !hasHomeCity && (d.region === null || d.region.zoom <= WORLD_VIEW_MAX_ZOOM);
-  const loading = d.status !== 'ready' && d.status !== 'error' && d.places.length === 0 && d.dishes.length === 0;
+  const loading =
+    d.status !== 'ready' && d.status !== 'error' && d.places.length === 0 && d.dishes.length === 0;
   let mode: DiscoverSheetMode = 'picks';
   if (profileError !== null) mode = 'error';
   else if (d.status === 'error') mode = 'error';
@@ -231,7 +233,9 @@ function DiscoverScreen({ home, hasHomeCity, profileError, onRetryProfile }: Dis
         followingOnly={d.filters.followingOnly}
         sheetFilterCount={sheetFilterCount(d.filters)}
         onTier={chooseTier}
-        onToggleFollowing={() => changeFilters({ ...d.filters, followingOnly: !d.filters.followingOnly })}
+        onToggleFollowing={() =>
+          changeFilters({ ...d.filters, followingOnly: !d.filters.followingOnly })
+        }
         onSearch={openSearch}
         onFilters={() => setFiltersOpen(true)}
         onLayout={(event) => setTopHeight(event.nativeEvent.layout.height)}

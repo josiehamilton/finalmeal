@@ -29,10 +29,13 @@ function hasChanges(pick: Pick, draft: AddDishDraft): boolean {
   if (draft.tags.length !== savedTags.length || draft.tags.some((t) => !savedTags.includes(t.id))) {
     return true;
   }
-  const savedPersonal = pick.tags.filter((t) => t.kind === 'personal').map((t) => personalKey(t.name));
+  const savedPersonal = pick.tags
+    .filter((t) => t.kind === 'personal')
+    .map((t) => personalKey(t.name));
   const draftPersonal = draft.personalTags.map(personalKey);
   return (
-    draftPersonal.length !== savedPersonal.length || draftPersonal.some((n) => !savedPersonal.includes(n))
+    draftPersonal.length !== savedPersonal.length ||
+    draftPersonal.some((n) => !savedPersonal.includes(n))
   );
 }
 
@@ -114,7 +117,9 @@ export default function EditPick() {
   }
 
   if (!pick) {
-    const problem = loadError ?? (missing ? friendlyMessage(new ApiError('Pick not found', 'pick_not_found')) : null);
+    const problem =
+      loadError ??
+      (missing ? friendlyMessage(new ApiError('Pick not found', 'pick_not_found')) : null);
     return (
       <SafeAreaView style={styles.screen}>
         <ScreenHeader title="Edit dish" onBack={() => router.back()} />
@@ -152,7 +157,10 @@ export default function EditPick() {
             To change the dish or restaurant, remove this pick and add it again.
           </Text>
 
-          <PhotoField uri={draft.photoUri} onChange={(uri) => dispatch({ type: 'setPhoto', uri })} />
+          <PhotoField
+            uri={draft.photoUri}
+            onChange={(uri) => dispatch({ type: 'setPhoto', uri })}
+          />
 
           <TextField
             label="Note (optional)"
@@ -208,8 +216,19 @@ export default function EditPick() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.night },
   flex: { flex: 1 },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 20, paddingHorizontal: 32 },
-  problem: { fontFamily: fontFamily.uiMedium, fontSize: 15, color: colors.bone, textAlign: 'center' },
+  center: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 20,
+    paddingHorizontal: 32,
+  },
+  problem: {
+    fontFamily: fontFamily.uiMedium,
+    fontSize: 15,
+    color: colors.bone,
+    textAlign: 'center',
+  },
   content: { gap: 16, paddingHorizontal: 20, paddingTop: 8, paddingBottom: 16 },
   fixed: {
     gap: 2,

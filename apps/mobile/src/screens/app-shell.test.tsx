@@ -53,7 +53,11 @@ function FakeAdd() {
   const addRouter = useRouter();
   const { from } = useLocalSearchParams<{ from?: string }>();
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel="Finish" onPress={() => closeAddFlow(addRouter, from)}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Finish"
+      onPress={() => closeAddFlow(addRouter, from)}
+    >
       <Text>{`FAKE ADD from ${from ?? 'nowhere'}`}</Text>
     </Pressable>
   );

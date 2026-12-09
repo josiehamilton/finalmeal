@@ -22,7 +22,9 @@ describe('HonorableList', () => {
     expect(within(screen.getByTestId('group-pl-kin-kao')).getByText('2 dishes')).toBeOnTheScreen();
     expect(screen.getAllByText('2 dishes')).toHaveLength(2);
     expect(within(screen.getByTestId('group-pl-miku')).queryByText(/dish/)).toBeNull();
-    expect(within(screen.getByTestId('group-pl-miku')).getByText('Waterfront · Vancouver')).toBeOnTheScreen();
+    expect(
+      within(screen.getByTestId('group-pl-miku')).getByText('Waterfront · Vancouver'),
+    ).toBeOnTheScreen();
   });
 
   it('badges each dish Honorable and shows its tags', async () => {

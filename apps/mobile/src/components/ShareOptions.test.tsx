@@ -8,7 +8,12 @@ describe('ShareOptionCard', () => {
   it('shows the title and sub line and presses', async () => {
     const onPress = jest.fn();
     await render(
-      <ShareOptionCard mark={<Text>mark</Text>} title="Everything" sub="17 picks · 7 cities" onPress={onPress} />,
+      <ShareOptionCard
+        mark={<Text>mark</Text>}
+        title="Everything"
+        sub="17 picks · 7 cities"
+        onPress={onPress}
+      />,
     );
     expect(screen.getByText('17 picks · 7 cities')).toBeOnTheScreen();
     await fireEvent.press(screen.getByText('Everything'));

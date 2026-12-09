@@ -26,7 +26,9 @@ export function PhotoField({ uri, onChange, layout = 'tile', disabled = false }:
     Alert.alert('Add a photo', undefined, [
       { text: 'Take a photo', onPress: () => void pick('camera') },
       { text: 'Choose from library', onPress: () => void pick('library') },
-      ...(uri ? [{ text: 'Remove photo', style: 'destructive' as const, onPress: () => onChange(null) }] : []),
+      ...(uri
+        ? [{ text: 'Remove photo', style: 'destructive' as const, onPress: () => onChange(null) }]
+        : []),
       { text: 'Cancel', style: 'cancel' as const },
     ]);
   }

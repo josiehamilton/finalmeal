@@ -9,9 +9,24 @@ export interface OgFont {
 }
 
 const FILES = [
-  ['Instrument Serif', 400, 'normal', '@expo-google-fonts/instrument-serif/400Regular/InstrumentSerif_400Regular.ttf'],
-  ['Newsreader', 300, 'italic', '@expo-google-fonts/newsreader/300Light_Italic/Newsreader_300Light_Italic.ttf'],
-  ['Newsreader', 400, 'normal', '@expo-google-fonts/newsreader/400Regular/Newsreader_400Regular.ttf'],
+  [
+    'Instrument Serif',
+    400,
+    'normal',
+    '@expo-google-fonts/instrument-serif/400Regular/InstrumentSerif_400Regular.ttf',
+  ],
+  [
+    'Newsreader',
+    300,
+    'italic',
+    '@expo-google-fonts/newsreader/300Light_Italic/Newsreader_300Light_Italic.ttf',
+  ],
+  [
+    'Newsreader',
+    400,
+    'normal',
+    '@expo-google-fonts/newsreader/400Regular/Newsreader_400Regular.ttf',
+  ],
   ['Manrope', 400, 'normal', '@expo-google-fonts/manrope/400Regular/Manrope_400Regular.ttf'],
   ['Manrope', 700, 'normal', '@expo-google-fonts/manrope/700Bold/Manrope_700Bold.ttf'],
 ] as const;

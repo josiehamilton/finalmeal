@@ -72,7 +72,9 @@ export function DiscoverTopBar({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Filters"
-            accessibilityValue={sheetFilterCount > 0 ? { text: `${sheetFilterCount} on` } : undefined}
+            accessibilityValue={
+              sheetFilterCount > 0 ? { text: `${sheetFilterCount} on` } : undefined
+            }
             onPress={onFilters}
             style={styles.filters}
           >

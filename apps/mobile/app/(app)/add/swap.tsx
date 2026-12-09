@@ -1,6 +1,14 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ApiError, friendlyMessage, getMyPicks, getPick, promotePick } from '@finalmeal/api';
 import type { Pick } from '@finalmeal/api';
@@ -63,10 +71,18 @@ export default function Swap() {
   const promoted = promote ? (picks ?? []).find((p) => p.id === promote) : undefined;
   const incoming: Incoming | null = promote
     ? promoted
-      ? { name: promoted.dish.name, where: `${promoted.place.name} · ${promoted.place.city}`, photo: promoted.photoUrl }
+      ? {
+          name: promoted.dish.name,
+          where: `${promoted.place.name} · ${promoted.place.city}`,
+          photo: promoted.photoUrl,
+        }
       : null
     : draft.place && draft.dishName.trim() !== ''
-      ? { name: draft.dishName.trim(), where: `${draft.place.name} · ${draft.place.city}`, photo: draft.photoUri }
+      ? {
+          name: draft.dishName.trim(),
+          where: `${draft.place.name} · ${draft.place.city}`,
+          photo: draft.photoUri,
+        }
       : null;
   const chosen = finals.find((p) => p.slot === slot) ?? null;
 
@@ -81,7 +97,8 @@ export default function Swap() {
         // hand-off, where the draft may hold a photo, tags and a note that must not be dropped.
         const { photoFailed, mergeFailed } = promoted
           ? await promoteWithDraft(promoted, draft, slot)
-          : (await promotePick(getSupabase(), promote, slot), { photoFailed: false, mergeFailed: false });
+          : (await promotePick(getSupabase(), promote, slot),
+            { photoFailed: false, mergeFailed: false });
         announcePicksChanged({ photoFailed, mergeFailed });
         closeAddFlow(router, from);
       } catch (e) {
@@ -98,7 +115,11 @@ export default function Swap() {
     } else {
       setError(friendlyMessage(outcome.error));
       const e = outcome.error;
-      if (e instanceof ApiError && e.code === 'duplicate_pick' && e.existingPick?.tier === 'honorable') {
+      if (
+        e instanceof ApiError &&
+        e.code === 'duplicate_pick' &&
+        e.existingPick?.tier === 'honorable'
+      ) {
         try {
           const existing = await getPick(getSupabase(), e.existingPick.id);
           if (existing?.tier === 'honorable') setPromotable(existing);
@@ -180,7 +201,11 @@ export default function Swap() {
               Pick the dish it replaces. That one moves to your Honorable Mentions — nothing is
               deleted.
             </Text>
-            <View accessibilityRole="radiogroup" accessibilityLabel="Dish to replace" style={styles.rows}>
+            <View
+              accessibilityRole="radiogroup"
+              accessibilityLabel="Dish to replace"
+              style={styles.rows}
+            >
               {finals.map((pick) => (
                 <SlotRow
                   key={pick.id}
@@ -232,8 +257,19 @@ export default function Swap() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.night },
   flex: { flex: 1 },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 20, paddingHorizontal: 32 },
-  problem: { fontFamily: fontFamily.uiMedium, fontSize: 15, color: colors.bone, textAlign: 'center' },
+  center: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 20,
+    paddingHorizontal: 32,
+  },
+  problem: {
+    fontFamily: fontFamily.uiMedium,
+    fontSize: 15,
+    color: colors.bone,
+    textAlign: 'center',
+  },
   content: { gap: 18, paddingHorizontal: 20, paddingTop: 8, paddingBottom: 16 },
   title: { fontFamily: fontFamily.display, fontSize: 34, lineHeight: 34 * 1.1, color: colors.bone },
   incoming: {

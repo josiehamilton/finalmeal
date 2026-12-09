@@ -80,7 +80,12 @@ export function TagPicker({
     void Promise.all(
       kinds.map((kind) => searchTags(getSupabase(), kind, '').catch((): Tag[] => [])),
     ).then(([food_type, dietary, personal]) => {
-      if (!cancelled) setFeatured({ food_type: food_type ?? [], dietary: dietary ?? [], personal: personal ?? [] });
+      if (!cancelled)
+        setFeatured({
+          food_type: food_type ?? [],
+          dietary: dietary ?? [],
+          personal: personal ?? [],
+        });
     });
     return () => {
       cancelled = true;
@@ -99,7 +104,8 @@ export function TagPicker({
 
   const personalNames = [...featured.personal.map((t) => t.name)];
   for (const chosen of personalTags) {
-    if (!personalNames.some((n) => personalKey(n) === personalKey(chosen))) personalNames.push(chosen);
+    if (!personalNames.some((n) => personalKey(n) === personalKey(chosen)))
+      personalNames.push(chosen);
   }
   const isChosen = (n: string) => personalTags.some((p) => personalKey(p) === personalKey(n));
 
@@ -150,7 +156,12 @@ export function TagPicker({
             onPress={() => onToggleTag(tag)}
           />
         ))}
-        <TagChip label="More" variant="more" disabled={disabled} onPress={() => onMore('food_type')} />
+        <TagChip
+          label="More"
+          variant="more"
+          disabled={disabled}
+          onPress={() => onMore('food_type')}
+        />
       </Section>
 
       <Section title="Dietary" hint="Any that apply">
@@ -163,7 +174,12 @@ export function TagPicker({
             onPress={() => onToggleTag(tag)}
           />
         ))}
-        <TagChip label="More" variant="more" disabled={disabled} onPress={() => onMore('dietary')} />
+        <TagChip
+          label="More"
+          variant="more"
+          disabled={disabled}
+          onPress={() => onMore('dietary')}
+        />
       </Section>
 
       <Section title="Your tags" hint="Just for you">
@@ -176,7 +192,14 @@ export function TagPicker({
             onPress={() => onTogglePersonal(n)}
           />
         ))}
-        {naming ? null : <TagChip label="Your own" variant="own" disabled={disabled} onPress={() => setNaming(true)} />}
+        {naming ? null : (
+          <TagChip
+            label="Your own"
+            variant="own"
+            disabled={disabled}
+            onPress={() => setNaming(true)}
+          />
+        )}
       </Section>
 
       {naming ? (

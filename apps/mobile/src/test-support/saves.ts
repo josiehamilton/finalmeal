@@ -17,7 +17,13 @@ export function makePickDetail(overrides: Partial<PickDetail> = {}): PickDetail 
       tier: 'final',
       slot: 2,
       dish: { id: 'd-wagyu', name: 'Wagyu Beef Don' },
-      place: { ...PLACE, id: 'p-itto', name: 'Sushi Itto', city: 'Tokyo', label: 'Sushi Itto · Shibuya, Tokyo' },
+      place: {
+        ...PLACE,
+        id: 'p-itto',
+        name: 'Sushi Itto',
+        city: 'Tokyo',
+        label: 'Sushi Itto · Shibuya, Tokyo',
+      },
       note: 'God tier. I still dream about it.',
       tags: [
         { id: 't-rice', kind: 'food_type', name: 'Rice bowl', slug: 'rice-bowl', featured: false },
@@ -44,7 +50,13 @@ export function makePickDetail(overrides: Partial<PickDetail> = {}): PickDetail 
 export function makeSavedDish(overrides: Partial<SavedDish> = {}): SavedDish {
   return {
     dish: { id: 'd-wagyu', name: 'Wagyu Beef Don' },
-    place: { ...PLACE, id: 'p-itto', name: 'Sushi Itto', city: 'Tokyo', label: 'Sushi Itto · Shibuya, Tokyo' },
+    place: {
+      ...PLACE,
+      id: 'p-itto',
+      name: 'Sushi Itto',
+      city: 'Tokyo',
+      label: 'Sushi Itto · Shibuya, Tokyo',
+    },
     via: person('u-mike', 'mikebrennan'),
     viaPickId: 'pk-mike',
     viaTier: 'final',

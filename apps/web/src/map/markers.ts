@@ -52,7 +52,9 @@ function callout(label: string): HTMLDivElement {
 export function markerElement(pin: MarkerPin, selected: boolean): HTMLButtonElement {
   const final = pin.tier === 'final';
   const size = final ? (selected ? 44 : 38) : selected ? 26 : 18;
-  const ring = selected ? `0 0 0 ${final ? 4 : 5}px ${final ? colors.emberRing : colors.honorableRing}` : 'none';
+  const ring = selected
+    ? `0 0 0 ${final ? 4 : 5}px ${final ? colors.emberRing : colors.honorableRing}`
+    : 'none';
   const el = document.createElement('button');
   el.type = 'button';
   el.setAttribute(

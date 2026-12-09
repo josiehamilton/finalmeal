@@ -22,7 +22,9 @@ export async function fetchLatestCode(
   email,
   { fetch: doFetch = fetch, base = MAILPIT_URL, attempts = 15, delayMs = 1000 } = {},
 ) {
-  const address = String(email ?? '').trim().toLowerCase();
+  const address = String(email ?? '')
+    .trim()
+    .toLowerCase();
   if (!address) throw new Error('Give an email address: node scripts/mailpit-code.mjs <email>');
   const url = new URL('/api/v1/search', base);
   url.searchParams.set('query', `to:${address}`);
@@ -32,7 +34,9 @@ export async function fetchLatestCode(
     try {
       response = await doFetch(url);
     } catch {
-      throw new Error(`Can’t reach the local inbox at ${base}. Is the local stack running (pnpm db:start)?`);
+      throw new Error(
+        `Can’t reach the local inbox at ${base}. Is the local stack running (pnpm db:start)?`,
+      );
     }
     if (!response.ok) throw new Error(`The local inbox answered ${response.status}.`);
     const body = await response.json();

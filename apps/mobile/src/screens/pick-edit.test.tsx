@@ -19,7 +19,8 @@ jest.mock('expo-router', () => ({
     setOptions: mockSetOptions,
     getParent: () => ({ setOptions: mockParentSetOptions }),
   }),
-  useFocusEffect: (cb: () => void | (() => void)) => jest.requireActual('react').useEffect(cb, [cb]),
+  useFocusEffect: (cb: () => void | (() => void)) =>
+    jest.requireActual('react').useEffect(cb, [cb]),
 }));
 jest.mock('@finalmeal/api', () => ({
   ...jest.requireActual('@finalmeal/api'),
@@ -32,7 +33,13 @@ jest.mock('../lib/pick-photo', () => ({ pickPhoto: jest.fn() }));
 jest.mock('../lib/prepare-pick-photo', () => ({ preparePickPhoto: jest.fn() }));
 
 const CLIENT = { fake: 'client' };
-const PERSONAL = { id: 't9', kind: 'personal' as const, name: 'Rainy day', slug: 'rainy-day', featured: false };
+const PERSONAL = {
+  id: 't9',
+  kind: 'personal' as const,
+  name: 'Rainy day',
+  slug: 'rainy-day',
+  featured: false,
+};
 
 function Version() {
   return <Text testID="version">{usePicksVersion()}</Text>;
@@ -59,9 +66,11 @@ describe('Edit pick', () => {
         tags: [RAMEN, PERSONAL],
       }),
     ]);
-    jest.mocked(searchTags).mockImplementation(async (_c, kind) =>
-      kind === 'food_type' ? [RAMEN] : kind === 'dietary' ? [VEGAN] : [PERSONAL],
-    );
+    jest
+      .mocked(searchTags)
+      .mockImplementation(async (_c, kind) =>
+        kind === 'food_type' ? [RAMEN] : kind === 'dietary' ? [VEGAN] : [PERSONAL],
+      );
     jest.mocked(updatePick).mockResolvedValue(makePick());
   });
 
@@ -220,7 +229,11 @@ describe('Edit pick', () => {
     await fireEvent.press(save());
     await act(async () => {});
     expect(preparePickPhoto).toHaveBeenCalledWith('file:///new.jpg');
-    expect(updatePick).toHaveBeenCalledWith(CLIENT, 'pk1', expect.objectContaining({ photo: bytes }));
+    expect(updatePick).toHaveBeenCalledWith(
+      CLIENT,
+      'pk1',
+      expect.objectContaining({ photo: bytes }),
+    );
     alert.mockRestore();
   });
 
@@ -233,7 +246,11 @@ describe('Edit pick', () => {
     );
     await fireEvent.press(save());
     await act(async () => {});
-    expect(updatePick).toHaveBeenCalledWith(CLIENT, 'pk1', expect.objectContaining({ photo: null }));
+    expect(updatePick).toHaveBeenCalledWith(
+      CLIENT,
+      'pk1',
+      expect.objectContaining({ photo: null }),
+    );
     alert.mockRestore();
   });
 

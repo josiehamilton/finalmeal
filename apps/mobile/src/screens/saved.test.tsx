@@ -84,14 +84,18 @@ describe('Saved tab', () => {
       await fireEvent.press(screen.getByRole('button', { name: 'Map view' }));
       await fireEvent.press(chip('Honorable'));
       await emitMapEvent({ type: 'ready' });
-      expect(lastPins()).toEqual(byId(pinsForSaves(makeSavedBoard().filter((s) => s.viaTier === 'honorable'))));
+      expect(lastPins()).toEqual(
+        byId(pinsForSaves(makeSavedBoard().filter((s) => s.viaTier === 'honorable'))),
+      );
     });
 
     it('opens the via pick from a pin’s card', async () => {
       await show();
       await fireEvent.press(screen.getByRole('button', { name: 'Map view' }));
       await emitMapEvent({ type: 'pinPress', id: 'p-itto' });
-      await fireEvent.press(screen.getByRole('button', { name: 'Wagyu Beef Don · via @mikebrennan' }));
+      await fireEvent.press(
+        screen.getByRole('button', { name: 'Wagyu Beef Don · via @mikebrennan' }),
+      );
       expect(mockRouter.push).toHaveBeenLastCalledWith('/pick/pk-mike');
       await emitMapEvent({ type: 'mapPress' });
       expect(screen.queryByTestId('place-picks-card')).toBeNull();
@@ -122,7 +126,9 @@ describe('Saved tab', () => {
     });
 
     it('does not link a row whose pick is gone', async () => {
-      mockGet.mockResolvedValue([makeSavedBoard()[0]!].map((s) => ({ ...s, viaPickId: null, via: null })));
+      mockGet.mockResolvedValue(
+        [makeSavedBoard()[0]!].map((s) => ({ ...s, viaPickId: null, via: null })),
+      );
       await show();
       await fireEvent.press(screen.getByRole('button', { name: 'Map view' }));
       await emitMapEvent({ type: 'pinPress', id: 'p-itto' });
@@ -165,7 +171,9 @@ describe('Saved tab', () => {
 
   it('filters Nearby by distance from the home city', async () => {
     mockProfile = makeProfile({ homeCity: { id: 'c1', label: 'Vancouver, BC, Canada' } });
-    mockGet.mockResolvedValue(makeSavedBoard().map((s, i) => ({ ...s, distanceM: [null, 400_000, 9_000_000, 3_000][i]! })));
+    mockGet.mockResolvedValue(
+      makeSavedBoard().map((s, i) => ({ ...s, distanceM: [null, 400_000, 9_000_000, 3_000][i]! })),
+    );
     await show();
     await fireEvent.press(chip('Nearby'));
     expect(screen.getByText('Tonkotsu Ramen')).toBeOnTheScreen();
@@ -198,7 +206,9 @@ describe('Saved tab', () => {
     mockGet.mockResolvedValue([]);
     await show();
     expect(screen.getByText('Nothing saved yet.')).toBeOnTheScreen();
-    expect(screen.getByText('Tap Save on a dish you want to try and it lands here.')).toBeOnTheScreen();
+    expect(
+      screen.getByText('Tap Save on a dish you want to try and it lands here.'),
+    ).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Final Meals' })).toBeNull();
   });
 
@@ -223,7 +233,8 @@ describe('Saved tab', () => {
 
   describe('Remove from Saved', () => {
     afterEach(() => jest.restoreAllMocks());
-    const longPress = async (name: RegExp) => fireEvent(screen.getByRole('button', { name }), 'longPress');
+    const longPress = async (name: RegExp) =>
+      fireEvent(screen.getByRole('button', { name }), 'longPress');
 
     it('asks, and removes the dish on Remove', async () => {
       const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});

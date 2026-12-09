@@ -214,7 +214,10 @@ export default function ShareList() {
   // The sentence under the preview.
   const remaining = groups.slice(PREVIEW_GROUPS).map((g) => g.place.name);
   const joins = filter
-    ? joinsAutomatically(filter, { city: labels.city, tag: labels.tags.length === 1 ? labels.tags[0] : undefined })
+    ? joinsAutomatically(filter, {
+        city: labels.city,
+        tag: labels.tags.length === 1 ? labels.tags[0] : undefined,
+      })
     : '';
   const more = remainingSentence(remaining, joins);
 
@@ -396,7 +399,13 @@ function ChipGroup({ title, children }: { title: string; children: React.ReactNo
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.night },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 20, paddingHorizontal: 32 },
+  center: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 20,
+    paddingHorizontal: 32,
+  },
   problem: { fontFamily: fontFamily.uiMedium, fontSize: 13, color: colors.danger },
   content: { gap: 16, paddingHorizontal: 20, paddingBottom: 24 },
   nameBlock: { gap: 6 },

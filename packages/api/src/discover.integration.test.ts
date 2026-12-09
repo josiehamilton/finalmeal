@@ -55,10 +55,17 @@ describe('Discover (against the seeded local backend)', () => {
   });
 
   it('narrows pins and cards by food type, dietary tag and radius over the real RPC', async () => {
-    const noodles = (await searchTags(client, 'food_type', 'noodles')).find((t) => t.slug === 'noodles')!;
+    const noodles = (await searchTags(client, 'food_type', 'noodles')).find(
+      (t) => t.slug === 'noodles',
+    )!;
     const vegan = (await searchTags(client, 'dietary', 'vegan')).find((t) => t.slug === 'vegan')!;
     const all = await getPicksInView(client, VANCOUVER_BOX, DEFAULT_DISCOVER_FILTERS, VANCOUVER);
-    const allDishes = await getDishesInView(client, VANCOUVER_BOX, DEFAULT_DISCOVER_FILTERS, VANCOUVER);
+    const allDishes = await getDishesInView(
+      client,
+      VANCOUVER_BOX,
+      DEFAULT_DISCOVER_FILTERS,
+      VANCOUVER,
+    );
 
     const noodlesOnly = { ...DEFAULT_DISCOVER_FILTERS, foodTypeIds: [noodles.id] };
     const picksN = await getPicksInView(client, VANCOUVER_BOX, noodlesOnly, VANCOUVER);
@@ -80,7 +87,9 @@ describe('Discover (against the seeded local backend)', () => {
     const tokyo = { lat: 35.68, lng: 139.69 };
     expect((await getPicksInView(client, VANCOUVER_BOX, near, tokyo)).places).toEqual([]);
     expect(await getDishesInView(client, VANCOUVER_BOX, near, tokyo)).toEqual([]);
-    expect((await getPicksInView(client, VANCOUVER_BOX, near, VANCOUVER)).places.length).toBeGreaterThan(0);
+    expect(
+      (await getPicksInView(client, VANCOUVER_BOX, near, VANCOUVER)).places.length,
+    ).toBeGreaterThan(0);
   });
 
   it('lists a place’s dishes, including one the viewer cannot open', async () => {

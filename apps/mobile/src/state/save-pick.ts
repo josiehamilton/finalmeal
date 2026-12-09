@@ -6,8 +6,7 @@ import type { AddDishDraft } from './add-dish';
 
 export type SaveOutcome =
   /** Saved. `photoFailed` means the pick is on the list without the photo the person chose. */
-  | { status: 'saved'; photoFailed: boolean }
-  | { status: 'failed'; error: unknown };
+  { status: 'saved'; photoFailed: boolean } | { status: 'failed'; error: unknown };
 
 /** What makes two attempts "the same dish", for recognising our own earlier save. */
 function attemptKey(draft: AddDishDraft): string {

@@ -48,7 +48,9 @@ export function DiscoverListView({
     if (!region) return;
     const id = ++request.current;
     setError(null);
-    getDishesInView(getSupabase(), region.bounds, filters, region.center, { limit: LIST_LIMIT }).then(
+    getDishesInView(getSupabase(), region.bounds, filters, region.center, {
+      limit: LIST_LIMIT,
+    }).then(
       (rows) => {
         if (mounted.current && id === request.current) setDishes(rows);
       },
@@ -72,7 +74,12 @@ export function DiscoverListView({
         <Text style={styles.title} accessibilityRole="header">
           {title}
         </Text>
-        <Pressable accessibilityRole="link" accessibilityLabel="Map view" onPress={onMapView} hitSlop={8}>
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel="Map view"
+          onPress={onMapView}
+          hitSlop={8}
+        >
           <Text style={styles.link}>Map view</Text>
         </Pressable>
       </View>

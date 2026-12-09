@@ -1,4 +1,9 @@
-import { createCustomPlace, addPick, searchCities, shareList } from '../../../../packages/api/src/index';
+import {
+  createCustomPlace,
+  addPick,
+  searchCities,
+  shareList,
+} from '../../../../packages/api/src/index';
 import { freshPerson } from './accounts';
 
 /** Signs up a fresh person through the real email-code flow and shares an "everything" list with the given text. */
@@ -9,7 +14,9 @@ export async function shareHostileList(input: {
   place: string;
 }): Promise<{ slug: string }> {
   const person = await freshPerson('Mallory Test');
-  const vancouver = (await searchCities(person.client, 'vancouver')).find((c) => c.country === 'CA')!;
+  const vancouver = (await searchCities(person.client, 'vancouver')).find(
+    (c) => c.country === 'CA',
+  )!;
   const place = await createCustomPlace(person.client, {
     name: input.place,
     cityId: vancouver.id,

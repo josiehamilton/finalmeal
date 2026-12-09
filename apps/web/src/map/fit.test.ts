@@ -3,7 +3,12 @@ import { fitPadding } from './fit';
 
 describe('fitPadding', () => {
   it('adds the overlay space to the base padding when the canvas has room', () => {
-    expect(fitPadding(800, { top: 190, bottom: 210 })).toEqual({ top: 238, bottom: 258, left: 48, right: 48 });
+    expect(fitPadding(800, { top: 190, bottom: 210 })).toEqual({
+      top: 238,
+      bottom: 258,
+      left: 48,
+      right: 48,
+    });
     expect(fitPadding(800)).toEqual({ top: 48, bottom: 48, left: 48, right: 48 });
   });
 

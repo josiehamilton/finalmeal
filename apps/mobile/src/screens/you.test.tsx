@@ -97,7 +97,8 @@ describe('You tab', () => {
 
   it('shows five empty seats, each offering Add a dish, when there are no picks', async () => {
     await render(<You />);
-    for (const n of [1, 2, 3, 4, 5]) expect(await screen.findByTestId(`seat-${n}`)).toBeOnTheScreen();
+    for (const n of [1, 2, 3, 4, 5])
+      expect(await screen.findByTestId(`seat-${n}`)).toBeOnTheScreen();
     expect(screen.getAllByText('Add a dish')).toHaveLength(5);
     expect(screen.getByRole('tab', { name: 'Final Meal 0' })).toBeSelected();
     expect(screen.getByRole('tab', { name: 'Honorable 0' })).toBeOnTheScreen();
@@ -387,11 +388,11 @@ describe('You tab', () => {
       await fireEvent.press(screen.getByRole('tab', { name: 'Map' }));
       await emitMapEvent({ type: 'pinPress', id: here.id });
       const card = screen.getByTestId('place-picks-card');
-      expect(within(card).getAllByRole('button', { name: /·/ }).map((b) => b.props.accessibilityLabel)).toEqual([
-        'Gyoza · Final Meal',
-        'Ramen 2 · Honorable',
-        'Ramen 3 · Honorable',
-      ]);
+      expect(
+        within(card)
+          .getAllByRole('button', { name: /·/ })
+          .map((b) => b.props.accessibilityLabel),
+      ).toEqual(['Gyoza · Final Meal', 'Ramen 2 · Honorable', 'Ramen 3 · Honorable']);
       expect(within(card).getByText('+ 1 more')).toBeOnTheScreen();
     });
 
@@ -424,7 +425,9 @@ describe('You tab', () => {
     it('opens the add modal from the last seat too', async () => {
       mockGetPicks.mockResolvedValue(makeFinals(4));
       await render(<You />);
-      await fireEvent.press(await screen.findByRole('button', { name: 'One seat left. Choose wisely.' }));
+      await fireEvent.press(
+        await screen.findByRole('button', { name: 'One seat left. Choose wisely.' }),
+      );
       expect(mockRouter.navigate).toHaveBeenCalledWith({
         pathname: '/add',
         params: { tier: 'final', from: '/you' },
@@ -541,13 +544,17 @@ describe('You tab', () => {
   describe('after saving a dish', () => {
     it('shows the saved-without-photo banner, which can be dismissed', async () => {
       await render(<You />);
-      expect(screen.queryByText('Saved without the photo. Add it from the dish any time.')).toBeNull();
+      expect(
+        screen.queryByText('Saved without the photo. Add it from the dish any time.'),
+      ).toBeNull();
       await act(async () => announcePicksChanged({ photoFailed: true }));
       expect(
         screen.getByText('Saved without the photo. Add it from the dish any time.'),
       ).toBeOnTheScreen();
       await fireEvent.press(screen.getByRole('button', { name: 'Dismiss' }));
-      expect(screen.queryByText('Saved without the photo. Add it from the dish any time.')).toBeNull();
+      expect(
+        screen.queryByText('Saved without the photo. Add it from the dish any time.'),
+      ).toBeNull();
     });
 
     it('refreshes the profile (the dish count) when picks change', async () => {

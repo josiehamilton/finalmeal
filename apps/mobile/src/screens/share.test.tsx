@@ -144,7 +144,9 @@ describe('Share hub', () => {
 
   it('opens a custom list from Build a custom list', async () => {
     await render(<ShareHub />);
-    expect(await screen.findByText('Mix a city, food type and tags, e.g. vegan in Tokyo')).toBeOnTheScreen();
+    expect(
+      await screen.findByText('Mix a city, food type and tags, e.g. vegan in Tokyo'),
+    ).toBeOnTheScreen();
     await fireEvent.press(screen.getByText('Build a custom list'));
     expect(mockRouter.push).toHaveBeenLastCalledWith({
       pathname: '/share/list',
@@ -186,7 +188,8 @@ describe('Share hub', () => {
 
 describe('Share hub chips', () => {
   it('does not render a chip whose list cannot be built', async () => {
-    const real = jest.requireActual<typeof import('@finalmeal/core')>('@finalmeal/core').filterForChip;
+    const real =
+      jest.requireActual<typeof import('@finalmeal/core')>('@finalmeal/core').filterForChip;
     const mocked = jest.mocked(filterForChip);
     mocked.mockImplementation((chip, picks) => (chip.value === 'sushi' ? null : real(chip, picks)));
     try {
@@ -216,7 +219,9 @@ describe('Share a list', () => {
     expect(screen.getByText('Kin Kao')).toBeOnTheScreen();
     expect(screen.queryByText('Miku')).toBeNull();
     expect(
-      screen.getByText('+ Miku, Lotus Noodle Bar, Hearth Bakery. New Vancouver picks join automatically.'),
+      screen.getByText(
+        '+ Miku, Lotus Noodle Bar, Hearth Bakery. New Vancouver picks join automatically.',
+      ),
     ).toBeOnTheScreen();
     expect(screen.getByText('finalmeal.app/l/josies-vancouver')).toBeOnTheScreen();
     // The link does not exist yet, so there is no Live pill.
@@ -259,9 +264,13 @@ describe('Share a list', () => {
 
   it('says so when nothing matches', async () => {
     mockParams = { f: f({ scope: 'custom', cities: ['Tokyo|Tokyo|JP'], tiers: ['honorable'] }) };
-    mockGetPicks.mockResolvedValue(seedPicks().filter((p) => p.place.city !== 'Tokyo' || p.tier === 'final'));
+    mockGetPicks.mockResolvedValue(
+      seedPicks().filter((p) => p.place.city !== 'Tokyo' || p.tier === 'final'),
+    );
     await render(<ShareListScreen />);
-    expect(await screen.findByText('No picks match yet. New ones join automatically.')).toBeOnTheScreen();
+    expect(
+      await screen.findByText('No picks match yet. New ones join automatically.'),
+    ).toBeOnTheScreen();
   });
 
   it('names four remaining spots and counts the rest when more than five remain', async () => {
@@ -269,7 +278,9 @@ describe('Share a list', () => {
     await render(<ShareListScreen />);
     expect(await screen.findByDisplayValue('Josie’s picks')).toBeOnTheScreen();
     expect(screen.getByText('17 picks at 14 spots')).toBeOnTheScreen();
-    expect(screen.getByText(/^\+ .+, .+, .+, .+ and 7 more\. New picks join automatically\.$/)).toBeOnTheScreen();
+    expect(
+      screen.getByText(/^\+ .+, .+, .+, .+ and 7 more\. New picks join automatically\.$/),
+    ).toBeOnTheScreen();
   });
 
   it('hides the tier toggles for Final Meal but still offers tag chips from the finals', async () => {
@@ -280,7 +291,9 @@ describe('Share a list', () => {
     expect(screen.queryByRole('button', { name: 'Honorable' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Gluten-free' })).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Low-FODMAP' })).toBeNull();
-    expect(screen.getByText('+ Luke’s Lobster. Swap a dish and the list changes too.')).toBeOnTheScreen();
+    expect(
+      screen.getByText('+ Luke’s Lobster. Swap a dish and the list changes too.'),
+    ).toBeOnTheScreen();
   });
 
   it('treats a hand-made f it cannot read as everything', async () => {
@@ -467,7 +480,9 @@ describe('Share a list', () => {
     await render(<ShareListScreen />);
     await screen.findByDisplayValue('Josie’s Vancouver');
     await fireEvent.press(screen.getByRole('button', { name: 'Copy link' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(friendlyMessage(new ApiError('bad', 'invalid_list_title')));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      friendlyMessage(new ApiError('bad', 'invalid_list_title')),
+    );
     expect(screen.getByRole('button', { name: 'Copy link' })).toBeEnabled();
   });
 
@@ -476,7 +491,9 @@ describe('Share a list', () => {
     await render(<ShareListScreen />);
     await screen.findByDisplayValue('Josie’s Vancouver');
     await fireEvent.press(screen.getByRole('button', { name: 'Send' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(friendlyMessage(new ApiError('down', 'network')));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      friendlyMessage(new ApiError('down', 'network')),
+    );
     expect(Share.share).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled();
   });

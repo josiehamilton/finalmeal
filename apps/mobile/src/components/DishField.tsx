@@ -23,7 +23,13 @@ interface DishFieldProps {
 }
 
 /** The Dish field: once a restaurant is chosen, typing lists dishes already logged there. */
-export function DishField({ value, placeId, onChangeText, onChoose, disabled = false }: DishFieldProps) {
+export function DishField({
+  value,
+  placeId,
+  onChangeText,
+  onChoose,
+  disabled = false,
+}: DishFieldProps) {
   const [suggestions, setSuggestions] = useState<DishSuggestion[]>([]);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const latest = useRef(0);

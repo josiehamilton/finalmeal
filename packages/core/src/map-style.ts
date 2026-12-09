@@ -37,7 +37,9 @@ export function paintFor(layer: StyleLayer): Array<[property: string, value: unk
     return [];
   }
   if (layer.type === 'line' && source === 'transportation') {
-    return [['line-color', /motorway|trunk|primary/.test(filter) ? mapTokens.roadMajor : mapTokens.road]];
+    return [
+      ['line-color', /motorway|trunk|primary/.test(filter) ? mapTokens.roadMajor : mapTokens.road],
+    ];
   }
   if (layer.type === 'symbol') {
     return [
