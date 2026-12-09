@@ -95,6 +95,8 @@ Each item names the phase that closes it.
 
 Decision 15 of the Phase 8 plan: not needed for testers, needed before the stores are public.
 
+- The nearest-city lookup sends full-precision coordinates in a GET query string, which API logs may keep. Round them on the device (for example to 2 decimal places) or switch the call to POST before launch, so the Privacy Policy section 4 wording and the "precise location not collected" store answer hold.
+
 - App Store and Google Play buttons on the web sign-up sheet, and `Open in app` trying the app first.
 - Over-the-air updates.
 - A confirmation email after deleting an account.

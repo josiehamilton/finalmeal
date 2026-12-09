@@ -128,7 +128,7 @@ Google Play (Play Console, Policy and programs, App content, Content rating, an 
 | --- | --- | --- |
 | Violence, sexual content, language, controlled substances, gambling | No | None in the app |
 | Can users interact with each other or share content? | Yes | Follows, saved picks, shared lists |
-| Does the app share the user's location with other users? | No | Location is used once, on the phone, to find the home city, and is not kept or shown to anyone |
+| Does the app share the user's location with other users? | No | The app shows a chosen home city, never a current location |
 | Digital purchases | No | None |
 
 Target audience (App content): choose the age groups 13 and over only; the app is not directed at children, so no families programme (confirm in the console). Ads: none. App access: all functions need a sign-in; see "App review access" below.
@@ -148,7 +148,8 @@ Source: the Privacy Policy, sections 2 to 6. **Tracking: none.** Final Meal does
 | Identifiers: User ID | Yes | Yes | No | Account ID, also on crash reports (3) |
 | Identifiers: Device ID | Yes | Yes | No | The push token and the App Attest key ID; the policy says these are the only device identifiers apart from crash reports and server logs (3). Declared because a push token is device-level (confirm in the console that this reading is right) |
 | Diagnostics: Crash data | Yes | Yes | No | Crash reports carry the account ID, device model, operating system version and a random install ID, with no email or name (3) |
-| Location (any) | **No** | n/a | n/a | The one-time "Use my current location" lookup finds the nearest city and is not kept (4). Apple counts data as collected only if kept longer than needed to answer the request (confirm in the console) |
+| Location: Coarse Location | Yes | Yes | No | The home city is kept in the profile, linked to the account, optional, and shown to others by default (2, 5). Purpose: App Functionality |
+| Location: Precise Location | **No** | n/a | n/a | "Use my current location" sends the phone's coordinates once, only to find the nearest city, and they are not kept (4). Apple counts data as collected only if kept longer than needed to answer the request (confirm in the console). **This answer depends on rounding the coordinates on the device or sending them by POST; see `docs/known-gaps.md`, "Before public launch".** |
 | Contacts, Health, Financial, Purchases, Browsing history, Search history, Sensitive info, Usage data | No | n/a | n/a | None collected (4) |
 
 Notes for Josie:
@@ -183,7 +184,8 @@ Source: the same sections of the Privacy Policy.
 | App activity: Other user-generated content | Yes | No | Required to use the app (picks, notes, bio, tags, lists, follows, saves) | App functionality |
 | App info and performance: Crash logs | Yes | No | Collected automatically when a crash happens, so answer "Required" if the console has no automatic option (confirm in the console) | App functionality |
 | Device or other IDs: Device or other IDs (push token, device-check key) | Yes | No | Optional (the push token only if notifications are allowed) | App functionality |
-| Location (approximate or precise) | **No** | n/a | n/a | The one-time "Use my current location" lookup is processed on the spot and not kept, which Google treats as not collected (confirm in the console) |
+| Location: Approximate location | Yes | No | Optional (the home city can be skipped) | App functionality |
+| Location: Precise location | **No** | n/a | n/a | The "Use my current location" lookup is processed in real time, only to find the nearest city, and not kept, which Google treats as not collected (confirm in the console). This depends on the coordinate fix in `docs/known-gaps.md`, "Before public launch" |
 | Contacts, Financial info, Health, Messages, Audio, Files, Calendar, Web browsing | No | n/a | n/a | None collected |
 
 Account deletion declarations: the in-app path, the web link, and what is deleted and what is kept come straight from Privacy Policy section 8 (what stays: reports the person filed, spots they added and dishes they introduced, without their name; other people's reports about them).
