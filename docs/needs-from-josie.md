@@ -8,13 +8,13 @@ A running list, newest needs added as they come up. Nothing here blocks today's 
 
 | # | What | Why | Needed by | How |
 |---|---|---|---|---|
-| 3 | **Apple Developer Program** ($99/year) | Sign in with Apple, TestFlight, App Store | Phase 8 | Enrol at developer.apple.com with your Apple ID. |
-| 4 | **Google Play Console** ($25 once) | Android testing and the Play Store | Phase 8 | Sign up at play.google.com/console. |
-| 5 | **Supabase account** (cloud) | The production backend (about $25–35/month on Pro) | Phase 8 | Sign up at supabase.com. Claude sets up the project with you. |
-| 6 | **Vercel account** | Hosting the web pages (about $20/month on Pro; the free plan bans commercial use) | Phase 8 | Sign up at vercel.com with GitHub. |
-| 7 | **Expo account** | Cloud builds for iPhone and Android | Phase 8 | Sign up at expo.dev. |
-| 8 | **Email sending service** (e.g. Resend) | Sending real sign-in codes from your domain | Phase 8 (needs the domain) | Sign up when we get there; Claude walks you through it. |
-| 9 | **Sentry account** (free tier) | Crash reports from the app and web | Phase 8 | Sign up at sentry.io, make one project for the app and one for the web, and hand Claude the two DSNs (not secret) plus the org and project names. Claude also needs an auth token for source maps, saved as a secret, never in chat. |
+| 3 | **Apple Developer Program** ($99/year) | Sign in with Apple, TestFlight, App Store | **Blocking Part B.** Unlocks Sign in with Apple, TestFlight builds, App Store release and real iPhone device checks | Enrol at developer.apple.com with your Apple ID. |
+| 4 | **Google Play Console** ($25 once) | Android testing and the Play Store | **Blocking Part B.** Unlocks Google Play internal testing, Android builds and Play Integrity device checks | Sign up at play.google.com/console. |
+| 5 | **Supabase account** (cloud) | The production backend (about $25–35/month on Pro) | **Blocking Part B.** Unlocks the production backend: database, auth, storage, functions and schedules | Sign up at supabase.com. Claude sets up the project with you. |
+| 6 | **Vercel account** | Hosting the web pages (about $20/month on Pro; the free plan bans commercial use) | **Blocking Part B.** Unlocks the live web pages, shared lists and the legal pages at finalmeal.app | Sign up at vercel.com with GitHub. |
+| 7 | **Expo account** | Cloud builds for iPhone and Android | **Blocking Part B.** Unlocks cloud builds for iPhone and Android, and push notifications (`EAS_PROJECT_ID`) | Sign up at expo.dev. |
+| 8 | **Email sending service** (e.g. Resend) | Sending real sign-in codes from your domain | **Blocking Part B.** Unlocks real sign-in codes by email from `signin@finalmeal.app` (needs the domain) | Sign up when we get there; Claude walks you through it. |
+| 9 | **Sentry account** (free tier) | Crash reports from the app and web | **Blocking Part B.** Unlocks crash reports from the app and the web | Sign up at sentry.io, make one project for the app and one for the web, and hand Claude the two DSNs (not secret) plus the org and project names. Claude also needs an auth token for source maps, saved as a secret, never in chat. |
 | 9b | **Geocoding provider account** (recommended: Geoapify, free tier; alternative: OpenCage) | Puts custom spots on the map in production. Locally a mock geocoder is used. | Needed by Phase 8 | Key goes in Supabase secrets as `GEOAPIFY_API_KEY`, never in chat. Claude will say exactly where when we get there. |
 | 9d | **Google sign-in IDs** (from a Google Cloud project, free) | `Continue with Google` in the app and on the web | Phase 8 Part B | Claude walks you through making them: a web client ID, an iOS client ID and its iOS URL scheme. They go in the Expo and Supabase settings, never in chat. Until then the Google button stays hidden. |
 | 9e | **Play Integrity cloud project number** (same Google Cloud project) | Real device checks on Android | Phase 8 Part B | A number, not a secret; set in Expo's build settings. Until then Android device checks send no token. |
@@ -115,6 +115,29 @@ A running list, newest needs added as they come up. Nothing here blocks today's 
 | 83 | **Phase 7:** The filled danger button on Delete account (`#FF7A6B` with a dark label) is a new element with no earlier board; it is now on the Delete account draft board. Say if you'd rather it be an outlined button. | Any time | Filled danger button |
 | 84 | **Phase 7:** `Report this list` also shows in the phone-width web footer; only the WebDesktop board has it. The Web report draft board shows the dialog as a bottom sheet. | Any time | Shown on both |
 | 85 | **Phase 8, Decision 8:** Approve the draft Privacy Policy, Terms, Help and Delete-account pages (live at `/privacy`, `/terms`, `/help`, `/delete-account`; users 13 or older, British Columbia law, data in Canada (Central)). They are drafts, not lawyer-reviewed. One question: should the policy also mention trust levels (derived data that decides whether someone's picks count)? Claude suggests yes, one plain sentence. | Before launch | Read the pages and say yes, or what to change |
+
+## Phase 8 decisions
+
+Josie approved all 16 at their defaults on 2026-12-08 ("Approved let's do it"). Plan: `docs/superpowers/plans/2026-12-08-phase-8-launch.md`, "Decisions for Josie". Say if any should change and Claude updates the plan or the app.
+
+| # | Decision | Default (approved 2026-12-08) |
+|---|---|---|
+| P8-1 | App IDs (permanent once a build is uploaded) | `app.finalmeal` for both the iPhone bundle ID and the Android package |
+| P8-2 | Developer accounts as an individual or a company | Individual now (your name shows as the seller; Apple can convert later). A company account needs a registered business and a D-U-N-S number (up to two weeks). New personal Play accounts must run a closed test with at least 12 testers for 14 days before a public release; internal testing is not affected |
+| P8-3 | Testers | Internal testing only: TestFlight (up to 100 people, no Apple review) and Google Play internal testing (up to 100 email addresses). External testing comes later |
+| P8-4 | Hosting | Supabase Pro in Canada (Central) and Vercel Pro (about $50–80 a month, plus Apple's $99 a year and Google's $25 once) |
+| P8-5 | Places in production | Metro Vancouver (the same 11,744 places as locally) plus any city a tester asks for; the worldwide import waits for public launch |
+| P8-6 | Sign-in | iPhone: Apple, Google and email. Android: Google and email. Web: Apple, Google and email |
+| P8-7 | Email | Codes from `Final Meal <signin@finalmeal.app>` through Resend. Support: `hello@finalmeal.app` forwards to your inbox with Cloudflare Email Routing (you set the forwarding, so your personal address is never in the code) |
+| P8-8 | Legal pages | Claude drafts the Privacy Policy, Terms and Help ("Final Meal" as operator, British Columbia law, minimum age 13); you approve before testers (row 85); a lawyer's review is recommended before public launch |
+| P8-9 | About and credits | Tapping the version line in Settings opens About (version, data credits, Terms, Privacy). Draft board `About` is on the canvas |
+| P8-10 | Offline | The first page of your feed, your profile and picks, and the last 5 shared lists you opened, with `You’re offline. Showing what you saw last.` |
+| P8-11 | Crash reports | Sentry, errors only, with no emails, names, IP addresses or request bodies |
+| P8-12 | Device check | One check per account per phone; a failed or unsupported check retries at the next launch. Development builds count only on a development stack. Android: only builds installed from Google Play pass, so testers must install from the Play testing link to become trusted |
+| P8-13 | Schedules | Pushes every minute, new custom spots placed every 5 minutes, old push records cleaned daily and kept 30 days |
+| P8-14 | Counts | Stay live for testers; batches come before public launch |
+| P8-15 | Left for public launch | App Store and Google Play buttons on the web and `Open in app` trying the app first; over-the-air updates; a confirmation email after deleting an account; server-side photo metadata stripping; remembering the exact onboarding step; caching the preview image; batched counts; the worldwide places import and monthly refresh; phone checks for flagged accounts (all in `docs/known-gaps.md`, "Before public launch") |
+| P8-16 | New copy not on the canvas | `That didn’t work. Try again, or use your email.`; `Sign-in method` values `Email`, `Apple`, `Google`; `You’re offline. Showing what you saw last.`; `About`, `Credits` and the credit lines; the four web pages' titles and text (P8-8); `Production builds need the production Supabase URL.` (developers only) |
 
 ## Done
 

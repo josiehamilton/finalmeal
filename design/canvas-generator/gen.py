@@ -1112,7 +1112,7 @@ out('Settings.dc.html', screen('Settings', topbar('Settings', 'Profile.dc.html')
 {sgroup("Preferences", srow("bell", "Notifications", "NotificationSettings.dc.html") + srow("lock", "Privacy & safety", "Privacy.dc.html") + srow("pin", "Home city", HASH, "Vancouver"))}
 {sgroup("Support", srow("help", "Help & feedback") + srow("doc", "Terms of Service") + srow("doc", "Privacy Policy"))}
 <ul style="margin: 0; padding: 0; list-style: none">{srow("logout", "Log out", "Splash.dc.html", danger=True)}</ul>
-<p style="margin: 0; text-align: center; font-size: 12px; color: {DIM}">Final Meal · version 1.0.0</p>
+<a href="About.dc.html" style="text-align: center; font-size: 12px; color: {DIM}">Final Meal · version 1.0.0</a>
 </div>'''))
 
 out('EditProfile.dc.html', screen('Edit profile', topbar('Edit profile', 'Settings.dc.html', f'<a href="Profile.dc.html" style="font-size: 15px; font-weight: 700; color: {EMBER_T}; padding: 8px">Save</a>') + f'''
@@ -1314,15 +1314,55 @@ out('WebReport.dc.html', web_report())
 
 
 # =====================================================================
+# PHASE 8: ABOUT AND LEGAL (draft boards, built in the existing style)
+# =====================================================================
+CREDITS = [
+    ('Places', 'Places data © Overture Maps Foundation (overturemaps.org). Source datasets are licensed under Apache 2.0, CDLA Permissive 2.0 and CC0.'),
+    ('Cities', 'City data © GeoNames (CC BY 4.0)'),
+    ('Maps', 'Map tiles by OpenFreeMap, OpenMapTiles data, © OpenStreetMap contributors'),
+]
+
+def about():
+    credits = ''.join(f'<div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 700; color: {TEXT}">{t}</span><span style="font-size: 13px; line-height: 1.45; color: {MUTED}">{b}</span></div>' for t, b in CREDITS)
+    return screen('About', topbar('About', 'Settings.dc.html') + f'''
+<div style="flex: 1; display: flex; flex-direction: column; gap: 22px; padding: 8px 20px 0">
+<span style="font-size: 14px; font-weight: 500; color: {MUTED}">Final Meal · version 1.0.0</span>
+<div style="display: flex; flex-direction: column; gap: 10px">{label("Credits")}{credits}</div>
+<ul style="margin: 0; padding: 0; list-style: none">{srow("doc", "Terms of Service", "WebLegal.dc.html")}{srow("doc", "Privacy Policy", "WebLegal.dc.html")}</ul>
+</div>''')
+out('About.dc.html', about())
+
+def web_legal():
+    def h2(t):
+        return f'<h2 style="margin: 28px 0 8px; font-family: {SERIF}; font-weight: 400; font-size: 22px; color: {TEXT}">{t}</h2>'
+    p = lambda t: f'<p style="margin: 0 0 12px">{t}</p>'
+    body = (h2('1. Who we are') + p('Final Meal is a social food app where each person picks the five dishes for their final meal. Questions about this policy: <a href="#" style="color: ' + EMBER_T + '">hello@finalmeal.app</a>.')
+        + h2('2. What you give us')
+        + f'<ul style="margin: 0 0 12px; padding-left: 20px"><li style="margin-bottom: 6px">Your email address, to sign you in.</li><li style="margin-bottom: 6px">Your profile: name, @username, photo, bio and home city.</li><li style="margin-bottom: 6px">Your picks, notes, tags and dish photos.</li></ul>'
+        + h2('3. What the app records')
+        + f'<ul style="margin: 0 0 12px; padding-left: 20px"><li style="margin-bottom: 6px">A push token, if you allow notifications.</li><li style="margin-bottom: 6px">Crash reports. They carry no email or name.</li></ul>')
+    return screen('Web legal page', f"""
+<div style="padding: 24px 24px 0; flex-shrink: 0"><a href="Welcome.dc.html" style="color: {TEXT}">{wordmark(22)}</a></div>
+<main style="flex: 1; padding: 32px 24px 0; overflow: hidden">
+<h1 style="margin: 0; font-family: {SERIF}; font-style: italic; font-weight: 300; font-size: 40px; line-height: 1.05">Privacy Policy</h1>
+<p style="margin: 10px 0 8px; font-size: 13px; color: {DIM}">Last updated 8 December 2026</p>
+<div style="font-size: 15px; line-height: 1.6; color: {MUTED}">{body}</div>
+</main>
+<footer style="display: flex; flex-wrap: wrap; gap: 4px 20px; padding: 16px 20px 28px; font-size: 13px; color: {DIM}; flex-shrink: 0; border-top: 1px solid {LINE}"><span>© Final Meal</span><span>{CREDITS[0][1].split(". Source")[0]}</span><a href="#" style="color: {MUTED}">Terms</a><a href="#" style="color: {MUTED}">Privacy</a></footer>
+""", pad_top=False)
+out('WebLegal.dc.html', web_legal())
+
+
+# =====================================================================
 # CANVAS INDEX
 # =====================================================================
 rows = [
  ('onb', 'Welcome & sign-up', [('Splash', '01 Splash'), ('Welcome', 'Welcome'), ('OnbEmail', 'Email'), ('OnbOtp', 'Email code'), ('OnbName', 'Name'), ('OnbUsername', 'Username'), ('OnbLocation', 'Home city'), ('OnbPhoto', '09 Photo'), ('OnbFirstPick', '10 The hard part'), ('OnbAddFirst', '11 First pick'), ('OnbTransition', 'Loading'), ('FirstLand', 'First landing')]),
  ('core', 'Feed, adding & discovering', [('Feed', 'Feed'), ('FeedAd', 'Feed — Honorable + ad'), ('FeedEmpty', 'Feed — empty'), ('AddDish', '15 Add a dish'), ('AddDishTags', 'Add a dish — tags open'), ('TagSearch', 'Find a tag'), ('Swap', '17 Swap (list full)'), ('PickDetail', '18 Pick detail'), ('Discover', 'Discover map'), ('DiscoverHM', 'Discover — Honorable selected'), ('DiscoverFilters', '20 Filters'), ('DiscoverSearch', '21 Discover search'), ('Search', '22 People search'), ('Notifications', '23 Activity'), ('Saved', '24 Saved')]),
  ('share', 'Sharing lists', [('ShareHub', '25 Share — what to share'), ('ShareList', '26 Share — city list (link)'), ('ShareImage', '27 Share — food type (image)'), ('ShareCard', '28 Share — Final Meal (image)'), ('SharedList', '29 Friend opens a shared list')]),
- ('web', 'Shared lists on the web (no app needed)', [('WebList', '30 Web — list view'), ('WebMap', '31 Web — map view'), ('WebSignup', '32 Web — join prompt'), ('WebDesktop', '33 Web — desktop'), ('WebReport', 'Web — report a list (draft)')]),
+ ('web', 'Shared lists on the web (no app needed)', [('WebList', '30 Web — list view'), ('WebMap', '31 Web — map view'), ('WebSignup', '32 Web — join prompt'), ('WebDesktop', '33 Web — desktop'), ('WebReport', 'Web — report a list (draft)'), ('WebLegal', 'Web — legal page (draft)')]),
  ('social', 'Profile & social', [('Profile', 'Profile — Final Meal'), ('ProfileHM', 'Profile — Honorable, Vancouver (by restaurant)'), ('ProfileMap', 'Profile — Map, Sushi filter'), ('MyLists', 'Your lists'), ('MyList', 'Your Vancouver list'), ('OtherProfile', '37 Someone else'), ('Followers', '38 Followers')]),
- ('settings', 'Settings & account', [('Settings', 'Settings'), ('RemoveAds', 'Remove ads — $5'), ('EditProfile', '40 Edit profile'), ('NotificationSettings', '41 Notifications'), ('Privacy', '42 Privacy & safety'), ('MoreOptions', 'More options (draft)'), ('Report', 'Report sheet (draft)'), ('Blocked', 'Blocked accounts (draft)'), ('DeleteAccount', 'Delete account (draft)')]),
+ ('settings', 'Settings & account', [('Settings', 'Settings'), ('RemoveAds', 'Remove ads — $5'), ('EditProfile', '40 Edit profile'), ('NotificationSettings', '41 Notifications'), ('Privacy', '42 Privacy & safety'), ('MoreOptions', 'More options (draft)'), ('Report', 'Report sheet (draft)'), ('Blocked', 'Blocked accounts (draft)'), ('DeleteAccount', 'Delete account (draft)'), ('About', 'About (draft)')]),
 ]
 boards = {'Main.dc.html': {'x': 0, 'y': 0, 'w': 1280, 'h': 900, 'title': 'Brand foundations'}, 'Wordmark.dc.html': {'x': 1360, 'y': 0, 'w': 1280, 'h': 900, 'title': 'Wordmark explorations'}}
 order = ['Main.dc.html', 'Wordmark.dc.html']

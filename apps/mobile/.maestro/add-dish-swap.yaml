@@ -1,0 +1,48 @@
+# Adds a dish at Marutama to a Final Meal that is already full, then swaps one dish out.
+# Signs in as the sample member Josie (four Final Meal dishes) and fills the fifth seat first.
+# Run on a freshly reset local stack (pnpm db:reset && pnpm env:local).
+appId: app.finalmeal
+env:
+  EMAIL: josiehamilton@example.com
+---
+- launchApp:
+    clearState: true
+- runFlow:
+    file: subflows/sign-in.yaml
+    env:
+      EMAIL: ${EMAIL}
+- extendedWaitUntil:
+    visible: Add a dish
+    timeout: 20000
+# The fifth seat.
+- tapOn: Add a dish
+- tapOn: Search restaurants
+- inputText: Marutama
+- tapOn:
+    text: Marutama.*
+    index: 0
+- tapOn: e.g. Smash Burger
+- inputText: Ramen Special
+- tapOn: Add to Final Meal
+- extendedWaitUntil:
+    visible: Ramen Special
+    timeout: 15000
+# The sixth: the five are full, so it asks which one to replace.
+- tapOn: Add a dish
+- tapOn: Search restaurants
+- inputText: Marutama
+- tapOn:
+    text: Marutama.*
+    index: 0
+- tapOn: e.g. Smash Burger
+- inputText: Chashu Bowl
+- tapOn: Add to Final Meal
+- assertVisible: Your five are full
+- assertVisible: Choose one to replace
+- tapOn:
+    text: Ramen Special
+- tapOn: Replace Ramen Special
+- extendedWaitUntil:
+    visible: Chashu Bowl
+    timeout: 15000
+- assertNotVisible: Ramen Special

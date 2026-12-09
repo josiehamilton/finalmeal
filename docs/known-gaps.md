@@ -9,11 +9,9 @@ Each item names the phase that closes it.
 - **Closes before the Phase 2 merge:** device verification of Phase 2 on the iPhone 17 and Pixel 10 (plan Task 6 Step 4, Task 9 Steps 1–2) is pending on Josie's Mac. The checklist is in `README.md` ("Device checklist (pending Mac)").
 - **Phase 8:** the auth server answers a wrong code and an expired code the same way, so the "That code has expired…" copy never shows; people see "That code didn’t work…" either way. Revisit with the production auth server.
 - **Phase 3:** the integration tests leave their sign-up people behind in the local database. Run `pnpm db:reset` afterwards (see `README.md`). A cleanup step in the test run would remove the need; add it when Phase 3 adds more integration tests.
-- **Phase 8:** the mobile sign-up end-to-end test with Maestro (spec section 10) was not built in Phase 2; it needs the development builds. Web end-to-end runs in Playwright already.
-- **Phase 8:** offline cache of the last-seen profile (spec 5.6). Today the You tab shows the friendly error with Try again when the profile cannot be loaded.
-- **Hidden until their phase** (nothing is built yet, so nothing is shown): the Privacy Policy link (Phase 8); the Settings row Remove ads (when the paid tier exists, after Phase 8), Help and Terms (Phase 8).
+- **Hidden until their phase** (nothing is built yet, so nothing is shown): the Settings row Remove ads (when the paid tier exists, after Phase 8).
 - **Remaining (after Phase 8 Task 3):** pushes go only to people with a live session, but the check is per person, not per device: a token is not bound to a session, so a signed-in person's other, signed-out phone still gets pushes. With no `[auth.sessions]` timebox, `not_after` is always null, so "live" means a session row exists (sign-out deletes it); an expired refresh token is not covered. Fix by binding each token to a session or clearing tokens from an auth hook.
-- **Phase 8:** push is wired but switched off (`apps/mobile/src/lib/push.ts`): it needs `extra.eas.projectId` in the app config. When the Expo account exists, also add the `expo-notifications` config plugin and an Android notification channel, and test registration and sign-out on a development build (never run on a device yet).
+- **Phase 8:** push is wired but switched off (`apps/mobile/src/lib/push.ts`): it turns on when `EAS_PROJECT_ID` is set at build time. When the Expo account exists, test registration and sign-out on a development build (never run on a device yet).
 - **Phase 8:** verify, on the first production deploy, that the remote `avatars` and `pick-photos` buckets really are created. `supabase config push` may not create buckets from `[storage.buckets.*]`; if it does not, run `supabase seed buckets --linked`.
 - **Phase 3:** `cities` has no `created_at` / `updated_at` columns (it is reference data written only by the import script), although spec section 4 says every table has them. Add them if a later phase needs to know when a city changed; otherwise note the exception in the spec.
 
@@ -61,15 +59,9 @@ Each item names the phase that closes it.
 
 ## Phase 8: launch
 
-- Device attestation: until real App Attest / Play Integrity tokens are sent, every app launch records an `unsupported` attestation (up to 10 a day). Real tokens replace this.
-- `picks_select_visible` calls `private.can_see` per row, so a whole-table anon count (`getFoundationStats`) checks every pick; revisit before any public screen counts all picks at scale.
 - Set `NEXT_PUBLIC_LINK_ORIGIN=https://finalmeal.app` on Vercel and the app's build (the code default is already finalmeal.app).
-- `Open in app` on the web opens the sign-up sheet; once the app is in the stores it should try the app first.
 - Web Apple / Google sign-in is built and off by default (`NEXT_PUBLIC_AUTH_PROVIDERS`); what remains is the Part B setup (provider accounts, Supabase provider settings and redirect list, then the variable on Vercel). The App Store / Google Play buttons are still not in the web sign-up sheet.
-- Cache the preview image at the CDN if crawlers load it heavily.
 - Verify OG font files are traced into the deployed bundle (output file tracing): `apps/web/src/lib/og-fonts.ts` resolves the `@expo-google-fonts/*` TTFs at run time. If a deploy misses them, the preview image falls back to the default font instead of failing, but it would no longer match the brand.
-- Universal Links and App Links: set `ios.bundleIdentifier`, `ios.associatedDomains: ['applinks:<domain>']`, `android.package` and an `intentFilters` entry with `autoVerify` for `https://<domain>/l/*` in `app.config.ts`; put the real Team ID, bundle ID, package name and signing SHA-256 in the web's `.well-known` files; test on development builds.
-- A list link opened while signed out goes to Welcome; after sign-in, return to the list.
 - **Closed (Phase 8, Task 3):** `geocode-places` and `push-dispatch` run on pg_cron once `pnpm schedules -- on` has set the Vault secrets (`docs/ops/supabase.md`, "Schedules"). Off by default; `pnpm geocode` still works by hand.
 - Set `GEOCODER` (and the provider key) in production once Josie chooses a provider; until then custom spots stay off the map.
 - Receipts that were claimed but whose check threw are never read again (`checked_at` is already set); a `DeviceNotRegistered` on the next send still catches that token.
@@ -78,26 +70,36 @@ Each item names the phase that closes it.
 - iOS keyboard padding jumps instead of easing; consider animating it with the keyboard's duration.
 
 - Replace the placeholder skull icon and splash with Josie's final designs (re-run `pnpm brand:assets` from new source art).
-- Use development builds instead of Expo Go.
 - Native map follow-ups (Phase 8 Task 7 moved the app's maps to `@maplibre/maplibre-react-native`; the WebView, the jsDelivr load and the duplicated recolour rules are gone): the selected pin is drawn last (on top) in principle, but whether both platforms honour marker order is a device check; Discover still renders one `Marker` per loaded pin with no cap, so a very dense city may need clustering; the device checks (pins, attribution button, insets, fit zoom, the region on first load, scroll lock in embedded maps) are pending an idle Mac.
 - Check OpenFreeMap's terms and capacity before launch; self-hosted Protomaps is the fallback (spec §7).
 - Verify the splash background colour on real devices.
 - Work through the production configuration checklist in `docs/ops/supabase.md` ("Before the first production push").
 - Run `pnpm db:import-cities` once against the production database (see "Cities" in `docs/ops/supabase.md`).
-- Run the global places import in prod: `DATABASE_URL=<direct connection string> pnpm db:import-places -- --upsert --all` (see "Places" in `docs/ops/supabase.md`).
-- Refresh the places import monthly in production (a schedule, or by hand). Overture keeps only the last two monthly releases online, so a missed run means re-importing from a newer release.
-- **Phase 8:** real device attestation (App Attest, Play Integrity) on development builds; set `ATTESTATION_VERIFIER` for the hosted stack. Until it ships, hosted stacks use the `none` verifier, so nobody becomes trusted and trusted-only counts stay at zero in production.
-- **Phase 8:** phone step-up verification for flagged accounts once an SMS provider is chosen (today flagged people aren't told and are cleared by hand with `pnpm mod`).
-- **Phase 8:** make `dish_stats` materialised and precompute Discover counts before launch. Today both are live aggregates (Decision 14: counts stay live through Phase 7). Measured on 30 000 places and 180 000 picks: a city-sized pan about 5 ms, a 300-place pan about 270 ms, but the world view about 2.8 s and a name search matching tens of thousands of dishes about 4.7 s. Fine for the MVP.
-- **Phase 8:** strip EXIF server-side with Storage image transforms. The app re-encodes dish photos (`preparePickPhoto`), but the server doesn't enforce it, so a modified client could upload a JPEG with its own metadata (it would only expose the uploader's own data).
-- **Phase 8:** onboarding resume from a stored step. Today `routeFor` infers it from the profile: someone who quit on the photo step resumes at the first-pick step (the photo can still be added from Edit profile), and someone whose finish call failed after the pick saved sees the first-pick intro again (Skip for now still works).
-- Google Play's public deletion page is built (`/delete-account`, Phase 8 Task 12).
 - **Phase 8 Part B:** an operator command for email deletion requests (e.g. `pnpm mod -- delete-account <email>`) that runs the same Storage sweep and auth deletion as the `delete-account` Edge Function, without the person's own code. The deletion page promises this within 30 days; until it exists the only route is the Edge Function, which needs the person's own sign-in code. Runbook: "Email deletion requests" in `docs/ops/supabase.md`.
 - **Phase 8 Part B:** turning on the production geocoder (needs row 32) must add it to the Privacy Policy's list of services that process data.
 - **Phase 8 Part B:** support mail to hello@finalmeal.app goes through Cloudflare Email Routing.
 - **Phase 8:** the Privacy Policy, Terms, Help and deletion page text is a draft awaiting Josie's approval (Decision 8); it is not legal advice and has not been reviewed by a lawyer.
-- **Phase 8:** Email a confirmation when an account is deleted (needs the production email sender).
 - Settings, Sign-in method shows the account's first provider (`app_metadata.provider`), so an email account later linked through Apple or Google still reads `Email`.
+- `forget_push_tokens` can, rarely, delete a token that was registered again after its push ticket was sent (Phase 8 Task 2); the phone registers it again on its next launch.
+- If `getSession()` throws right after a successful Apple sign-in, Apple's one-time name can be lost (Phase 8 Task 8). Nothing private is kept; the name step is just blank.
+- The offline cache's fire-and-forget save can land in the few milliseconds after the cache is cleared (Phase 8 Task 11).
+- The App Attest and Play Integrity checks, and the real Apple and Google sign-in, stay off until the Part B accounts exist. Until then device attestation records `unsupported` at each launch (up to 10 a day), and nobody becomes trusted in production.
+- Tapping `Continue with Apple` on an iPhone build before Part B shows the error copy, because `usesAppleSignIn` is on for every iPhone build (the plan says so); gate it on a build variable if testers see it.
+
+## Before public launch
+
+Decision 15 of the Phase 8 plan: not needed for testers, needed before the stores are public.
+
+- App Store and Google Play buttons on the web sign-up sheet, and `Open in app` trying the app first.
+- Over-the-air updates.
+- A confirmation email after deleting an account.
+- Stripping photo metadata (EXIF) on the server with Storage image transforms. The app re-encodes dish photos (`preparePickPhoto`), but a modified client could upload a JPEG with its own metadata (it would only expose the uploader's own data).
+- Remembering the exact onboarding step. Today `routeFor` infers it from the profile: someone who quit on the photo step resumes at the first-pick step, and someone whose finish call failed after the pick saved sees the first-pick intro again.
+- Caching the preview image at the CDN.
+- Batched counts: make `dish_stats` materialised and precompute Discover counts. Measured on 30 000 places and 180 000 picks: a city-sized pan about 5 ms, a 300-place pan about 270 ms, but the world view about 2.8 s and a name search matching tens of thousands of dishes about 4.7 s. Fine for testers.
+- The worldwide places import (`DATABASE_URL=<direct connection string> pnpm db:import-places -- --upsert --all`) and a monthly refresh, by hand until then (Overture keeps only the last two monthly releases online, so a missed run means re-importing from a newer release).
+- Phone step-up checks for flagged accounts, once an SMS provider is chosen (today flagged people aren't told and are cleared by hand with `pnpm mod`).
+- `picks_select_visible` calls `private.can_see` per row, so a whole-table anonymous count (`getFoundationStats`) checks every pick; revisit before any public screen counts all picks at scale.
 
 ## Merging places-overture and phase-6-sharing (done 2026-12-07)
 

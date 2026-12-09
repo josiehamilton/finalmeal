@@ -1,0 +1,52 @@
+# A new person signs up: Welcome, email, code from the local inbox, name, username, city,
+# photo (skipped), first pick (skipped), then the feed. Run on a freshly reset local stack.
+appId: app.finalmeal
+env:
+  EMAIL: maestro.signup@example.com
+---
+- launchApp:
+    clearState: true
+- assertVisible: Continue with email
+- tapOn: Continue with email
+- tapOn: Email
+- inputText: ${EMAIL}
+- tapOn: Send code
+- extendedWaitUntil:
+    visible: Check your email.
+    timeout: 15000
+- runScript:
+    file: subflows/mailpit-code.js
+    env:
+      EMAIL: ${EMAIL}
+- tapOn:
+    id: code-input
+- inputText: ${output.code}
+- tapOn: Verify
+- extendedWaitUntil:
+    visible: What should we call you?
+    timeout: 15000
+- tapOn: First name
+- inputText: Maestro
+- tapOn: Last name
+- inputText: Tester
+- tapOn: Continue
+- assertVisible: Claim your handle.
+- tapOn: Username
+- inputText: maestro_signup
+- tapOn: Continue
+- assertVisible: What’s your home city?
+- tapOn: Search your city
+- inputText: Vancouver
+- tapOn:
+    text: Vancouver.*
+    index: 0
+- tapOn: Continue
+- assertVisible: Put a face to the plate.
+- tapOn: Skip
+- extendedWaitUntil:
+    visible: Skip for now
+    timeout: 15000
+- tapOn: Skip for now
+- extendedWaitUntil:
+    visible: Feed
+    timeout: 20000

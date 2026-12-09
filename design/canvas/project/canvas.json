@@ -321,12 +321,20 @@
    "title": "37 Web — report a list (draft)",
    "is_interactive": true
   },
+  "WebLegal.dc.html": {
+   "x": 3240,
+   "y": 4992,
+   "w": 390,
+   "h": 844,
+   "title": "38 Web — legal page (draft)",
+   "is_interactive": true
+  },
   "Profile.dc.html": {
    "x": 0,
    "y": 6632,
    "w": 390,
    "h": 844,
-   "title": "38 Profile — Final Meal",
+   "title": "39 Profile — Final Meal",
    "is_interactive": true
   },
   "ProfileHM.dc.html": {
@@ -334,7 +342,7 @@
    "y": 6632,
    "w": 390,
    "h": 844,
-   "title": "39 Profile — Honorable, Vancouver (by restaurant)",
+   "title": "40 Profile — Honorable, Vancouver (by restaurant)",
    "is_interactive": true
   },
   "ProfileMap.dc.html": {
@@ -342,7 +350,7 @@
    "y": 6632,
    "w": 390,
    "h": 844,
-   "title": "40 Profile — Map, Sushi filter",
+   "title": "41 Profile — Map, Sushi filter",
    "is_interactive": true
   },
   "MyLists.dc.html": {
@@ -350,7 +358,7 @@
    "y": 6632,
    "w": 390,
    "h": 844,
-   "title": "41 Your lists",
+   "title": "42 Your lists",
    "is_interactive": true
   },
   "MyList.dc.html": {
@@ -358,7 +366,7 @@
    "y": 6632,
    "w": 390,
    "h": 844,
-   "title": "42 Your Vancouver list",
+   "title": "43 Your Vancouver list",
    "is_interactive": true
   },
   "OtherProfile.dc.html": {
@@ -366,7 +374,7 @@
    "y": 6632,
    "w": 390,
    "h": 844,
-   "title": "43 Someone else",
+   "title": "44 Someone else",
    "is_interactive": true
   },
   "Followers.dc.html": {
@@ -374,7 +382,7 @@
    "y": 6632,
    "w": 390,
    "h": 844,
-   "title": "44 Followers",
+   "title": "45 Followers",
    "is_interactive": true
   },
   "Settings.dc.html": {
@@ -382,7 +390,7 @@
    "y": 7856,
    "w": 390,
    "h": 844,
-   "title": "45 Settings",
+   "title": "46 Settings",
    "is_interactive": true
   },
   "RemoveAds.dc.html": {
@@ -390,7 +398,7 @@
    "y": 7856,
    "w": 390,
    "h": 844,
-   "title": "46 Remove ads — $5",
+   "title": "47 Remove ads — $5",
    "is_interactive": true
   },
   "EditProfile.dc.html": {
@@ -398,7 +406,7 @@
    "y": 7856,
    "w": 390,
    "h": 844,
-   "title": "47 Edit profile",
+   "title": "48 Edit profile",
    "is_interactive": true
   },
   "NotificationSettings.dc.html": {
@@ -406,7 +414,7 @@
    "y": 7856,
    "w": 390,
    "h": 844,
-   "title": "48 Notifications",
+   "title": "49 Notifications",
    "is_interactive": true
   },
   "Privacy.dc.html": {
@@ -414,7 +422,7 @@
    "y": 7856,
    "w": 390,
    "h": 844,
-   "title": "49 Privacy & safety",
+   "title": "50 Privacy & safety",
    "is_interactive": true
   },
   "MoreOptions.dc.html": {
@@ -422,7 +430,7 @@
    "y": 7856,
    "w": 390,
    "h": 844,
-   "title": "50 More options (draft)",
+   "title": "51 More options (draft)",
    "is_interactive": true
   },
   "Report.dc.html": {
@@ -430,7 +438,7 @@
    "y": 7856,
    "w": 390,
    "h": 844,
-   "title": "51 Report sheet (draft)",
+   "title": "52 Report sheet (draft)",
    "is_interactive": true
   },
   "Blocked.dc.html": {
@@ -438,7 +446,7 @@
    "y": 7856,
    "w": 390,
    "h": 844,
-   "title": "52 Blocked accounts (draft)",
+   "title": "53 Blocked accounts (draft)",
    "is_interactive": true
   },
   "DeleteAccount.dc.html": {
@@ -446,7 +454,15 @@
    "y": 7856,
    "w": 390,
    "h": 844,
-   "title": "53 Delete account (draft)",
+   "title": "54 Delete account (draft)",
+   "is_interactive": true
+  },
+  "About.dc.html": {
+   "x": 4230,
+   "y": 7856,
+   "w": 390,
+   "h": 844,
+   "title": "55 About (draft)",
    "is_interactive": true
   }
  },
@@ -490,6 +506,7 @@
   "WebSignup.dc.html",
   "WebDesktop.dc.html",
   "WebReport.dc.html",
+  "WebLegal.dc.html",
   "Profile.dc.html",
   "ProfileHM.dc.html",
   "ProfileMap.dc.html",
@@ -505,7 +522,8 @@
   "MoreOptions.dc.html",
   "Report.dc.html",
   "Blocked.dc.html",
-  "DeleteAccount.dc.html"
+  "DeleteAccount.dc.html",
+  "About.dc.html"
  ],
  "notes": {
   "brandtitle": {
@@ -555,7 +573,7 @@
    "y": 4732,
    "text": "Shared lists on the web (no app needed)",
    "kind": "title1",
-   "maxW": 3160
+   "maxW": 3630
   },
   "t_social": {
    "x": 0,
@@ -569,7 +587,7 @@
    "y": 7596,
    "text": "Settings & account",
    "kind": "title1",
-   "maxW": 4150
+   "maxW": 4620
   }
  },
  "designSystems": []

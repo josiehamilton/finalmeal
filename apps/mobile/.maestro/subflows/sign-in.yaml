@@ -1,0 +1,18 @@
+# Signs an existing person in with an email code. Used by the other flows (runFlow), with EMAIL set.
+appId: app.finalmeal
+---
+- tapOn: Continue with email
+- tapOn: Email
+- inputText: ${EMAIL}
+- tapOn: Send code
+- extendedWaitUntil:
+    visible: Check your email.
+    timeout: 15000
+- runScript:
+    file: mailpit-code.js
+    env:
+      EMAIL: ${EMAIL}
+- tapOn:
+    id: code-input
+- inputText: ${output.code}
+- tapOn: Verify

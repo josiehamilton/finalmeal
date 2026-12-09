@@ -53,7 +53,7 @@ Start the database and the apps first (`pnpm bootstrap` once, then `pnpm dev`). 
 
 **On the Pixel 10 emulator**
 
-1. Start the `Pixel_10` emulator from Android Studio. `pnpm dev` holds the Expo port (8081), so stop it first (Ctrl+C in its terminal), then run `pnpm --filter @finalmeal/mobile android`: it starts Expo and opens the app in the emulator. (To keep `pnpm dev` running instead, open the installed `Final Meal` development build on the emulator and pick the server at `10.0.2.2:8081` from its launcher. Never start a second Expo server beside `pnpm dev`.)
+1. Start the `Pixel_10` emulator from Android Studio and install the development build once: `pnpm --filter @finalmeal/mobile exec expo run:android` (the first build takes several minutes). After that, `pnpm dev` holds the Expo port (8081); open the installed `Final Meal` app on the emulator and pick the server at `10.0.2.2:8081` from its launcher. If you'd rather start Expo for the emulator on its own, stop `pnpm dev` first (Ctrl+C in its terminal), then run `pnpm --filter @finalmeal/mobile android`. (To keep `pnpm dev` running instead, open the installed `Final Meal` development build on the emulator and pick the server at `10.0.2.2:8081` from its launcher. Never start a second Expo server beside `pnpm dev`.)
 2. If the Pixel asks for "Nearby devices" (local network access) the first time the development build runs, tap Allow. This is for development only; without it the app cannot reach your computer, and Send code waits about 15 seconds, then shows `Can’t reach the kitchen right now.`
 3. Follow steps 2 to 5 above with another address, such as `josie.test+android@example.com`.
 4. The Android emulator reaches your computer at `10.0.2.2` instead of `127.0.0.1`. The app swaps the address automatically, so nothing needs changing.
@@ -239,6 +239,37 @@ Needs a development build with the Apple and Google accounts from Part B (the pr
 5. Log out, then `Continue with Google` again: the account chooser appears again (it does not sign straight back into the previous account). Do this on Android too.
 6. On the name step after a provider sign-up, Back returns to Welcome, not the email step.
 
+### Device checklist (Phase 8a, pending an idle Mac)
+
+Not yet run on a device: Part A of Phase 8 (launch readiness) was checked by the unit, database, API, web and prebuild tests only. Use development builds on the iPhone 17 simulator and the Pixel 10 emulator (see "Development builds on the Mac"). Run `pnpm db:reset </dev/null && pnpm env:local` first, serve the Edge Functions (`pnpm exec supabase functions serve`), take a screenshot of every step, and tell Claude about anything that looks wrong.
+
+1. **The app and its maps.**
+   - iPhone: the development build starts (`expo run:ios`, then `pnpm dev`). Pixel: install the development build first with `pnpm --filter @finalmeal/mobile exec expo run:android`, then start.
+   - Run the pending Phase 3 to 7 checklists above on the development build.
+   - Discover, profile and Saved maps draw natively, with pins announced by VoiceOver (iPhone) and TalkBack (Pixel).
+   - iPhone: the map attribution button is tinted, not blue.
+   - No location prompt appears anywhere.
+2. **Signed-out links.** Signed out, open a list link (`xcrun simctl openurl booted finalmeal://l/josies-vancouver`; on the Pixel, `adb shell am start -W -a android.intent.action.VIEW -d finalmeal://l/josies-vancouver app.finalmeal`). After signing in you return to the list.
+3. **Without accounts.**
+   - Welcome shows only `Continue with email`.
+   - Settings shows `Sign-in method Email` and the Support rows (Help & feedback, Terms of Service, Privacy Policy).
+   - Tapping the version line opens About, which lists the credits (Places, Cities, Maps) and opens the two legal pages.
+4. **Offline.** Turn the network off (airplane mode, or on the Pixel `adb shell svc wifi disable`) and reopen the app: the feed, You and a list you opened before each show `You’re offline. Showing what you saw last.`
+5. **Device check on the simulator.** Do nothing: the device check records `unsupported` on the simulator, as expected (on a stack with the `real` verifier; locally the `dev` verifier answers `passed`).
+6. **Phase 2 to 7 device leftovers.** `KeyboardAvoider` on a screen with a cutout and a hidden status bar, the splash background colour, and the iOS keyboard easing.
+7. **Maestro.** Run the three flows (see "Mobile end-to-end" below) and check each passes.
+
+## Mobile end-to-end (Maestro)
+
+Three Maestro flows in `apps/mobile/.maestro/` drive the real app on a development build: `sign-up.yaml` (Welcome, email, code, name, username, city, photo and first pick skipped, then the feed), `add-dish-swap.yaml` (a dish at Marutama, then a swap when the five are full) and `share-open-web.yaml` (share `Your five`, copy the link, open it in the browser). They run on Josie's Mac only, after a clean `pnpm db:reset </dev/null && pnpm env:local`, with `pnpm dev` running (the share flow opens the web at http://localhost:3000) and the Edge Functions served.
+
+```sh
+brew install maestro                      # once (see maestro.mobile.dev for other ways)
+maestro test apps/mobile/.maestro         # the three flows, on the booted simulator or emulator
+maestro test apps/mobile/.maestro/sign-up.yaml   # one flow
+```
+
+The flows read the sign-in code from the local inbox. `node scripts/mailpit-code.mjs <email>` prints the newest code for an address (handy by hand too); the flows do the same through `apps/mobile/.maestro/subflows/mailpit-code.js`, because Maestro scripts can't run shell commands. `pnpm test` unit-tests the helper with a fake inbox, so it needs no running Mailpit.
 
 ## Everyday commands
 
@@ -287,7 +318,7 @@ The database calls `push-dispatch` (every minute) and `geocode-places` (every 5 
 ## Local tools
 
 - **Studio** (browse the database): http://127.0.0.1:54323
-- **Email inbox** (sign-in emails land here, nothing is really sent): http://127.0.0.1:54324
+- **Email inbox** (sign-in emails land here, nothing is really sent; the `supabase_inbucket_finalmeal` container): http://127.0.0.1:54324. `node scripts/mailpit-code.mjs <email>` prints the newest code for an address.
 
 ## More
 

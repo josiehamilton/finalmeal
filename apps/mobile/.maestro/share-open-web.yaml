@@ -1,0 +1,29 @@
+# Shares `Your five`, copies the link, then opens it in the phone's browser to see the list.
+# Needs the web app running (pnpm dev, web on http://localhost:3000) and a freshly reset stack.
+appId: app.finalmeal
+env:
+  EMAIL: josiehamilton@example.com
+---
+- launchApp:
+    clearState: true
+- runFlow:
+    file: subflows/sign-in.yaml
+    env:
+      EMAIL: ${EMAIL}
+- extendedWaitUntil:
+    visible: Add a dish
+    timeout: 20000
+- tapOn: You
+- tapOn: Share
+- tapOn: Final Meal
+- extendedWaitUntil:
+    visible: Copy link
+    timeout: 15000
+- tapOn: Copy link
+- assertVisible: Copied
+# Open the copied link in the browser. The link starts with the local web address.
+- openLink: http://localhost:3000/l/josies-final-meal
+- extendedWaitUntil:
+    visible: Josie’s Final Meal
+    timeout: 20000
+- assertVisible: shared a list

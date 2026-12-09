@@ -61,7 +61,18 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       # The Supabase CLI comes from the pinned root devDependency (installed above).
-      - run: pnpm db:start
+      # The registry sometimes answers "Rate exceeded", and a half-started stack then keeps port 54322
+      # busy. So a failed start is cleaned up (errors ignored), waits, and tries again, up to 3 times.
+      - name: Start the local backend (with retries)
+        run: |
+          for attempt in 1 2 3; do
+            if pnpm db:start; then exit 0; fi
+            echo "Backend start failed (attempt $attempt of 3)."
+            pnpm exec supabase stop --no-backup || true
+            sleep $((attempt * 20))
+          done
+          echo "The backend would not start after 3 attempts."
+          exit 1
       - run: pnpm db:test
       - run: pnpm env:local
       - run: pnpm test:integration
