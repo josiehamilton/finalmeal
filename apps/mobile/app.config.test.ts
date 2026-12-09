@@ -126,10 +126,24 @@ describe('app config', () => {
 });
 
 describe('sign in with Apple and Google', () => {
-  it('turns on the Sign in with Apple capability and adds its plugin', () => {
-    const c = build();
-    expect(c.ios?.usesAppleSignIn).toBe(true);
-    expect(c.plugins).toContain('expo-apple-authentication');
+  it('keeps the Sign in with Apple capability and plugin on every iPhone build', () => {
+    for (const env of [{}, { APPLE_SIGN_IN: 'on' }]) {
+      const c = build(env);
+      expect(c.ios?.usesAppleSignIn).toBe(true);
+      expect(c.plugins).toContain('expo-apple-authentication');
+    }
+  });
+
+  it('leaves the Apple button flag out until APPLE_SIGN_IN=on', () => {
+    for (const env of [
+      {},
+      { APPLE_SIGN_IN: 'off' },
+      { APPLE_SIGN_IN: '1' },
+      { APPLE_SIGN_IN: '' },
+    ]) {
+      expect(build(env).extra).not.toHaveProperty('appleSignIn');
+    }
+    expect(build({ APPLE_SIGN_IN: 'on' }).extra?.appleSignIn).toBe(true);
   });
 
   it('leaves the Google plugin and ids out until they are set', () => {
@@ -160,7 +174,10 @@ describe('sign in with Apple and Google', () => {
   });
 
   it('keeps the production App Attest entitlement alongside', () => {
-    const c = build({ APP_VARIANT: 'production', EXPO_PUBLIC_SUPABASE_URL: PROD_URL });
+    const c = build({
+      APP_VARIANT: 'production',
+      EXPO_PUBLIC_SUPABASE_URL: PROD_URL,
+    });
     expect(c.ios?.usesAppleSignIn).toBe(true);
     expect(c.ios?.entitlements).toEqual({
       'com.apple.developer.devicecheck.appattest-environment': 'production',

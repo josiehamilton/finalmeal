@@ -1,3 +1,5 @@
+import * as AppleAuthentication from 'expo-apple-authentication';
+import { Platform } from 'react-native';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { ApiError } from '@finalmeal/api';
 import {
@@ -9,6 +11,15 @@ import {
 import { routeAfterSignIn } from '../lib/route-after-sign-in';
 import { WelcomeScreen } from './WelcomeScreen';
 
+let mockExtra: Record<string, unknown> | undefined;
+jest.mock('expo-constants', () => ({
+  __esModule: true,
+  default: {
+    get expoConfig() {
+      return { extra: mockExtra };
+    },
+  },
+}));
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
 jest.mock('expo-router', () => ({
@@ -41,6 +52,7 @@ describe('WelcomeScreen', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockSession = null;
+    mockExtra = undefined;
     mockGetSession.mockResolvedValue({ data: { session: { user: { id: 'a' } } } });
     mockAppleAvailable.mockResolvedValue(false);
     mockGoogleAvailable.mockReturnValue(false);
@@ -102,6 +114,20 @@ describe('WelcomeScreen', () => {
       await render(<WelcomeScreen />);
       expect(screen.queryByRole('button', { name: 'Continue with Apple' })).toBeNull();
       expect(screen.getByRole('button', { name: 'Continue with Google' })).toBeOnTheScreen();
+    });
+
+    it('hides Apple on a build without the Apple flag, even on an iPhone whose system offers it', async () => {
+      const real = jest.requireActual<typeof import('../lib/social-sign-in')>(
+        '../lib/social-sign-in',
+      );
+      mockAppleAvailable.mockImplementation(real.isAppleSignInAvailable);
+      jest.mocked(AppleAuthentication).isAvailableAsync.mockResolvedValue(true);
+      Object.defineProperty(Platform, 'OS', { configurable: true, get: () => 'ios' });
+      mockExtra = undefined;
+      await render(<WelcomeScreen />);
+      expect(AppleAuthentication.isAvailableAsync).not.toHaveBeenCalled();
+      expect(screen.queryByRole('button', { name: 'Continue with Apple' })).toBeNull();
+      expect(screen.getByRole('button', { name: 'Continue with email' })).toBeOnTheScreen();
     });
 
     it('shows Apple alone when only Apple is available', async () => {

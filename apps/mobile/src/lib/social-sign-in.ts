@@ -24,9 +24,10 @@ function googleConfig(): GoogleConfig {
 
 const failed = () => new ApiError('Sign-in failed', 'sign_in_failed');
 
-/** True on an iPhone whose system offers Sign in with Apple. */
+/** True on an iPhone build made with `APPLE_SIGN_IN=on` (`extra.appleSignIn`) whose system offers Sign in with Apple. */
 export async function isAppleSignInAvailable(): Promise<boolean> {
   if (Platform.OS !== 'ios') return false;
+  if (Constants.expoConfig?.extra?.appleSignIn !== true) return false;
   try {
     return await AppleAuthentication.isAvailableAsync();
   } catch {

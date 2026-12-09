@@ -44,11 +44,20 @@ describe('social sign-in', () => {
   });
 
   describe('isAppleSignInAvailable', () => {
-    it('is true on iOS when the system says so', async () => {
+    it('is true on iOS when the build turns it on and the system says so', async () => {
+      mockExtra = { appleSignIn: true };
       apple.isAvailableAsync.mockResolvedValue(true);
       await expect(isAppleSignInAvailable()).resolves.toBe(true);
     });
+    it('is false without the build flag, and never asks the system', async () => {
+      apple.isAvailableAsync.mockResolvedValue(true);
+      await expect(isAppleSignInAvailable()).resolves.toBe(false);
+      mockExtra = { appleSignIn: false };
+      await expect(isAppleSignInAvailable()).resolves.toBe(false);
+      expect(apple.isAvailableAsync).not.toHaveBeenCalled();
+    });
     it('is false when the system says no, and never asks on Android', async () => {
+      mockExtra = { appleSignIn: true };
       apple.isAvailableAsync.mockResolvedValue(false);
       await expect(isAppleSignInAvailable()).resolves.toBe(false);
       setPlatform('android');
@@ -57,6 +66,7 @@ describe('social sign-in', () => {
       expect(apple.isAvailableAsync).not.toHaveBeenCalled();
     });
     it('is false when asking throws', async () => {
+      mockExtra = { appleSignIn: true };
       apple.isAvailableAsync.mockRejectedValue(new Error('no'));
       await expect(isAppleSignInAvailable()).resolves.toBe(false);
     });

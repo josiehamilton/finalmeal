@@ -50,6 +50,10 @@ export function buildConfig(env: NodeJS.ProcessEnv): ExpoConfig {
   if (appVariant !== 'development' && !isHostedUrl(env.EXPO_PUBLIC_SUPABASE_URL)) {
     throw new Error(PRODUCTION_URL_MESSAGE);
   }
+  // The Apple button stays off until Part B (the capability on the App ID and the Apple key exist):
+  // `APPLE_SIGN_IN=on` shows it. The entitlement stays on every iPhone build: expo-apple-authentication
+  // adds it by itself whatever this config says, so it cannot be gated here.
+  const appleSignIn = env.APPLE_SIGN_IN === 'on';
   const projectId = env.EAS_PROJECT_ID;
   const playCloudProjectNumber = env.PLAY_CLOUD_PROJECT_NUMBER;
   // Google sign-in stays off until its client ids are set (Part B); the iOS URL scheme is the
@@ -177,6 +181,7 @@ export function buildConfig(env: NodeJS.ProcessEnv): ExpoConfig {
     extra: {
       ...(projectId ? { eas: { projectId } } : {}),
       appVariant,
+      ...(appleSignIn ? { appleSignIn: true } : {}),
       ...(Object.keys(google).length > 0 ? { google } : {}),
       // Google Play Integrity needs the Google Cloud project number; unset means no real Android check.
       ...(playCloudProjectNumber ? { playCloudProjectNumber } : {}),
