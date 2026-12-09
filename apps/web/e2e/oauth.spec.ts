@@ -1,3 +1,4 @@
+import { getMySaves } from '../../../packages/api/src/index';
 import { expect, test } from '@playwright/test';
 import { OAUTH_URL } from '../playwright.config';
 import { freshEmail, freshPerson, signIn, storedSession } from './support/accounts';
@@ -228,6 +229,35 @@ test.describe('with the providers switched on', () => {
     await page.goto(`/join?next=%2Fl%2Fjosies-vancouver&do=follow.${JOSIE}`);
     await expect(page.getByRole('heading', { name: 'Finish following?' })).toBeVisible();
     expect(await followRows(person)).toEqual([]);
+    // The marker was spent by the check, not left for a later visit.
+    expect(await page.evaluate(() => sessionStorage.getItem('fm.join.started'))).toBeNull();
+  });
+
+  test('a direct /join save link with a session asks first and saves nothing until Save is tapped', async ({
+    page,
+  }) => {
+    // The real save action for Pork Gyro comes from the list's own sign-up sheet.
+    await page.goto('/l/josies-vancouver');
+    await page.getByRole('button', { name: 'Save Pork Gyro' }).click();
+    const href = await page
+      .getByRole('dialog')
+      .getByRole('link', { name: 'Continue with email' })
+      .getAttribute('href');
+    const action = new URL(href!, 'http://localhost').searchParams.get('do')!;
+    expect(action).toMatch(/^save\./);
+
+    const person = await freshPerson();
+    await signedInBrowser(page, person);
+    await page.goto(`/join?next=%2Fl%2Fjosies-vancouver&do=${action}`);
+    await expect(page.getByRole('heading', { name: 'Finish saving this dish?' })).toBeVisible();
+    // Nothing has happened yet, and it stays that way.
+    await page.waitForTimeout(800);
+    expect(await getMySaves(person.client)).toEqual([]);
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page).toHaveURL(/\/l\/josies-vancouver/);
+    await expect(page.getByText('Saved to your list.')).toBeVisible();
+    const saves = await getMySaves(person.client);
+    expect(saves.map((x) => x.dish.name)).toEqual(['Pork Gyro']);
   });
 
   test('the list button path (Follow, then Log in) finishes the follow at once', async ({

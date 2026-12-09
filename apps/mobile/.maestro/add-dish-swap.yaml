@@ -25,8 +25,13 @@ env:
 - inputText: Ramen Special
 - tapOn: Add to Final Meal
 # A dish row reads as one merged label, `<slot>. <dish>, <place> · <city>`, so match the whole of it.
+# Your own Final Meal shows on the You tab, not the Feed. The segment reads `Final Meal <count>`.
+# Only a Final Meal row starts with its slot number (`2. Dish, ...`); an Honorable Mentions row
+# reads `Dish, Honorable, Place`, so the slot prefix keeps the two apart.
+- tapOn: You
+- tapOn: 'Final Meal \d+'
 - extendedWaitUntil:
-    visible: '.*Ramen Special, .*'
+    visible: '[1-5]\. Ramen Special, .*'
     timeout: 15000
 # The sixth: the five are full, so it asks which one to replace.
 - tapOn: Add a dish
@@ -44,8 +49,11 @@ env:
 - tapOn:
     text: '.*Ramen Special, .*'
 - tapOn: Replace Ramen Special
+# After the swap, look at the Final Meal segment of You again.
+- tapOn: You
+- tapOn: 'Final Meal \d+'
 - extendedWaitUntil:
-    visible: '.*Chashu Bowl, .*'
+    visible: '[1-5]\. Chashu Bowl, .*'
     timeout: 15000
 # The replaced dish's row is gone (its label no longer appears), so a swap that did not happen fails here.
-- assertNotVisible: '.*Ramen Special, .*'
+- assertNotVisible: '[1-5]\. Ramen Special, .*'

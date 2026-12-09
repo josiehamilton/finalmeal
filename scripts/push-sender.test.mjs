@@ -202,6 +202,27 @@ describe('the expo sender', () => {
     }
   });
 
+  for (const status of [401, 403]) {
+    test(`a ${status} (a bad access token) makes one request and marks the whole chunk permanent`, async () => {
+      const { expoSender } = await load();
+      const error = mock.method(console, 'error', () => {});
+      try {
+        let calls = 0;
+        const results = await expoSender({
+          fetch: async () => {
+            calls += 1;
+            return reply({ errors: [{ code: 'UNAUTHORIZED' }] }, status);
+          },
+        }).send(many(3));
+        assert.equal(calls, 1);
+        assert.deepEqual(results, many(3).map(() => ({ ok: false, transient: false, tokenGone: false })));
+        assert.match(String(error.mock.calls[0].arguments[0]), new RegExp(String(status)));
+      } finally {
+        error.mock.restore();
+      }
+    });
+  }
+
   test('a single message refused with a 4xx is permanent and is not retried', async () => {
     const { expoSender } = await load();
     const error = mock.method(console, 'error', () => {});

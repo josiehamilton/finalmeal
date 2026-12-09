@@ -17,7 +17,7 @@ import {
   throwIfError,
 } from '@finalmeal/api';
 import type { FinalMealClient, MyProfile } from '@finalmeal/api';
-import { attestOncePerLaunch } from '../lib/attestation';
+import { attestOncePerLaunch, forgetAttestation } from '../lib/attestation';
 import { setCrashUser } from '../lib/crash-reports';
 import { clearCached, readCached, saveCached } from '../lib/offline-store';
 import { registerForPushIfAvailable } from '../lib/push';
@@ -170,6 +170,8 @@ export function SessionProvider({ client, children }: SessionProviderProps) {
         if (verdict === 'gone') {
           try {
             await signOut(active, 'local');
+            // Drop the on-phone device-check mark of the account that no longer exists.
+            void forgetAttestation(userId);
             return;
           } catch (e) {
             // Could not sign out; fall through so the person sees the profile error, not a blank.

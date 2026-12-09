@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import { Pressable, Text } from 'react-native';
 import { getMyProfile } from '@finalmeal/api';
 import type { FinalMealClient, MyProfile } from '@finalmeal/api';
-import { attestOncePerLaunch } from '../lib/attestation';
+import { attestOncePerLaunch, forgetAttestation } from '../lib/attestation';
 import { setCrashUser } from '../lib/crash-reports';
 import { registerForPushIfAvailable } from '../lib/push';
 import { readCached, saveCached } from '../lib/offline-cache';
@@ -22,7 +22,8 @@ jest.mock('../lib/push', () => ({ registerForPushIfAvailable: jest.fn() }));
 const mockRegisterPush = jest.mocked(registerForPushIfAvailable);
 jest.mock('../lib/crash-reports', () => ({ setCrashUser: jest.fn() }));
 const mockSetCrashUser = jest.mocked(setCrashUser);
-jest.mock('../lib/attestation', () => ({ attestOncePerLaunch: jest.fn() }));
+jest.mock('../lib/attestation', () => ({ attestOncePerLaunch: jest.fn(), forgetAttestation: jest.fn() }));
+const mockForget = jest.mocked(forgetAttestation);
 const mockAttest = jest.mocked(attestOncePerLaunch);
 
 const PROFILE: MyProfile = {
@@ -431,6 +432,7 @@ describe('SessionProvider', () => {
       expect(getUser).toHaveBeenCalledTimes(1);
       expect(state()).toEqual({ session: false, profile: null, loading: false, error: null });
       expect(mockGetMyProfile).not.toHaveBeenCalled();
+      expect(mockForget).toHaveBeenCalledWith('u1');
     });
 
     it('keeps the session and shows the friendly error when the server cannot be reached', async () => {
