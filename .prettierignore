@@ -1,0 +1,17 @@
+# Build output and dependencies
+node_modules
+.next
+.expo
+.turbo
+dist
+build
+coverage
+test-results
+playwright-report
+# Lockfile and generated files
+pnpm-lock.yaml
+**/database.types.ts
+next-env.d.ts
+# Data and design snapshots
+supabase/seed
+design/canvas
