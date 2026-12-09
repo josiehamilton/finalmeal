@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { afterCallback, authProviders, oauthRedirectTo } from './oauth';
+import { afterCallback, authProviders, oauthRedirectTo, providerName } from './oauth';
 
 const DISH = '0b6f1a52-3c1e-4d2a-9a43-1d6f0c9a7e11';
 const PICK = '5c1d3e7a-8b2f-4c60-b1d4-2e9a7f3c6b05';
@@ -54,4 +54,27 @@ describe('afterCallback', () => {
       expect(afterCallback(true, next, null)).toBe('/join?next=%2F&do=join');
     },
   );
+});
+
+describe('providerName', () => {
+  it.each([
+    [{ full_name: 'Jo Tester' }, { first: 'Jo', last: 'Tester' }],
+    [{ name: 'Jo Van Der Tester' }, { first: 'Jo', last: 'Van Der Tester' }],
+    [{ full_name: '  Jo  ' }, { first: 'Jo', last: '' }],
+    [
+      { full_name: '', name: 'Priya Shah' },
+      { first: 'Priya', last: 'Shah' },
+    ],
+    [{ full_name: 42 }, null],
+    [{}, null],
+    [undefined, null],
+  ])('%j gives %j', (meta, expected) => {
+    expect(providerName(meta)).toEqual(expected);
+  });
+
+  it('keeps each part within the field limit', () => {
+    const name = providerName({ full_name: `${'a'.repeat(70)} ${'b'.repeat(70)}` });
+    expect(name?.first).toHaveLength(60);
+    expect(name?.last).toHaveLength(60);
+  });
 });

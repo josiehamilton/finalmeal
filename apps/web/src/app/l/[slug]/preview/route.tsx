@@ -47,7 +47,9 @@ function BrandCard() {
       }}
     >
       <Skull height={150} />
-      <div style={{ display: 'flex', fontFamily: 'Instrument Serif', fontSize: 104, lineHeight: 1 }}>
+      <div
+        style={{ display: 'flex', fontFamily: 'Instrument Serif', fontSize: 104, lineHeight: 1 }}
+      >
         {WORDMARK_TEXT}
       </div>
       <div
@@ -84,10 +86,20 @@ function ListCard({ content }: { content: OgContent }) {
         color: colors.bone,
       }}
     >
-      <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', flex: 1, minWidth: 0 }}>
+      <div
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'space-between',
+          flex: 1,
+          minWidth: 0,
+        }}
+      >
         <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
           <Skull height={34} />
-          <div style={{ display: 'flex', fontFamily: 'Instrument Serif', fontSize: 38, lineHeight: 1 }}>
+          <div
+            style={{ display: 'flex', fontFamily: 'Instrument Serif', fontSize: 38, lineHeight: 1 }}
+          >
             {WORDMARK_TEXT}
           </div>
         </div>
@@ -121,7 +133,9 @@ function ListCard({ content }: { content: OgContent }) {
           >
             {content.title}
           </div>
-          <div style={{ display: 'flex', fontFamily: 'Manrope', fontSize: 28, color: colors.smoke }}>
+          <div
+            style={{ display: 'flex', fontFamily: 'Manrope', fontSize: 28, color: colors.smoke }}
+          >
             {content.meta}
           </div>
         </div>
@@ -145,7 +159,8 @@ function ListCard({ content }: { content: OgContent }) {
               alignItems: 'baseline',
               gap: 18,
               padding: '14px 0',
-              borderBottom: i < content.rows.length - 1 ? `1px solid ${colors.line}` : '1px solid transparent',
+              borderBottom:
+                i < content.rows.length - 1 ? `1px solid ${colors.line}` : '1px solid transparent',
             }}
           >
             <div
@@ -211,7 +226,11 @@ export async function GET(_request: Request, { params }: { params: Promise<{ slu
   const element =
     result.status === 'ok' ? (
       <ListCard
-        content={ogContent(result.list, result.picks, linkOrigin(process.env.NEXT_PUBLIC_LINK_ORIGIN))}
+        content={ogContent(
+          result.list,
+          result.picks,
+          linkOrigin(process.env.NEXT_PUBLIC_LINK_ORIGIN),
+        )}
       />
     ) : (
       <BrandCard />

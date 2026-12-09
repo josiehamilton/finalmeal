@@ -65,7 +65,7 @@ Each item names the phase that closes it.
 - `picks_select_visible` calls `private.can_see` per row, so a whole-table anon count (`getFoundationStats`) checks every pick; revisit before any public screen counts all picks at scale.
 - Set `NEXT_PUBLIC_LINK_ORIGIN=https://finalmeal.app` on Vercel and the app's build (the code default is already finalmeal.app).
 - `Open in app` on the web opens the sign-up sheet; once the app is in the stores it should try the app first.
-- Show Apple / Google sign-in and the App Store / Google Play buttons in the web sign-up sheet.
+- Web Apple / Google sign-in is built and off by default (`NEXT_PUBLIC_AUTH_PROVIDERS`); what remains is the Part B setup (provider accounts, Supabase provider settings and redirect list, then the variable on Vercel). The App Store / Google Play buttons are still not in the web sign-up sheet.
 - Cache the preview image at the CDN if crawlers load it heavily.
 - Verify OG font files are traced into the deployed bundle (output file tracing): `apps/web/src/lib/og-fonts.ts` resolves the `@expo-google-fonts/*` TTFs at run time. If a deploy misses them, the preview image falls back to the default font instead of failing, but it would no longer match the brand.
 - Universal Links and App Links: set `ios.bundleIdentifier`, `ios.associatedDomains: ['applinks:<domain>']`, `android.package` and an `intentFilters` entry with `autoVerify` for `https://<domain>/l/*` in `app.config.ts`; put the real Team ID, bundle ID, package name and signing SHA-256 in the web's `.well-known` files; test on development builds.

@@ -73,6 +73,12 @@
   color: var(--fm-smoke);
 }
 
+.buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
 .apple,
 .google {
   display: flex;

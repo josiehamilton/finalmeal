@@ -26,3 +26,12 @@ export function afterCallback(ok: boolean, next: string | null, action: string |
   }
   return `${target}?auth_error=1`;
 }
+
+/** The first and last name an Apple or Google sign-in shared (in the user's metadata), or null when it shared none. */
+export function providerName(meta: unknown): { first: string; last: string } | null {
+  const m = (meta ?? {}) as { full_name?: unknown; name?: unknown };
+  const full = [m.full_name, m.name].find((v) => typeof v === 'string' && v.trim() !== '');
+  if (typeof full !== 'string') return null;
+  const [first = '', ...rest] = full.trim().split(/\s+/);
+  return { first: first.slice(0, 60), last: rest.join(' ').slice(0, 60) };
+}

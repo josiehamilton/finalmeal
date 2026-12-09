@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { Suspense } from 'react';
 import { CallbackFlow } from './CallbackFlow';
 
 export const metadata: Metadata = {
@@ -6,17 +7,11 @@ export const metadata: Metadata = {
   robots: { index: false },
 };
 
-const first = (value: string | string[] | undefined): string | null =>
-  (Array.isArray(value) ? value[0] : value) ?? null;
-
-export default async function CallbackPage({ searchParams }: PageProps<'/auth/callback'>) {
-  const query = await searchParams;
+// Static on purpose: the query (with its one-time code) is read in the browser only.
+export default function CallbackPage() {
   return (
-    <CallbackFlow
-      code={first(query.code)}
-      providerError={first(query.error)}
-      next={first(query.next)}
-      action={first(query.do)}
-    />
+    <Suspense>
+      <CallbackFlow />
+    </Suspense>
   );
 }

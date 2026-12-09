@@ -15,6 +15,7 @@ import {
 import { USERNAME_PATTERN, normalizeEmail, suggestUsername } from '@finalmeal/core';
 import { ArrowLeftIcon, CheckIcon } from '@/components/list/icons';
 import { browserClient } from '@/lib/browser-client';
+import { providerName } from '@/lib/oauth';
 import { parseAction, runPendingAction, safeNext } from '@/lib/pending-action';
 import styles from './JoinFlow.module.css';
 
@@ -67,10 +68,12 @@ export function JoinFlow({ next, action }: JoinFlowProps) {
 
   // Back from Apple or Google (or any earlier sign-in in this browser): skip the email and code.
   // A profile means finish at once; none means the name step, filled in from the provider when it shared one.
-  const resumed = useRef(false);
+  const resumeStarted = useRef(false);
+  // True once the person arrived already signed in: the code step was skipped, so Back leaves.
+  const [resumed, setResumed] = useState(false);
   useEffect(() => {
-    if (resumed.current) return;
-    resumed.current = true;
+    if (resumeStarted.current) return;
+    resumeStarted.current = true;
     void (async () => {
       try {
         const { data } = await browserClient().auth.getSession();
@@ -81,14 +84,13 @@ export function JoinFlow({ next, action }: JoinFlowProps) {
           await finish();
           return;
         }
-        const meta = user.user_metadata as { full_name?: unknown; name?: unknown };
-        const full = [meta.full_name, meta.name].find((v) => typeof v === 'string' && v.trim());
-        if (typeof full === 'string') {
-          const [first = '', ...rest] = full.trim().split(/\s+/);
-          setFirstName(first.slice(0, 40));
-          setLastName(rest.join(' ').slice(0, 40));
+        const name = providerName(user.user_metadata);
+        if (name) {
+          setFirstName(name.first);
+          setLastName(name.last);
         }
         setVerified(true);
+        setResumed(true);
         go(3);
         setBusy(false);
       } catch {
@@ -152,7 +154,7 @@ export function JoinFlow({ next, action }: JoinFlowProps) {
   }
 
   function back() {
-    if (step === 1) router.push(target);
+    if (step === 1 || (resumed && step === 3)) router.push(target);
     else go(step - 1);
   }
 

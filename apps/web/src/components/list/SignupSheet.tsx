@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { friendlyMessage, signInWithProvider } from '@finalmeal/api';
 import { colors } from '@finalmeal/ui-tokens';
@@ -43,6 +43,15 @@ export function SignupSheet({ first, slug, action, error = null, onClose }: Sign
         ? 'Log in to report this list.'
         : `Save ${first}’s picks to your own list.`;
   const join = `/join?next=/l/${slug}&do=${encodeAction(action)}`;
+
+  // Back from the provider can restore this page from the back/forward cache with the button still busy.
+  useEffect(() => {
+    const reset = (event: PageTransitionEvent) => {
+      if (event.persisted) setStarting(false);
+    };
+    window.addEventListener('pageshow', reset);
+    return () => window.removeEventListener('pageshow', reset);
+  }, []);
 
   async function continueWith(provider: AuthProvider) {
     if (starting) return;
@@ -98,21 +107,23 @@ export function SignupSheet({ first, slug, action, error = null, onClose }: Sign
             {problem}
           </p>
         ) : null}
-        {PROVIDERS.map((provider) => (
-          <button
-            key={provider}
-            type="button"
-            className={provider === 'apple' ? styles.apple : styles.google}
-            disabled={starting}
-            onClick={() => void continueWith(provider)}
-          >
-            {LABEL[provider]}
-          </button>
-        ))}
-        <a className={styles.email} href={join}>
-          <MailIcon size={18} />
-          Continue with email
-        </a>
+        <div className={styles.buttons}>
+          {PROVIDERS.map((provider) => (
+            <button
+              key={provider}
+              type="button"
+              className={provider === 'apple' ? styles.apple : styles.google}
+              disabled={starting}
+              onClick={() => void continueWith(provider)}
+            >
+              {LABEL[provider]}
+            </button>
+          ))}
+          <a className={styles.email} href={join}>
+            <MailIcon size={18} />
+            Continue with email
+          </a>
+        </div>
         <p className={styles.login}>
           Have an account? <a href={join}>Log in</a>
         </p>

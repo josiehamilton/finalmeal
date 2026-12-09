@@ -23,7 +23,7 @@ Final Meal keeps all of its data (people, dishes, places, picks, lists) in a Sup
 | `apps/mobile/.env.local` | `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_KEY` |
 | `packages/api/.env.test.local` | `SUPABASE_URL`, `SUPABASE_KEY` (read by the `@finalmeal/api` integration tests) |
 
-`NEXT_PUBLIC_*` values are baked in at `next build`, so each environment's web build must be run with that environment's values.
+`NEXT_PUBLIC_*` values are baked in at `next build`, so each environment's web build must be run with that environment's values. That includes `NEXT_PUBLIC_AUTH_PROVIDERS` (`apple`, `google` or `apple,google`; unset shows email only), which is also baked in at build.
 
 Apps must only ever be given the publishable key. The service-role key is never written to a file.
 
@@ -67,7 +67,8 @@ Do these before the first `pnpm exec supabase db push` and `pnpm exec supabase c
   - SMTP (`[auth.email.smtp]`) with a real sender (From address and name), since the built-in cloud mailer is heavily limited and the sign-in code emails depend on it
   - the sign-in code email: confirm `otp_length = 6`, `otp_expiry = 600`, `max_frequency = "30s"` and the two templates (`supabase/templates/`) carry over with `config push`, then send a real code to a real inbox
 - [ ] **Database locale must match local.** `normalize_dish_name` and `tag_slug` use the `[:space:]`, `[:punct:]`, `[:cntrl:]` and `[:alnum:]` character classes, whose meaning depends on the locale. Local uses ICU `en_US.UTF-8`; confirm the production database reports the same (`select datcollate, datctype, datlocprovider from pg_database where datname = 'postgres'`) before the first `db push` (the tag migration writes slugs) and before any dish data is written.
-- [ ] **`NEXT_PUBLIC_*` values are baked in at `next build`.** Build the production web app with production values; a build made with local values will point at the local database.
+- [ ] **`NEXT_PUBLIC_*` values are baked in at `next build`.** Build the production web app with production values; a build made with local values will point at the local database. Set `NEXT_PUBLIC_AUTH_PROVIDERS` only once that provider is enabled in the Supabase project (Phase 8 Part B).
+- [ ] **Web Apple and Google sign-in (Part B).** The web sends `redirect_to=<origin>/auth/callback?next=/l/<slug>&do=<action>`, so the query string is part of it. Rely on `site_url = https://finalmeal.app` (a redirect on the same host is accepted) or list `https://finalmeal.app/auth/callback**` in `additional_redirect_urls`; the bare `/auth/callback` path would not match. To try a provider locally, `additional_redirect_urls` needs `http://localhost:3000/**` (local `site_url` is `127.0.0.1`); this is a note only, `config.toml` is unchanged. The browser client uses `flowType: 'pkce'`, which also applies to the email code flow (it stores a code-verifier key in `localStorage`); email sign-in behaves as before.
 - [ ] **Geocoding stays off until Josie chooses a provider.** `geocode-places` geocodes nothing in production unless the `GEOCODER` secret is set (unset means `none` on a hosted project; the mock geocoder refuses to run there). Set `GEOCODER` (and `GEOAPIFY_API_KEY`, if the provider is Geoapify) only once Josie has chosen one; until then custom spots keep their city's point and the map shows no pin for them.
 - [ ] **The seed never runs in production.** `seed.sql` is sample data for local development only; `db push` does not run it, and it must never be run by hand against the cloud project.
 
