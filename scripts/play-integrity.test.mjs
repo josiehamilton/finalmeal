@@ -172,7 +172,10 @@ describe('playIntegrityVerifier', () => {
 
   test('a 401, 403 or 404 from Google (our setup is wrong) throws instead of failing the person', async () => {
     for (const decodeStatus of [401, 403, 404]) {
-      await assert.rejects(run(make(fakeGoogle({ decodeStatus }))), String(decodeStatus));
+      await assert.rejects(
+        run(make(fakeGoogle({ decodeStatus }))),
+        new RegExp(`Play Integrity answered ${decodeStatus}`),
+      );
     }
   });
 
@@ -182,7 +185,7 @@ describe('playIntegrityVerifier', () => {
       const v = make(google);
       await run(v);
       google.state.decodeStatus = bad;
-      await assert.rejects(run(v));
+      await assert.rejects(run(v), new RegExp(`Play Integrity answered ${bad}`));
       google.state.decodeStatus = 200;
       assert.equal((await run(v)).result, 'passed');
       const tokenCalls = google.calls.filter(
@@ -193,15 +196,24 @@ describe('playIntegrityVerifier', () => {
   });
 
   test('a Google 503, 429 or network error throws', async () => {
-    await assert.rejects(run(make(fakeGoogle({ decodeStatus: 503 }))));
-    await assert.rejects(run(make(fakeGoogle({ decodeStatus: 429 }))));
-    await assert.rejects(run(make(fakeGoogle({ tokenStatus: 503 }))));
+    await assert.rejects(
+      run(make(fakeGoogle({ decodeStatus: 503 }))),
+      /Play Integrity answered 503/,
+    );
+    await assert.rejects(
+      run(make(fakeGoogle({ decodeStatus: 429 }))),
+      /Play Integrity answered 429/,
+    );
+    await assert.rejects(
+      run(make(fakeGoogle({ tokenStatus: 503 }))),
+      /Google token endpoint answered 503/,
+    );
     const broken = make({
       fetchImpl: async () => {
         throw new TypeError('fetch failed');
       },
     });
-    await assert.rejects(run(broken));
+    await assert.rejects(run(broken), /fetch failed/);
   });
 
   test('a second call within the hour reuses the access token', async () => {
