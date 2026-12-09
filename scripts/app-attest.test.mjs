@@ -245,6 +245,23 @@ describe('appAttestVerifier', () => {
     assert.equal(out.result, 'passed');
   });
 
+  test("Apple's real shape: a P-384 intermediate signing a SHA-256 P-256 leaf passes", async () => {
+    // Apple's leaf is a P-256 key signed with ecdsa-with-SHA256 by a P-384 intermediate that is itself
+    // signed with SHA-384 by the P-384 root.
+    const root384 = await makeCa('Root 384', null, { curve: 'P-384', hash: 'SHA-384' });
+    const inter384 = await makeCa('Inter 384', root384, { curve: 'P-384', hash: 'SHA-384' });
+    const att = await makeAttestation({ inter: inter384, leafHash: 'SHA-256' });
+    const out = await run(verifier({ rootPem: root384.cert.toString('pem') }), att);
+    assert.equal(out.result, 'passed');
+    // And a leaf signed by some other P-384 key still fails.
+    const rogue = await makeCa('Rogue 384', null, { curve: 'P-384', hash: 'SHA-384' });
+    const bad = await makeAttestation({ inter: inter384, signWith: rogue, leafHash: 'SHA-256' });
+    assert.equal(
+      (await run(verifier({ rootPem: root384.cert.toString('pem') }), bad)).result,
+      'failed',
+    );
+  });
+
   test('malformed input fails and never throws', async () => {
     const v = verifier();
     for (const token of [
