@@ -275,3 +275,32 @@
   font-weight: 600;
   color: var(--fm-danger);
 }
+
+.confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px;
+  background: var(--fm-ash);
+  border: 1px solid var(--fm-line-strong);
+  border-radius: var(--fm-radius-sheet);
+}
+
+.confirmButtons {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.notNow {
+  height: 54px;
+  border: 1px solid var(--fm-line-strong);
+  border-radius: var(--fm-radius-input);
+  background: transparent;
+  color: var(--fm-bone);
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}

@@ -5,7 +5,7 @@ import { useEffect, useRef } from 'react';
 import { exchangeAuthCode } from '@finalmeal/api';
 import { browserClient } from '@/lib/browser-client';
 import { afterCallback } from '@/lib/oauth';
-import { safeNext } from '@/lib/pending-action';
+import { markStarted, parseAction, safeNext } from '@/lib/pending-action';
 
 /**
  * The return from Apple or Google. The PKCE code verifier is in this browser, so the exchange
@@ -13,7 +13,8 @@ import { safeNext } from '@/lib/pending-action';
  */
 export function CallbackFlow() {
   const router = useRouter();
-  // Read in the browser (not by the server) so the one-time code never reaches the server's request.
+  // Read in the browser: the server never reads or renders the code, and it is useless without this
+  // browser's PKCE verifier. (The GET itself does carry it to the host and CDN logs.)
   const query = useSearchParams();
   const code = query.get('code');
   const providerError = query.get('error');
@@ -35,7 +36,11 @@ export function CallbackFlow() {
       return;
     }
     exchangeAuthCode(browserClient(), code).then(
-      () => router.replace(afterCallback(true, next, action)),
+      () => {
+        // The person chose this provider from the list's own sheet, so /join may finish the action at once.
+        markStarted(parseAction(action), next);
+        router.replace(afterCallback(true, next, action));
+      },
       () => router.replace(afterCallback(false, next, action)),
     );
   }, [code, providerError, next, action, router]);

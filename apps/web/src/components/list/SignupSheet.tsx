@@ -8,7 +8,7 @@ import { SkullMark } from '@/components/SkullMark';
 import { browserClient } from '@/lib/browser-client';
 import { authProviders, oauthRedirectTo } from '@/lib/oauth';
 import type { AuthProvider } from '@/lib/oauth';
-import { encodeAction } from '@/lib/pending-action';
+import { encodeAction, markStarted } from '@/lib/pending-action';
 import type { PendingAction } from '@/lib/pending-action';
 import { CloseIcon, MailIcon } from './icons';
 import { useDialog } from './useDialog';
@@ -43,6 +43,8 @@ export function SignupSheet({ first, slug, action, error = null, onClose }: Sign
         ? 'Log in to report this list.'
         : `Save ${first}’s picks to your own list.`;
   const join = `/join?next=/l/${slug}&do=${encodeAction(action)}`;
+  // Tapping through to /join is the person starting this action: /join may finish it without asking again.
+  const startJoin = () => markStarted(action, `/l/${slug}`);
 
   // Back from the provider can restore this page from the back/forward cache with the button still busy.
   useEffect(() => {
@@ -119,13 +121,16 @@ export function SignupSheet({ first, slug, action, error = null, onClose }: Sign
               {LABEL[provider]}
             </button>
           ))}
-          <a className={styles.email} href={join}>
+          <a className={styles.email} href={join} onClick={startJoin}>
             <MailIcon size={18} />
             Continue with email
           </a>
         </div>
         <p className={styles.login}>
-          Have an account? <a href={join}>Log in</a>
+          Have an account?{' '}
+          <a href={join} onClick={startJoin}>
+            Log in
+          </a>
         </p>
       </div>
     </div>,

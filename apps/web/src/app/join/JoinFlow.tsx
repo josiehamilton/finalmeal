@@ -16,7 +16,7 @@ import { USERNAME_PATTERN, normalizeEmail, suggestUsername } from '@finalmeal/co
 import { ArrowLeftIcon, CheckIcon } from '@/components/list/icons';
 import { browserClient } from '@/lib/browser-client';
 import { providerName } from '@/lib/oauth';
-import { parseAction, runPendingAction, safeNext } from '@/lib/pending-action';
+import { consumeStarted, parseAction, runPendingAction, safeNext } from '@/lib/pending-action';
 import styles from './JoinFlow.module.css';
 
 const STEPS = 4;
@@ -63,6 +63,10 @@ export function JoinFlow({ next, action }: JoinFlowProps) {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const [verified, setVerified] = useState(false);
+  // True once the person has shown they started this action: the list page's own button, the provider
+  // they chose, or typing their email here. A bare link with a stored session asks first.
+  const started = useRef(false);
+  const [confirming, setConfirming] = useState(false);
   const emailInput = useRef<HTMLInputElement>(null);
   const digitRefs = useRef<Array<HTMLInputElement | null>>([]);
 
@@ -78,7 +82,10 @@ export function JoinFlow({ next, action }: JoinFlowProps) {
       try {
         const { data } = await browserClient().auth.getSession();
         const user = data.session?.user;
+        // Read (and spent) before anything else, so a marker never outlives this visit.
+        const marked = consumeStarted(pending, next);
         if (!user) return;
+        started.current = marked;
         setBusy(true);
         if (await getMyProfile(browserClient())) {
           await finish();
@@ -159,6 +166,12 @@ export function JoinFlow({ next, action }: JoinFlowProps) {
   }
 
   async function finish() {
+    // Something to do on the visitor's behalf, and nothing shows they asked for it: ask first.
+    if ((pending.kind === 'save' || pending.kind === 'follow') && !started.current) {
+      setConfirming(true);
+      setBusy(false);
+      return;
+    }
     let result: Awaited<ReturnType<typeof runPendingAction>> = 'none';
     try {
       result = await runPendingAction(browserClient(), pending);
@@ -181,6 +194,7 @@ export function JoinFlow({ next, action }: JoinFlowProps) {
     setError(null);
     try {
       await sendEmailCode(browserClient(), typed);
+      started.current = true;
       setEmail(normalizeEmail(typed));
       setVerified(false);
       setDigits(Array(CODE_LENGTH).fill(''));
@@ -190,6 +204,14 @@ export function JoinFlow({ next, action }: JoinFlowProps) {
       setError(friendlyMessage(e));
     }
     setBusy(false);
+  }
+
+  async function confirmAction() {
+    if (busy) return;
+    started.current = true;
+    setConfirming(false);
+    setBusy(true);
+    await finish();
   }
 
   async function resend() {
@@ -287,6 +309,50 @@ export function JoinFlow({ next, action }: JoinFlowProps) {
     const last = Math.min(index + entered.length, CODE_LENGTH - 1);
     digitRefs.current[last]?.focus();
     if (next.every((v) => v !== '')) void verify(next.join(''));
+  }
+
+  if (confirming) {
+    const following = pending.kind === 'follow';
+    return (
+      <main className={styles.screen}>
+        <div className={styles.form}>
+          <div className={styles.body}>
+            <div
+              className={styles.confirm}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="join-confirm-title"
+            >
+              <h1 id="join-confirm-title" className={styles.title}>
+                {following ? 'Finish following?' : 'Finish saving this dish?'}
+              </h1>
+              <p className={styles.sub}>
+                {following
+                  ? 'A link asked to follow this person for you. Tap Follow to confirm.'
+                  : 'A link asked to save this dish to your list. Tap Save to confirm.'}
+              </p>
+              <div className={styles.confirmButtons}>
+                <button
+                  type="button"
+                  className={styles.cta}
+                  disabled={busy || !hydrated}
+                  onClick={() => void confirmAction()}
+                >
+                  {following ? 'Follow' : 'Save'}
+                </button>
+                <button
+                  type="button"
+                  className={styles.notNow}
+                  onClick={() => router.replace(target)}
+                >
+                  Not now
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+    );
   }
 
   if (done) {

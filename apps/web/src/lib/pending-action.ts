@@ -55,3 +55,34 @@ export async function runPendingAction(
   // `report` has nothing to run: the list page opens its dialog on return.
   return 'none';
 }
+
+const MARKER_KEY = 'fm.join.started';
+
+/** The same-tab marker's value: one action on one list. */
+function markerValue(a: PendingAction, next: string | null): string {
+  return `${encodeAction(a)}|${safeNext(next)}`;
+}
+
+/**
+ * Remembers, in this tab only, that the person themselves started this action (tapped Save or Follow,
+ * or came back from the provider they chose). `/join` runs a stored-session save or follow at once only
+ * when it finds this; a bare link never does.
+ */
+export function markStarted(a: PendingAction, next: string | null): void {
+  try {
+    window.sessionStorage.setItem(MARKER_KEY, markerValue(a, next));
+  } catch {
+    // Storage blocked: /join then asks for a tap, which is safe.
+  }
+}
+
+/** True when the marker names exactly this action and list. The marker is deleted either way: it works once. */
+export function consumeStarted(a: PendingAction, next: string | null): boolean {
+  try {
+    const stored = window.sessionStorage.getItem(MARKER_KEY);
+    window.sessionStorage.removeItem(MARKER_KEY);
+    return stored !== null && stored === markerValue(a, next);
+  } catch {
+    return false;
+  }
+}

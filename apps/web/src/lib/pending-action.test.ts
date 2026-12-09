@@ -1,6 +1,13 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FinalMealClient } from '@finalmeal/api';
-import { encodeAction, parseAction, runPendingAction, safeNext } from './pending-action';
+import {
+  consumeStarted,
+  encodeAction,
+  markStarted,
+  parseAction,
+  runPendingAction,
+  safeNext,
+} from './pending-action';
 
 const DISH = '0b6f1a52-3c1e-4d2a-9a43-1d6f0c9a7e11';
 const PICK = '5c1d3e7a-8b2f-4c60-b1d4-2e9a7f3c6b05';
@@ -87,5 +94,41 @@ describe('runPendingAction', () => {
     const { client, rpc } = clientWith(null);
     expect(await runPendingAction(client, { kind: 'join' })).toBe('none');
     expect(rpc).not.toHaveBeenCalled();
+  });
+});
+
+describe('the same-tab started marker', () => {
+  const store = new Map<string, string>();
+  beforeEach(() => {
+    store.clear();
+    vi.stubGlobal('window', {
+      sessionStorage: {
+        getItem: (k: string) => store.get(k) ?? null,
+        setItem: (k: string, v: string) => void store.set(k, v),
+        removeItem: (k: string) => void store.delete(k),
+      },
+    });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  const follow = { kind: 'follow', userId: '11111111-1111-4111-8111-111111111111' } as const;
+  const other = { kind: 'follow', userId: '22222222-2222-4222-8222-222222222222' } as const;
+
+  it('matches the action and list it was set for, once', () => {
+    markStarted(follow, '/l/a-list');
+    expect(consumeStarted(follow, '/l/a-list')).toBe(true);
+    expect(consumeStarted(follow, '/l/a-list')).toBe(false);
+  });
+
+  it('does not match a different action or list, and is spent anyway', () => {
+    markStarted(follow, '/l/a-list');
+    expect(consumeStarted(other, '/l/a-list')).toBe(false);
+    expect(consumeStarted(follow, '/l/a-list')).toBe(false);
+    markStarted(follow, '/l/a-list');
+    expect(consumeStarted(follow, '/l/b-list')).toBe(false);
+  });
+
+  it('is absent when nothing was set', () => {
+    expect(consumeStarted(follow, '/l/a-list')).toBe(false);
   });
 });

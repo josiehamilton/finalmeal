@@ -144,18 +144,109 @@ test.describe('with the providers switched on', () => {
     await expect(page).toHaveURL(/\/l\/josies-vancouver/);
   });
 
-  test('a returning person with do=follow finishes the follow', async ({ page }) => {
-    const owner = await freshPerson('Follow Target');
-    const person = await freshPerson();
+  const JOSIE = '00000000-0000-4000-8000-000000000001';
+
+  /** Rows in `follows` from `person` to Josie. */
+  async function followRows(person: Person) {
+    const { data } = await person.client
+      .from('follows')
+      .select('status')
+      .eq('followee_id', JOSIE)
+      .eq('follower_id', person.id);
+    return data ?? [];
+  }
+
+  async function signedInBrowser(page: import('@playwright/test').Page, person: Person) {
     const session = await storedSession(person);
     await page.addInitScript(
       ([key, value]) => localStorage.setItem(key!, value!),
       [session.key, session.value],
     );
-    await page.goto(`/join?next=%2Fl%2Fjosies-vancouver&do=follow.${owner.id}`);
-    await expect(page).toHaveURL(/\/l\/josies-vancouver\?joined=followed|\/l\/josies-vancouver$/);
-    const state = await person.client.from('follows').select('status').eq('followee_id', owner.id);
-    expect(state.data?.length).toBe(1);
+    return session;
+  }
+
+  test('the callback path (a good code exchange) finishes the follow at once', async ({ page }) => {
+    const person = await freshPerson();
+    const session = await storedSession(person);
+    // No real provider: the code exchange is answered with this person's own session, and the PKCE
+    // verifier the click would have stored is put in place.
+    await page.addInitScript(
+      ([key, value]) => localStorage.setItem(`${key}-code-verifier`, value!),
+      [session.key, JSON.stringify('verifier')],
+    );
+    await page.route(/\/auth\/v1\/token\?grant_type=pkce/, (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: session.value }),
+    );
+    const visited: string[] = [];
+    page.on('framenavigated', (frame) => {
+      if (frame === page.mainFrame()) visited.push(frame.url());
+    });
+    await page.goto(`/auth/callback?code=abc&next=%2Fl%2Fjosies-vancouver&do=follow.${JOSIE}`);
+    await expect(
+      page.getByRole('status').filter({ hasText: 'You’re following Josie.' }),
+    ).toBeVisible();
+    expect(visited.some((url) => url.endsWith('/l/josies-vancouver?joined=followed'))).toBe(true);
+    expect(await followRows(person)).toEqual([{ status: 'active' }]);
+  });
+
+  test('a direct /join link with a session asks first and runs nothing until it is tapped', async ({
+    page,
+  }) => {
+    const person = await freshPerson();
+    await signedInBrowser(page, person);
+    await page.goto(`/join?next=%2Fl%2Fjosies-vancouver&do=follow.${JOSIE}`);
+    await expect(page.getByRole('heading', { name: 'Finish following?' })).toBeVisible();
+    // Nothing has happened yet, and it stays that way.
+    await page.waitForTimeout(800);
+    expect(await followRows(person)).toEqual([]);
+    await page.getByRole('button', { name: 'Follow', exact: true }).click();
+    await expect(
+      page.getByRole('status').filter({ hasText: 'You’re following Josie.' }),
+    ).toBeVisible();
+    expect(await followRows(person)).toEqual([{ status: 'active' }]);
+  });
+
+  test('Not now on the confirm card returns to the list and follows no one', async ({ page }) => {
+    const person = await freshPerson();
+    await signedInBrowser(page, person);
+    await page.goto(`/join?next=%2Fl%2Fjosies-vancouver&do=follow.${JOSIE}`);
+    await page.getByRole('button', { name: 'Not now' }).click();
+    await expect(page).toHaveURL(/\/l\/josies-vancouver$/);
+    expect(await followRows(person)).toEqual([]);
+  });
+
+  test('a marker for a different action does not count, and is spent', async ({ page }) => {
+    const person = await freshPerson();
+    await signedInBrowser(page, person);
+    await page.addInitScript(() => {
+      if (!sessionStorage.getItem('fm.join.started'))
+        sessionStorage.setItem(
+          'fm.join.started',
+          'follow.00000000-0000-4000-8000-000000000002|/l/josies-vancouver',
+        );
+    });
+    await page.goto(`/join?next=%2Fl%2Fjosies-vancouver&do=follow.${JOSIE}`);
+    await expect(page.getByRole('heading', { name: 'Finish following?' })).toBeVisible();
+    expect(await followRows(person)).toEqual([]);
+  });
+
+  test('the list button path (Follow, then Log in) finishes the follow at once', async ({
+    page,
+  }) => {
+    const person = await freshPerson();
+    const session = await storedSession(person);
+    await page.goto('/l/josies-vancouver', { waitUntil: 'networkidle' });
+    await page.getByRole('button', { name: 'Follow', exact: true }).click();
+    // The person signs in on another step of their own; this tab then follows the sheet's link.
+    await page.evaluate(
+      ([key, value]) => localStorage.setItem(key!, value!),
+      [session.key, session.value],
+    );
+    await page.getByRole('dialog').getByRole('link', { name: 'Log in' }).click();
+    await expect(
+      page.getByRole('status').filter({ hasText: 'You’re following Josie.' }),
+    ).toBeVisible();
+    expect(await followRows(person)).toEqual([{ status: 'active' }]);
   });
 
   for (const next of ['https://evil.com', '//evil.com', '/\\evil.com', '/u/x', '']) {
