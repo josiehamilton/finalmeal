@@ -112,6 +112,7 @@ export default function Settings() {
         {version ? (
           <Pressable
             accessibilityRole="link"
+            hitSlop={16}
             accessibilityLabel={`Final Meal · version ${version}`}
             onPress={() => router.push('/settings/about')}
           >

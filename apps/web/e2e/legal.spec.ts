@@ -28,6 +28,14 @@ test('the deletion page shows the in-app path and the email', async ({ page }) =
   await expect(page.getByText(/within 30 days/)).toBeVisible();
 });
 
+test('the privacy policy describes location and private accounts accurately', async ({ page }) => {
+  await page.goto('/privacy');
+  await expect(page.getByText('Use my current location')).toBeVisible();
+  await expect(page.getByText(/doesn’t keep it/)).toBeVisible();
+  await expect(page.getByText('Your name, @username and photo are always visible.')).toBeVisible();
+  await expect(page.getByText(/open for anyone with the link/)).toBeVisible();
+});
+
 test('the footer on a list links to Terms and Privacy', async ({ page }) => {
   await stubMap(page);
   await page.goto('/l/josies-vancouver');
@@ -55,6 +63,7 @@ test('no legal page loads a map or asks for location', async ({ page }) => {
   });
   for (const [path] of PAGES) {
     await page.goto(path);
+    await page.waitForLoadState('networkidle');
     await expect(page.locator('canvas')).toHaveCount(0);
     expect(await page.evaluate(() => (window as unknown as { __geo?: boolean }).__geo)).toBeFalsy();
   }

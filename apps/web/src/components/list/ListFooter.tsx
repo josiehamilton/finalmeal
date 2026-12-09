@@ -13,7 +13,7 @@ interface ListFooterProps {
 export function ListFooter({ onReport, reserveReport = false }: ListFooterProps) {
   return (
     <footer className={styles.footer}>
-      <span>© Final Meal</span>
+      <span className={styles.brand}>© Final Meal</span>
       <span>{CREDITS.find((credit) => credit.title === 'Places')?.body}</span>
       <Link href="/terms" className={styles.link}>
         Terms

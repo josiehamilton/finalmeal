@@ -114,6 +114,8 @@ export function buildConfig(env: NodeJS.ProcessEnv): ExpoConfig {
     },
     android: {
       package: APP_IDS.androidPackage,
+      // The app never uses the advertising ID, whatever a dependency's manifest asks for.
+      blockedPermissions: ['com.google.android.gms.permission.AD_ID'],
       intentFilters: [
         {
           action: 'VIEW',

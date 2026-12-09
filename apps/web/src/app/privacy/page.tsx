@@ -1,13 +1,12 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { CREDITS, SUPPORT_EMAIL } from '@finalmeal/core';
+import { SUPPORT_EMAIL } from '@finalmeal/core';
 import { ContactLink, LegalPage } from '@/components/legal/LegalPage';
 
 export const metadata: Metadata = { title: 'Privacy Policy · Final Meal' };
 
 /** A draft for Josie’s approval (Decision 8). */
 export default function PrivacyPage() {
-  const places = CREDITS.find((credit) => credit.title === 'Places');
   return (
     <LegalPage title="Privacy Policy">
       <h2>1. Who we are</h2>
@@ -41,16 +40,20 @@ export default function PrivacyPage() {
         </li>
       </ul>
 
-      <h2>4. What we never collect</h2>
+      <h2>4. Location, and what we never collect</h2>
       <p>
-        We never collect your current location, your contacts or your advertising ID. We don’t sell
+        If you tap Use my current location when choosing your home city, the app asks for your
+        location once, uses it only to find the nearest city, and doesn’t keep it. Otherwise we
+        never use your location. We never collect your contacts or advertising ID, and we don’t sell
         your data.
       </p>
 
       <h2>5. Who can see what</h2>
       <p>
-        A Public account’s profile, picks and lists can be seen by anyone. A Private account’s
-        picks, lists and home city are only for followers you approve. If you block someone, they
+        Your name, @username and photo are always visible. A Public account’s profile, picks and
+        lists can be seen by anyone. With a Private account, your picks, bio and home city on your
+        profile are only for followers you approve. Your picks still count on the map without your
+        name, and lists you share by link open for anyone with the link. If you block someone, they
         can’t see or follow you. Your personal tags are only yours.
       </p>
 
@@ -75,7 +78,9 @@ export default function PrivacyPage() {
         your profile, picks, photos, tags, follows, saves, blocks, shared lists, activity and
         notifications. A few things stay, without your name: reports you filed, spots you added and
         dishes you introduced. Other people’s saves of your picks stay, without the “via” that
-        pointed to you. Your list links stop working, and their addresses are never reused. See{' '}
+        pointed to you. Reports other people filed about your account are kept as they are (the
+        report’s reason and who it was about, nothing else). Your list links stop working, and their
+        addresses are never reused. See{' '}
         <Link href="/delete-account">how to delete your account</Link>.
       </p>
 
@@ -93,7 +98,6 @@ export default function PrivacyPage() {
         If this policy changes, we’ll update the date at the top. Contact us any time at{' '}
         <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.
       </p>
-      <p>{places?.body}</p>
     </LegalPage>
   );
 }

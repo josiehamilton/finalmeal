@@ -83,9 +83,7 @@ Each item names the phase that closes it.
 - Check OpenFreeMap's terms and capacity before launch; self-hosted Protomaps is the fallback (spec §7).
 - Verify the splash background colour on real devices.
 - Work through the production configuration checklist in `docs/ops/supabase.md` ("Before the first production push").
-- Add the "City data © GeoNames (CC BY 4.0)" line to the About screen.
 - Run `pnpm db:import-cities` once against the production database (see "Cities" in `docs/ops/supabase.md`).
-- Show "Places data © Overture Maps Foundation" and the source licences in the About screen and web footer (text in `docs/third-party/overture-places-NOTICE.txt`).
 - Run the global places import in prod: `DATABASE_URL=<direct connection string> pnpm db:import-places -- --upsert --all` (see "Places" in `docs/ops/supabase.md`).
 - Refresh the places import monthly in production (a schedule, or by hand). Overture keeps only the last two monthly releases online, so a missed run means re-importing from a newer release.
 - **Phase 8:** real device attestation (App Attest, Play Integrity) on development builds; set `ATTESTATION_VERIFIER` for the hosted stack. Until it ships, hosted stacks use the `none` verifier, so nobody becomes trusted and trusted-only counts stay at zero in production.
@@ -94,6 +92,9 @@ Each item names the phase that closes it.
 - **Phase 8:** strip EXIF server-side with Storage image transforms. The app re-encodes dish photos (`preparePickPhoto`), but the server doesn't enforce it, so a modified client could upload a JPEG with its own metadata (it would only expose the uploader's own data).
 - **Phase 8:** onboarding resume from a stored step. Today `routeFor` infers it from the profile: someone who quit on the photo step resumes at the first-pick step (the photo can still be added from Edit profile), and someone whose finish call failed after the pick saved sees the first-pick intro again (Skip for now still works).
 - Google Play's public deletion page is built (`/delete-account`, Phase 8 Task 12).
+- **Phase 8 Part B:** an operator command for email deletion requests (e.g. `pnpm mod -- delete-account <email>`) that runs the same Storage sweep and auth deletion as the `delete-account` Edge Function, without the person's own code. The deletion page promises this within 30 days; until it exists the only route is the Edge Function, which needs the person's own sign-in code. Runbook: "Email deletion requests" in `docs/ops/supabase.md`.
+- **Phase 8 Part B:** turning on the production geocoder (needs row 32) must add it to the Privacy Policy's list of services that process data.
+- **Phase 8 Part B:** support mail to hello@finalmeal.app goes through Cloudflare Email Routing.
 - **Phase 8:** the Privacy Policy, Terms, Help and deletion page text is a draft awaiting Josie's approval (Decision 8); it is not legal advice and has not been reviewed by a lawyer.
 - **Phase 8:** Email a confirmation when an account is deleted (needs the production email sender).
 - Settings, Sign-in method shows the account's first provider (`app_metadata.provider`), so an email account later linked through Apple or Google still reads `Email`.

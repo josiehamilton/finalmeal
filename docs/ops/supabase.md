@@ -495,6 +495,14 @@ Migration: `20261126100000_shared_lists_reads.sql`; tests: `supabase/tests/datab
 - **If it fails half-way, run it again.** Removing files is repeatable (an empty folder is done) and deleting an auth user that is already gone counts as done. After the user is deleted, a still-valid access token cannot write: `share_list` fails with `profile_not_found`, and storage inserts need a profile.
 - **Tests:** `scripts/account-deletion.test.mjs` (`node --test`), `packages/api/src/account.test.ts`, and `packages/api/src/account.integration.test.ts` (needs `pnpm exec supabase functions serve`).
 
+### Email deletion requests
+
+The deletion page (`/delete-account`) promises that someone who can't open the app can email hello@finalmeal.app and have the account deleted within 30 days.
+
+1. Check the email came from the address the account signs in with (compare with the auth user's email; if it differs, reply asking them to write from the sign-in address, and do nothing else).
+2. Run the operator deletion command (to be built in Phase 8 Part B, see `docs/known-gaps.md`; it runs the same Storage sweep and auth deletion as the `delete-account` Edge Function). Until it exists, ask the person to delete in the app, or escalate to Josie.
+3. Reply to confirm. Do all of it within 30 days of the request.
+
 ### Data export
 
 - **Migration `20261207150000_data_export.sql`.** `public.data_exports (id, user_id references profiles on delete cascade, created_at)`: RLS on, no policies, no client grants (all client privileges, TRUNCATE included, are revoked), one row per download for the limit.

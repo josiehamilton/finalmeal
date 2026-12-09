@@ -5,6 +5,7 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 );
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(() => Promise.resolve(true)) }));
 // The share sheet and the file API have no implementation under Jest (the new File/Paths API).
+// The in-app browser has no implementation under Jest; tests assert on openBrowserAsync.
 jest.mock('expo-web-browser', () => ({
   openBrowserAsync: jest.fn(() => Promise.resolve({ type: 'opened' })),
 }));

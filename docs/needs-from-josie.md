@@ -114,6 +114,7 @@ A running list, newest needs added as they come up. Nothing here blocks today's 
 | 82 | **Phase 7:** When saving a promoted pick fails for both the photo and the tags and note, only `Saved as a Final Meal, but your tags and note didn’t save. Edit the pick to add them.` shows. Suggested wording for that case: `Saved as a Final Meal, but your photo, tags and note didn’t save. Edit the pick to add them.` | Any time | Today's one message |
 | 83 | **Phase 7:** The filled danger button on Delete account (`#FF7A6B` with a dark label) is a new element with no earlier board; it is now on the Delete account draft board. Say if you'd rather it be an outlined button. | Any time | Filled danger button |
 | 84 | **Phase 7:** `Report this list` also shows in the phone-width web footer; only the WebDesktop board has it. The Web report draft board shows the dialog as a bottom sheet. | Any time | Shown on both |
+| 85 | **Phase 8, Decision 8:** Approve the draft Privacy Policy, Terms, Help and Delete-account pages (live at `/privacy`, `/terms`, `/help`, `/delete-account`; users 13 or older, British Columbia law, data in Canada (Central)). They are drafts, not lawyer-reviewed. One question: should the policy also mention trust levels (derived data that decides whether someone's picks count)? Claude suggests yes, one plain sentence. | Before launch | Read the pages and say yes, or what to change |
 
 ## Done
 

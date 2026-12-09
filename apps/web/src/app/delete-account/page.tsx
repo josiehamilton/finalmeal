@@ -28,8 +28,12 @@ export default function DeleteAccountPage() {
         Other people’s saves of your picks stay, without the “via” that pointed to you. Your list
         links stop working, and their addresses are never reused.
       </p>
+      <p>
+        Reports other people filed about your account are kept as they are (the report’s reason and
+        who it was about, nothing else).
+      </p>
 
-      <h2>Can’t open the app?</h2>
+      <h2>Without the app</h2>
       <p>
         Can’t open the app? Email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> from the
         address you sign in with; we delete the account within 30 days.

@@ -22,8 +22,10 @@ export default function HelpPage() {
 
       <h2>Make your account private</h2>
       <p>
-        Go to Settings → Privacy &amp; safety and choose Private. Your picks, lists and home city
-        are then only for followers you approve.
+        Go to Settings → Privacy &amp; safety and choose Private. Your name, @username and photo are
+        always visible. Your picks, bio and home city on your profile are then only for followers
+        you approve. Your picks still count on the map without your name, and lists you share by
+        link open for anyone with the link.
       </p>
 
       <h2>Block or report</h2>

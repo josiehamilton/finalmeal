@@ -13,7 +13,12 @@
 @media (min-width: 1024px) {
   .footer {
     padding: 20px clamp(16px, 4vw, 40px) 32px;
-    justify-content: space-between;
+    gap: 4px 20px;
+  }
+
+  /* The board: `© Final Meal` takes the room, the credit and the links sit together on the right. */
+  .brand {
+    flex: 1;
   }
 }
 

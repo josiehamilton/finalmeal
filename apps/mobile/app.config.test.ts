@@ -15,6 +15,12 @@ describe('app config', () => {
     expect(c.android?.package).toBe('app.finalmeal');
   });
 
+  it('blocks the advertising ID permission whatever a dependency merges in', () => {
+    expect(build().android?.blockedPermissions).toContain(
+      'com.google.android.gms.permission.AD_ID',
+    );
+  });
+
   it('opens finalmeal.app list links in the app', () => {
     const c = build();
     expect(c.ios?.associatedDomains).toEqual(['applinks:finalmeal.app']);
