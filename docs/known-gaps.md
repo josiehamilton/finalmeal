@@ -23,11 +23,9 @@ Each item names the phase that closes it.
 
 ## Phase 3 carry-forward: places
 
-- **Closed (2026-12-05):** the real Metro Vancouver extract is generated from Overture Maps (no account or token), not Foursquare. Regenerate it with `pnpm db:import-places -- --bbox vancouver` (see "Places" in `docs/ops/supabase.md`).
 - **Decision (Phase 5):** a custom spot flagged `no_fixed_address` (food trucks, pop-ups) is never geocoded and has no map pin; it still appears in lists. A spot still at `location_precision = 'city'` (waiting, not found or failed) is never pinned either.
 - **Phase 8:** Josie chooses a production geocoder (the Geoapify adapter is built but off), the `GEOCODER` / `GEOAPIFY_API_KEY` secrets are set, and the schedules are on (`pnpm schedules -- --remote on`; the `geocode-places` job is built, Phase 8 Task 3). Until then every custom spot in production stays on its city's point and has no pin.
 - **Later:** merge custom places into Overture ones when the same restaurant exists in both (the only exact name collision with the real seed is Kin Kao: the canvas one on Main St and Overture's at 903 Commercial Dr; there is no Overture Marutama), and merge Overture's own duplicates (82 same-name pairs within about 50 m in Vancouver).
-- **Closed (Phase 8, Task 1):** places a later Overture release no longer has are closed after a successful `--upsert` (`last_seen_release`, `mark_missing_places_closed`; see "Places" in `docs/ops/supabase.md`).
 - **Phase 8:** closed places stay in the table (with `closed_at`) so a re-import can mark closures; nothing yet hides picks at a place that closed.
 
 ## Phase 3 carry-forward: dishes and picks
@@ -62,10 +60,8 @@ Each item names the phase that closes it.
 - Set `NEXT_PUBLIC_LINK_ORIGIN=https://finalmeal.app` on Vercel and the app's build (the code default is already finalmeal.app).
 - Web Apple / Google sign-in is built and off by default (`NEXT_PUBLIC_AUTH_PROVIDERS`); what remains is the Part B setup (provider accounts, Supabase provider settings and redirect list, then the variable on Vercel). The App Store / Google Play buttons are still not in the web sign-up sheet.
 - Verify OG font files are traced into the deployed bundle (output file tracing): `apps/web/src/lib/og-fonts.ts` resolves the `@expo-google-fonts/*` TTFs at run time. If a deploy misses them, the preview image falls back to the default font instead of failing, but it would no longer match the brand.
-- **Closed (Phase 8, Task 3):** `geocode-places` and `push-dispatch` run on pg_cron once `pnpm schedules -- on` has set the Vault secrets (`docs/ops/supabase.md`, "Schedules"). Off by default; `pnpm geocode` still works by hand.
 - Set `GEOCODER` (and the provider key) in production once Josie chooses a provider; until then custom spots stay off the map.
 - Receipts that were claimed but whose check threw are never read again (`checked_at` is already set); a `DeviceNotRegistered` on the next send still catches that token.
-- **Closed (Phase 8, Task 3):** `push-dispatch` is scheduled, rows stuck in `sending` are claimed again after 10 minutes, retries wait 2^attempts minutes and fail after 3 attempts, pushes go only to people with a live session, and old queue rows are pruned daily (`run_cleanup`).
 - `KeyboardAvoider` (apps/mobile) adds `StatusBar.currentHeight` on Android to match `measureInWindow`. Verify it on real devices with cutouts, a hidden status bar and landscape; add an Android-platform unit test and an unmount listener-removal assertion.
 - iOS keyboard padding jumps instead of easing; consider animating it with the keyboard's duration.
 

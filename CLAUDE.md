@@ -36,7 +36,7 @@ A social food app (iOS, Android, web). Each person picks the five dishes for the
 - **What Claude needs from Josie** (accounts, keys, design, decisions): `docs/needs-from-josie.md`. Keep it current: add each new need when it comes up and move items to "Done" when she finishes them. Remind her of anything that's about to block a phase.
 - **Product framing:** Final Meal is a post-meal diary. People often log dishes after they've left, so features must never depend on the phone's current location. Places are found by a chosen city; custom spots take an address, not a map pin.
 - **Dev:** `pnpm bootstrap` once, then `pnpm dev` (web at http://localhost:3000, Expo for the mobile app). See `README.md`.
-- **Devices (Josie's Mac only):** iPhone 17 simulator and the `Pixel_10` Android emulator, both running the app in Expo Go.
+- **Devices (Josie's Mac only):** iPhone 17 simulator and the `Pixel_10` Android emulator, both running the app as development builds (Expo Go was retired in Phase 8a).
 - **Domain:** `finalmeal.app` (bought 2026-12-05 at Cloudflare, which runs its DNS). The code now uses `finalmeal.app` (`LINK_DOMAIN`; local stacks override with `http://localhost:3000`). DNS records come in Phase 8.
 - **Placeholders until Josie decides:** a generated ember-skull app icon and splash.
 

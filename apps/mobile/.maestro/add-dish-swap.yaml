@@ -19,7 +19,7 @@ env:
 - tapOn: Search restaurants
 - inputText: Marutama
 - tapOn:
-    text: Marutama.*
+    text: 'Marutama, .*'
     index: 0
 - tapOn: e.g. Smash Burger
 - inputText: Ramen Special
@@ -32,13 +32,14 @@ env:
 - tapOn: Search restaurants
 - inputText: Marutama
 - tapOn:
-    text: Marutama.*
+    text: 'Marutama, .*'
     index: 0
 - tapOn: e.g. Smash Burger
 - inputText: Chashu Bowl
-- tapOn: Add to Final Meal
+# With five Final Meal dishes the button says so (mode `swap`) and opens the Swap screen.
+- tapOn: Choose one to replace
 - assertVisible: Your five are full
-- assertVisible: Choose one to replace
+- assertVisible: Something has to go.
 - tapOn:
     text: Ramen Special
 - tapOn: Replace Ramen Special

@@ -69,7 +69,7 @@ jobs:
             if pnpm db:start; then exit 0; fi
             echo "Backend start failed (attempt $attempt of 3)."
             pnpm exec supabase stop --no-backup || true
-            sleep $((attempt * 20))
+            if [ "$attempt" -lt 3 ]; then sleep $((attempt * 20)); fi
           done
           echo "The backend would not start after 3 attempts."
           exit 1

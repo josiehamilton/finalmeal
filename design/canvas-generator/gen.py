@@ -1348,7 +1348,7 @@ def web_legal():
 <p style="margin: 10px 0 8px; font-size: 13px; color: {DIM}">Last updated 8 December 2026</p>
 <div style="font-size: 15px; line-height: 1.6; color: {MUTED}">{body}</div>
 </main>
-<footer style="display: flex; flex-wrap: wrap; gap: 4px 20px; padding: 16px 20px 28px; font-size: 13px; color: {DIM}; flex-shrink: 0; border-top: 1px solid {LINE}"><span>© Final Meal</span><span>{CREDITS[0][1].split(". Source")[0]}</span><a href="#" style="color: {MUTED}">Terms</a><a href="#" style="color: {MUTED}">Privacy</a></footer>
+<footer style="display: flex; flex-wrap: wrap; gap: 4px 20px; padding: 16px 20px 28px; font-size: 13px; color: {DIM}; flex-shrink: 0; border-top: 1px solid {LINE}"><span>© Final Meal</span><span>{CREDITS[0][1]}</span><a href="#" style="color: {MUTED}">Terms</a><a href="#" style="color: {MUTED}">Privacy</a></footer>
 """, pad_top=False)
 out('WebLegal.dc.html', web_legal())
 

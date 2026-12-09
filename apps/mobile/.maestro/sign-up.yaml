@@ -38,7 +38,7 @@ env:
 - tapOn: Search your city
 - inputText: Vancouver
 - tapOn:
-    text: Vancouver.*
+    text: 'Vancouver, .*'
     index: 0
 - tapOn: Continue
 - assertVisible: Put a face to the plate.
@@ -47,6 +47,7 @@ env:
     visible: Skip for now
     timeout: 15000
 - tapOn: Skip for now
+# A new person follows nobody, so the feed shows its empty state (a tab label would prove nothing).
 - extendedWaitUntil:
-    visible: Feed
+    visible: An empty table.
     timeout: 20000

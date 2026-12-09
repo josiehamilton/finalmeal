@@ -53,7 +53,7 @@ Start the database and the apps first (`pnpm bootstrap` once, then `pnpm dev`). 
 
 **On the Pixel 10 emulator**
 
-1. Start the `Pixel_10` emulator from Android Studio and install the development build once: `pnpm --filter @finalmeal/mobile exec expo run:android` (the first build takes several minutes). After that, `pnpm dev` holds the Expo port (8081); open the installed `Final Meal` app on the emulator and pick the server at `10.0.2.2:8081` from its launcher. If you'd rather start Expo for the emulator on its own, stop `pnpm dev` first (Ctrl+C in its terminal), then run `pnpm --filter @finalmeal/mobile android`. (To keep `pnpm dev` running instead, open the installed `Final Meal` development build on the emulator and pick the server at `10.0.2.2:8081` from its launcher. Never start a second Expo server beside `pnpm dev`.)
+1. Start the `Pixel_10` emulator from Android Studio and install the development build once: `pnpm --filter @finalmeal/mobile exec expo run:android` (the first build takes several minutes). After that, with `pnpm dev` running (it holds the Expo port, 8081), open the installed `Final Meal` app on the emulator and pick the server at `10.0.2.2:8081` from its launcher. To start Expo for the emulator on its own instead, stop `pnpm dev` first (Ctrl+C in its terminal), then run `pnpm --filter @finalmeal/mobile android`. Never start a second Expo server beside `pnpm dev`.
 2. If the Pixel asks for "Nearby devices" (local network access) the first time the development build runs, tap Allow. This is for development only; without it the app cannot reach your computer, and Send code waits about 15 seconds, then shows `Can’t reach the kitchen right now.`
 3. Follow steps 2 to 5 above with another address, such as `josie.test+android@example.com`.
 4. The Android emulator reaches your computer at `10.0.2.2` instead of `127.0.0.1`. The app swaps the address automatically, so nothing needs changing.
@@ -251,7 +251,9 @@ Not yet run on a device: Part A of Phase 8 (launch readiness) was checked by the
    - No location prompt appears anywhere.
 2. **Signed-out links.** Signed out, open a list link (`xcrun simctl openurl booted finalmeal://l/josies-vancouver`; on the Pixel, `adb shell am start -W -a android.intent.action.VIEW -d finalmeal://l/josies-vancouver app.finalmeal`). After signing in you return to the list.
 3. **Without accounts.**
-   - Welcome shows only `Continue with email`.
+   - Welcome shows no Google button on either device.
+   - Pixel: only `Continue with email`.
+   - iPhone: `Continue with Apple` above `Continue with email` (the Apple button shows on every iPhone build). Tapping Apple shows `That didn’t work. Try again, or use your email.` until Part B (a known gap).
    - Settings shows `Sign-in method Email` and the Support rows (Help & feedback, Terms of Service, Privacy Policy).
    - Tapping the version line opens About, which lists the credits (Places, Cities, Maps) and opens the two legal pages.
 4. **Offline.** Turn the network off (airplane mode, or on the Pixel `adb shell svc wifi disable`) and reopen the app: the feed, You and a list you opened before each show `You’re offline. Showing what you saw last.`
@@ -261,7 +263,7 @@ Not yet run on a device: Part A of Phase 8 (launch readiness) was checked by the
 
 ## Mobile end-to-end (Maestro)
 
-Three Maestro flows in `apps/mobile/.maestro/` drive the real app on a development build: `sign-up.yaml` (Welcome, email, code, name, username, city, photo and first pick skipped, then the feed), `add-dish-swap.yaml` (a dish at Marutama, then a swap when the five are full) and `share-open-web.yaml` (share `Your five`, copy the link, open it in the browser). They run on Josie's Mac only, after a clean `pnpm db:reset </dev/null && pnpm env:local`, with `pnpm dev` running (the share flow opens the web at http://localhost:3000) and the Edge Functions served.
+Three Maestro flows in `apps/mobile/.maestro/` drive the real app on a development build: `sign-up.yaml` (Welcome, email, code, name, username, city, photo and first pick skipped, then the feed), `add-dish-swap.yaml` (a dish at Marutama, then a swap when the five are full) and `share-open-web.yaml` (share `Your five`, copy the link, open it in the browser). They run on Josie's Mac only, after a clean `pnpm db:reset </dev/null && pnpm env:local`, with `pnpm dev` running (the share flow opens the web at http://localhost:3000; on the Android emulator add `-e WEB_ORIGIN=http://10.0.2.2:3000`) and the Edge Functions served.
 
 ```sh
 brew install maestro                      # once (see maestro.mobile.dev for other ways)

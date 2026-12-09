@@ -1,8 +1,11 @@
 # Shares `Your five`, copies the link, then opens it in the phone's browser to see the list.
 # Needs the web app running (pnpm dev, web on http://localhost:3000) and a freshly reset stack.
 appId: app.finalmeal
+# WEB_ORIGIN is where the phone reaches the web app: localhost on the iPhone simulator, and
+# http://10.0.2.2:3000 on the Android emulator (maestro test -e WEB_ORIGIN=http://10.0.2.2:3000 ...).
 env:
   EMAIL: josiehamilton@example.com
+  WEB_ORIGIN: http://localhost:3000
 ---
 - launchApp:
     clearState: true
@@ -15,14 +18,18 @@ env:
     timeout: 20000
 - tapOn: You
 - tapOn: Share
-- tapOn: Final Meal
+- tapOn: Your five
 - extendedWaitUntil:
     visible: Copy link
     timeout: 15000
 - tapOn: Copy link
 - assertVisible: Copied
-# Open the copied link in the browser. The link starts with the local web address.
-- openLink: http://localhost:3000/l/josies-final-meal
+# Read the link back from the link row, check it is the right list, then open it in the browser
+# (the app shows the local address http://localhost:3000, which the emulator reaches as WEB_ORIGIN).
+- copyTextFrom:
+    text: '.*/l/josies-final-meal'
+- assertTrue: ${maestro.copiedText.match(/\/l\/josies-final-meal$/) !== null}
+- openLink: ${WEB_ORIGIN}/l/josies-final-meal
 - extendedWaitUntil:
     visible: Josie’s Final Meal
     timeout: 20000
