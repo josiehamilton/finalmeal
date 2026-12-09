@@ -46,6 +46,8 @@ The CLI is a pinned root devDependency (`supabase` in the root `package.json`, c
 
 Production setup happens in Phase 8. These are the steps then.
 
+Part B has companion runbooks: [`stores.md`](./stores.md) (Apple and Google accounts, keys and IDs; where `APPLE_TEAM_ID`, `GOOGLE_SERVICE_ACCOUNT_JSON` and the sign-in secrets come from), [`eas.md`](./eas.md) (app builds and submission), [`vercel.md`](./vercel.md) (the web on `finalmeal.app`) and [`sentry.md`](./sentry.md) (crash reports). The store text is drafted in [`../store/listing-draft.md`](../store/listing-draft.md).
+
 1. `pnpm exec supabase login`
 2. `pnpm exec supabase link --project-ref <project-ref>`: ties this folder to the cloud project.
 3. `pnpm exec supabase db push`: applies any migrations the cloud project has not seen. Never run `seed.sql` against production.

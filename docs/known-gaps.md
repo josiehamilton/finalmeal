@@ -87,6 +87,9 @@ Each item names the phase that closes it.
 
 - **Revoke the Apple token when an account is deleted.** Apple requires an app that offers Sign in with Apple to revoke the person's Apple tokens on account deletion, and nothing does yet. Plan: at deletion time the app asks the Apple sheet for a fresh `authorizationCode` and sends it to `delete-account`, which exchanges it at Apple and revokes the token with the Apple client secret (the same key as `SUPABASE_AUTH_EXTERNAL_APPLE_SECRET`). Needs the Part B Apple key.
 - **Part B EAS build values:** the Part B build variables are `EAS_PROJECT_ID`, `PLAY_CLOUD_PROJECT_NUMBER`, `GOOGLE_WEB_CLIENT_ID`, `GOOGLE_IOS_CLIENT_ID`, `GOOGLE_IOS_URL_SCHEME`, `SENTRY_DSN` and `APPLE_SIGN_IN=on`. The Apple button stays hidden without the last one.
+- **App review sign-in (found while drafting the store listings).** Apple and Google reviewers need a way to sign in, and Final Meal signs in with an email code, Apple or Google, so there is no fixed password to give them. Needs Josie's decision before public submission (not before TestFlight or Play internal testing); see `docs/store/listing-draft.md`, "App review access".
+- **Apple's Sign in with Apple secret expires.** The secret behind `SUPABASE_AUTH_EXTERNAL_APPLE_SECRET` is made from Apple's key and lasts at most 6 months (confirm in the console); sign-in with Apple on the web stops when it lapses. Record the expiry date in `docs/ops/stores.md` and renew it before then.
+- **Export compliance question on every build.** The app config does not set Apple's encryption flag (`ios.config.usesNonExemptEncryption`), so App Store Connect asks about encryption for every build. Setting it to `false` in `apps/mobile/app.config.ts` skips the question (the app uses only standard HTTPS); a small code change for a later task.
 
 ## Before public launch
 
