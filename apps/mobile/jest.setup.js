@@ -14,3 +14,9 @@ jest.mock('expo-file-system', () => ({
     write: jest.fn(() => Promise.resolve()),
   })),
 }));
+// Sentry's native module has no implementation under Jest; reports stay off without a DSN anyway.
+jest.mock('@sentry/react-native', () => ({
+  init: jest.fn(),
+  setUser: jest.fn(),
+  wrap: (component) => component,
+}));

@@ -21,11 +21,15 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { colors } from '@finalmeal/ui-tokens';
 import { SignedOutGuard } from '../src/components/SignedOutGuard';
+import { initCrashReports, wrapWithCrashReports } from '../src/lib/crash-reports';
 import { SessionProvider } from '../src/providers/SessionProvider';
+
+// Reports start only when the build has a Sentry DSN.
+initCrashReports();
 
 SplashScreen.preventAutoHideAsync();
 
-export default function RootLayout() {
+function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
     InstrumentSerif_400Regular,
     Newsreader_300Light,
@@ -60,3 +64,5 @@ export default function RootLayout() {
     </>
   );
 }
+
+export default wrapWithCrashReports(RootLayout);

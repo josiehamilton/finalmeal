@@ -197,7 +197,7 @@ Decided by Josie on 2026-10-27.
 
 - Every SQL function raises a named error code (`final_full`, `duplicate_pick`, `username_taken`, `place_not_found`, …). `packages/api` maps these to friendly copy that matches the canvas tone.
 - The app caches the last loaded feed, profile and list for offline viewing. Writes need a connection and show a retry.
-- Crash and error reporting goes through Sentry (free tier) for app and web.
+- Crash and error reporting goes through Sentry (free tier) for app and web. It is off until a DSN is set (`SENTRY_DSN` for the app build, `SENTRY_DSN` / `NEXT_PUBLIC_SENTRY_DSN` for the web). Reports carry no personal data: no default PII, no traces, no session replay, and a shared scrubber in core (`scrubEvent`, `scrubBreadcrumb`) strips everything but the profile ID from the user, drops request bodies, cookies, headers and query strings (so the one-time sign-in `code` is never sent), replaces email-like text with `[email]` and drops console breadcrumbs. The app sets the profile ID on sign-in and clears it on sign-out. Source-map upload runs only when `SENTRY_ORG` and `SENTRY_PROJECT` (app) or `SENTRY_AUTH_TOKEN` (web) are set at build time.
 
 ## 6. Places pipeline
 

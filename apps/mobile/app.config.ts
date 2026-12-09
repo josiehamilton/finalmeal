@@ -63,6 +63,13 @@ export function buildConfig(env: NodeJS.ProcessEnv): ExpoConfig {
     ...(env.GOOGLE_WEB_CLIENT_ID ? { webClientId: env.GOOGLE_WEB_CLIENT_ID } : {}),
     ...(env.GOOGLE_IOS_CLIENT_ID ? { iosClientId: env.GOOGLE_IOS_CLIENT_ID } : {}),
   };
+  // Crash reports stay off until a Sentry DSN is set. The plugin (source-map upload) is added only
+  // with an org and project, and it uploads nothing without SENTRY_AUTH_TOKEN at build time.
+  const sentryDsn = env.SENTRY_DSN;
+  const sentryPlugin: [string, { organization: string; project: string }][] =
+    env.SENTRY_ORG && env.SENTRY_PROJECT
+      ? [['@sentry/react-native', { organization: env.SENTRY_ORG, project: env.SENTRY_PROJECT }]]
+      : [];
   return {
     name: 'Final Meal',
     slug: 'finalmeal',
@@ -120,6 +127,7 @@ export function buildConfig(env: NodeJS.ProcessEnv): ExpoConfig {
             ],
           ]
         : []),
+      ...sentryPlugin,
       ['expo-notifications', { color: colors.ember, defaultChannel: 'default' }],
       [
         'expo-image-picker',
@@ -156,6 +164,7 @@ export function buildConfig(env: NodeJS.ProcessEnv): ExpoConfig {
       ...(Object.keys(google).length > 0 ? { google } : {}),
       // Google Play Integrity needs the Google Cloud project number; unset means no real Android check.
       ...(playCloudProjectNumber ? { playCloudProjectNumber } : {}),
+      ...(sentryDsn ? { sentryDsn } : {}),
     },
   };
 }

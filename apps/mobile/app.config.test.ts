@@ -182,4 +182,33 @@ describe('Google sign-in on iPhone', () => {
       }),
     ).not.toThrow();
   });
+
+  describe('crash reports', () => {
+    const sentryPlugin = (c: ExpoConfig) =>
+      c.plugins?.find((p) => Array.isArray(p) && p[0] === '@sentry/react-native');
+
+    it('is off with no Sentry variables', () => {
+      const c = build();
+      expect(sentryPlugin(c)).toBeUndefined();
+      expect(c.extra).not.toHaveProperty('sentryDsn');
+    });
+
+    it('adds the plugin only with both an org and a project', () => {
+      expect(sentryPlugin(build({ SENTRY_ORG: 'o' }))).toBeUndefined();
+      expect(sentryPlugin(build({ SENTRY_PROJECT: 'p' }))).toBeUndefined();
+      expect(sentryPlugin(build({ SENTRY_ORG: 'o', SENTRY_PROJECT: 'p' }))).toEqual([
+        '@sentry/react-native',
+        { organization: 'o', project: 'p' },
+      ]);
+    });
+
+    it('passes the DSN through extra, and never the auth token', () => {
+      const c = build({
+        SENTRY_DSN: 'https://k@o.ingest.sentry.io/1',
+        SENTRY_AUTH_TOKEN: 'secret',
+      });
+      expect(c.extra?.sentryDsn).toBe('https://k@o.ingest.sentry.io/1');
+      expect(JSON.stringify(c)).not.toContain('secret');
+    });
+  });
 });

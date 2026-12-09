@@ -11,6 +11,7 @@ import type { ReactNode } from 'react';
 import { checkSession, friendlyMessage, getMyProfile, signOut, throwIfError } from '@finalmeal/api';
 import type { FinalMealClient, MyProfile } from '@finalmeal/api';
 import { attestOncePerLaunch } from '../lib/attestation';
+import { setCrashUser } from '../lib/crash-reports';
 import { registerForPushIfAvailable } from '../lib/push';
 import { getSupabase } from '../lib/supabase';
 import { clearFollowStates } from '../state/follow-store';
@@ -99,6 +100,11 @@ export function SessionProvider({ client, children }: SessionProviderProps) {
   }, [client]);
 
   const userId = session === undefined ? undefined : (session?.user.id ?? null);
+
+  // Crash reports carry the profile id (the account id) and nothing else about the person.
+  useEffect(() => {
+    if (userId !== undefined) setCrashUser(userId);
+  }, [userId]);
 
   useEffect(() => {
     if (userId === undefined) return;
