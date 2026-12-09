@@ -80,22 +80,28 @@ Each item names the phase that closes it.
 - If `getSession()` throws right after a successful Apple sign-in, Apple's one-time name can be lost (Phase 8 Task 8). Nothing private is kept; the name step is just blank.
 - The offline cache's fire-and-forget save can land in the few milliseconds after the cache is cleared (Phase 8 Task 11).
 - The App Attest and Play Integrity checks, and the real Apple and Google sign-in, stay off until the Part B accounts exist. Until then device attestation records `unsupported` at each launch (up to 10 a day), and nobody becomes trusted in production.
-
 - A signed-out visitor who opens a crafted `/join?do=follow.…` link and then signs in by email finishes that follow without a confirm card (the confirm card only covers people who are already signed in). Accepted for now; revisit before public launch (Phase 8a final review).
 
 ## Phase 8 Part B: blocking App Store submission
 
 - **Revoke the Apple token when an account is deleted.** Apple requires an app that offers Sign in with Apple to revoke the person's Apple tokens on account deletion, and nothing does yet. Plan: at deletion time the app asks the Apple sheet for a fresh `authorizationCode` and sends it to `delete-account`, which exchanges it at Apple and revokes the token with the Apple client secret (the same key as `SUPABASE_AUTH_EXTERNAL_APPLE_SECRET`). Needs the Part B Apple key.
+- **Apple guideline 1.2 (user-generated content).** Apple asks for a way to filter objectionable material and a zero-tolerance clause in the Terms. Today there is reporting, blocking, trust levels and `pnpm mod`, but no filter before something is posted. Decide before App Store submission.
 - **Part B EAS build values:** the Part B build variables are `EAS_PROJECT_ID`, `PLAY_CLOUD_PROJECT_NUMBER`, `GOOGLE_WEB_CLIENT_ID`, `GOOGLE_IOS_CLIENT_ID`, `GOOGLE_IOS_URL_SCHEME`, `SENTRY_DSN` and `APPLE_SIGN_IN=on`. The Apple button stays hidden without the last one.
-- **App review sign-in (found while drafting the store listings).** Apple and Google reviewers need a way to sign in, and Final Meal signs in with an email code, Apple or Google, so there is no fixed password to give them. Needs Josie's decision before public submission (not before TestFlight or Play internal testing); see `docs/store/listing-draft.md`, "App review access".
+- **App review sign-in (found while drafting the store listings).** Apple and Google reviewers need a way to sign in, and Final Meal signs in with an email code, Apple or Google, so there is no fixed password to give them. Needs Josie's decision before public submission (not before TestFlight or Play internal testing); see `docs/store/listing-draft.md`, "App review access". Timing: on a new personal Play account the closed test (12 testers, 14 days) comes before public release, and closed tracks are reviewed, so this and the location fix below must be ready when the closed test starts.
+
+- **Auth providers bypass `config.toml` (Part B, Task 15).** `docs/ops/supabase.md` step 10 sets the Apple and Google client IDs on the hosted provider page, while `config.toml` has the providers `enabled = false` and the Apple `client_id` empty, so a later `supabase config push` would switch sign-in off in production. Make provider `enabled` and the Apple `client_id` env-driven in `config.toml` (`env(...)`); until then never run `supabase config push` without checking the providers afterwards.
+
+## Phase 8 Part B: operations
+
 - **Apple's Sign in with Apple secret expires.** The secret behind `SUPABASE_AUTH_EXTERNAL_APPLE_SECRET` is made from Apple's key and lasts at most 6 months (confirm in the console); sign-in with Apple on the web stops when it lapses. Record the expiry date in `docs/ops/stores.md` and renew it before then.
-- **Export compliance question on every build.** The app config does not set Apple's encryption flag (`ios.config.usesNonExemptEncryption`), so App Store Connect asks about encryption for every build. Setting it to `false` in `apps/mobile/app.config.ts` skips the question (the app uses only standard HTTPS); a small code change for a later task.
 
 ## Before public launch
 
 Decision 15 of the Phase 8 plan: not needed for testers, needed before the stores are public.
 
-- The nearest-city lookup sends full-precision coordinates in a GET query string, which API logs may keep. Round them on the device (for example to 2 decimal places) or switch the call to POST before launch, so the Privacy Policy section 4 wording and the "precise location not collected" store answer hold.
+- Set Apple's encryption flag (`ios.config.usesNonExemptEncryption`, false) in `apps/mobile/app.config.ts`, so App Store Connect stops asking the export-compliance question for every build (the app uses only standard HTTPS).
+- The Play closed test: a new personal Play account must run a closed test with at least 12 testers for 14 days before public release. Closed tracks are reviewed (Data safety, content rating and App access), so start it at least 14 days before the planned public release.
+- The nearest-city lookup sends full-precision coordinates in a GET query string, which API logs may keep. Round them on the device or switch the call to POST before launch, so the Privacy Policy section 4 wording and the store answers hold. Rounding to 2 decimal places satisfies Apple's coarse location only. For Google to count it as approximate, round to an area of at least 3 km² (about 0.02 degrees) and block the Android `ACCESS_FINE_LOCATION` permission; otherwise keep declaring precise location (processed ephemerally) on Google, as the listing draft does.
 - App Store and Google Play buttons on the web sign-up sheet, and `Open in app` trying the app first.
 - Over-the-air updates.
 - A confirmation email after deleting an account.

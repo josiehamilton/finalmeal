@@ -34,13 +34,13 @@ Apple's promotional text can be changed any time without a new build.
 Pick your five final-meal dishes, follow friends and find where to eat.
 ```
 
-**Apple keywords (100 max, commas, no spaces)** (92 of 100 characters)
+**Apple keywords (100 max, commas, no spaces after commas)** (87 of 100 characters)
 
 ```text
-favourite dishes,food diary,restaurants,foodie,dish map,friends,share list,eat out,last meal
+favourite dishes,food diary,restaurants,foodie,dish map,friends,share list,eat out,last
 ```
 
-Apple keeps these private. They skip words already in the name and category, and spaces after commas count. "Final Meal" itself is already indexed from the name, so `last meal` catches the phrase people might search instead.
+Apple keeps these private. They skip words already in the name and category, and spaces after commas count. "Final Meal" itself is already indexed from the name, so `last` pairs with it for searches such as "last meal".
 
 **Description, both stores (4000 max)** (1381 of 4000 characters)
 
@@ -53,13 +53,13 @@ YOUR FIVE
 Choose five dishes for your Final Meal. When a sixth one wins your heart, swap it in and watch an old favourite step down. Everything else you love goes in your Honorable Mentions, and there’s no limit.
 
 ADD A DISH IN A MINUTE
-Find the place, name the dish, and add a photo or a note if you like. It works just as well after you’ve left the restaurant, because Final Meal never needs to know where you are right now. You choose the city.
+Find the place, name the dish, and add a photo or a note if you like. It works just as well after you’ve left the restaurant, because Final Meal never needs to know where you are right now. You choose your city.
 
 FOLLOW FRIENDS
 See what the people you follow would eat for their last meal. Save dishes you want to try. Find people by name or @username.
 
 EXPLORE THE MAP
-Every pin is someone’s favourite dish. Look around any city, filter by food type, and see what people really order.
+Every pin is someone’s favourite dish. Look around your city, filter by food type, and see what people really order.
 
 SHARE BY LINK
 Share your five, everything, a city, a food type or a custom mix. Your link stays live as your list changes, and anyone can open it on the web, no account needed.
@@ -148,7 +148,7 @@ Source: the Privacy Policy, sections 2 to 6. **Tracking: none.** Final Meal does
 | Identifiers: User ID | Yes | Yes | No | Account ID, also on crash reports (3) |
 | Identifiers: Device ID | Yes | Yes | No | The push token and the App Attest key ID; the policy says these are the only device identifiers apart from crash reports and server logs (3). Declared because a push token is device-level (confirm in the console that this reading is right) |
 | Diagnostics: Crash data | Yes | Yes | No | Crash reports carry the account ID, device model, operating system version and a random install ID, with no email or name (3) |
-| Location: Coarse Location | Yes | Yes | No | The home city is kept in the profile, linked to the account, optional, and shown to others by default (2, 5). Purpose: App Functionality |
+| Location: Coarse Location | Yes | Yes | No | The home city is kept in the profile, linked to the account, optional, and shown to others by default (2, 5). Purpose: App Functionality (confirm in the console) |
 | Location: Precise Location | **No** | n/a | n/a | "Use my current location" sends the phone's coordinates once, only to find the nearest city, and they are not kept (4). Apple counts data as collected only if kept longer than needed to answer the request (confirm in the console). **This answer depends on rounding the coordinates on the device or sending them by POST; see `docs/known-gaps.md`, "Before public launch".** |
 | Contacts, Health, Financial, Purchases, Browsing history, Search history, Sensitive info, Usage data | No | n/a | n/a | None collected (4) |
 
@@ -156,7 +156,7 @@ Notes for Josie:
 
 - The app also keeps a copy of what you last saw on the phone for offline use; that stays on the device and is not "collected".
 - Our web host's server logs include IP addresses (3). They are not used to identify anyone or for tracking, and Apple's list has no separate IP address type, so they are not listed separately. Mention it if Apple asks.
-- Third-party services that handle data for us (Supabase, Expo, Resend, Sentry, Apple, Google; policy section 6) are covered by the rows above, not separate declarations.
+- Third-party services that handle data for us (Supabase, Vercel, Expo, Resend, Sentry, OpenFreeMap, Apple, Google; policy section 6) are covered by the rows above, not separate declarations.
 
 ## Google Play Data safety
 
@@ -169,7 +169,7 @@ Source: the same sections of the Privacy Policy.
 | Does the app collect or share any of the required user data types? | Yes (collects), see below |
 | Is all of the user data encrypted in transit? | Yes (HTTPS only) |
 | Do you provide a way for users to request that their data is deleted? | Yes: in the app (Settings, Privacy & safety, Delete account, immediate) and on the web at `https://finalmeal.app/delete-account` |
-| Is data shared with third parties? | No. Services that process data on Final Meal's behalf (Supabase, Expo, Resend, Sentry) are service providers under Google's definition, which is not "sharing" (confirm in the console). Final Meal sells nothing |
+| Is data shared with third parties? | No. Services that process data on Final Meal's behalf (Supabase, Vercel, Expo, Resend, Sentry, OpenFreeMap) are service providers under Google's definition, which is not "sharing" (confirm in the console). Final Meal sells nothing |
 | Independent security review | No |
 | Families programme | Not applicable (13 and over) |
 
@@ -183,16 +183,15 @@ Source: the same sections of the Privacy Policy.
 | Photos and videos: Photos | Yes | No | Optional (profile and dish photos) | App functionality |
 | App activity: Other user-generated content | Yes | No | Required to use the app (picks, notes, bio, tags, lists, follows, saves) | App functionality |
 | App info and performance: Crash logs | Yes | No | Collected automatically when a crash happens, so answer "Required" if the console has no automatic option (confirm in the console) | App functionality |
-| Device or other IDs: Device or other IDs (push token, device-check key) | Yes | No | Optional (the push token only if notifications are allowed) | App functionality |
-| Location: Approximate location | Yes | No | Optional (the home city can be skipped) | App functionality |
-| Location: Precise location | **No** | n/a | n/a | The "Use my current location" lookup is processed in real time, only to find the nearest city, and not kept, which Google treats as not collected (confirm in the console). This depends on the coordinate fix in `docs/known-gaps.md`, "Before public launch" |
+| Device or other IDs: Device or other IDs (the push token; Android keeps no device-check key) | Yes | No | Optional (the push token only if notifications are allowed) | App functionality |
+| Location: Precise location | Yes, processed ephemerally | No | Optional (the home city can be skipped) | App functionality (confirm in the console). Google counts anything sent off the phone as collected, and the Android app can hold fine location permission, so declare precise location; the "processed ephemerally" box applies to the one-time "Use my current location" lookup. Approximate location is declared only if the coordinate fix in `docs/known-gaps.md` ("Before public launch") is made |
 | Contacts, Financial info, Health, Messages, Audio, Files, Calendar, Web browsing | No | n/a | n/a | None collected |
 
 Account deletion declarations: the in-app path, the web link, and what is deleted and what is kept come straight from Privacy Policy section 8 (what stays: reports the person filed, spots they added and dishes they introduced, without their name; other people's reports about them).
 
 ## App review access
 
-Both stores ask how a reviewer signs in. Final Meal signs in with an email code, Apple or Google, so a reviewer cannot use a fixed password. **This is a gap that must be decided before App Store and Play public submission** (it does not affect TestFlight or Play internal testing). Claude's suggestion: a reviewer account with a fixed sign-in code for one address, set in the production auth settings; Josie approves it before submission. See `docs/known-gaps.md`.
+Both stores ask how a reviewer signs in. Final Meal signs in with an email code, Apple or Google, so a reviewer cannot use a fixed password. **This is a gap that must be decided before App Store and Play public submission** (it does not affect TestFlight or Play internal testing). On a new personal Play account the closed test (12 testers for 14 days) comes before public release, and Google reviews closed tracks, so Data safety, content rating, App access (this) and the location fix must be ready when the closed test starts, at least 14 days before public release. Supabase's fixed test sign-in codes are for phone numbers only (confirm what Supabase supports), so a fixed code for one email address is not available. Realistic options: (1) reviewers use Sign in with Apple on iPhone and Google on Android with a test account; (2) a reviewer mailbox on `finalmeal.app` (not a real person's email) that Claude reads the code from and hands over at review time; (3) a demo account if Supabase offers a way to do it safely. Claude recommends 1, with 2 as the backup. Josie decides (`docs/needs-from-josie.md`, store reviewer sign-in); see `docs/known-gaps.md` and [`../ops/stores.md`](../ops/stores.md).
 
 ## Other store forms
 
@@ -201,7 +200,7 @@ Both stores ask how a reviewer signs in. Final Meal signs in with an email code,
 | Apple | Export compliance (asked for each build) | Uses encryption: only standard HTTPS and the operating system's own encryption, so it qualifies for the exemption (confirm the wording in the console) |
 | Apple | Content rights | Contains only content people add themselves and place data under open licences (Overture Maps, GeoNames, OpenStreetMap through OpenFreeMap); credits are in Settings, About |
 | Apple | Sign in with Apple | Offered alongside Google and email, as Apple requires |
-| Apple | User-generated content rules | Report (`More options`), block (Blocked accounts), a contact (`hello@finalmeal.app`) and the Terms are all in the app and web |
+| Apple | User-generated content rules (guideline 1.2) | Report (`More options`), block (Blocked accounts), a contact (`hello@finalmeal.app`) and the Terms are in the app and web. There is no filter before something is posted and no zero-tolerance clause yet (`docs/known-gaps.md`), so decide before submission |
 | Both | Ads | None |
 | Both | In-app purchases | None |
 | Google | Government, financial and health apps | None of these |
