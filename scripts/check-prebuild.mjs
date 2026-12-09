@@ -102,6 +102,14 @@ export function checkNative(dir) {
     'Android: application id missing',
   );
 
+  // The advertising ID is blocked: either absent, or removed with tools:node="remove".
+  const adId = manifest.match(
+    /<uses-permission\b[^>]*com\.google\.android\.gms\.permission\.AD_ID[^>]*>/,
+  );
+  assert.ok(
+    adId === null || /tools:node="remove"/.test(adId[0]),
+    'Android: the advertising ID permission is not removed',
+  );
   // No current location, ever: nothing may ask for it in the background.
   assert.ok(!/ACCESS_BACKGROUND_LOCATION/.test(manifest), 'Android: background location requested');
   assert.ok(!/NSLocationAlways/.test(plist), 'iOS: always-location usage text present');
