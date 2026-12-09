@@ -479,7 +479,9 @@ describe('SessionProvider', () => {
         </SessionProvider>,
       );
       await waitFor(() => expect(state().profile).toBe('josie'));
-      await waitFor(async () => expect((await readCached('u1', 'profile'))?.value).toEqual(PROFILE));
+      await waitFor(async () =>
+        expect((await readCached('u1', 'profile'))?.value).toEqual(PROFILE),
+      );
       expect(latest.profileFromCache).toBe(false);
     });
 
@@ -554,6 +556,32 @@ describe('SessionProvider', () => {
       await waitFor(() => expect(state().error).toBe('Can’t reach the kitchen right now.'));
       expect(state().profile).toBeNull();
       expect(await cacheKeys('u1')).toEqual([]);
+    });
+
+    it('does not use up the launch’s attestation on a saved profile; it runs after the first good refresh', async () => {
+      await saveCached('u1', 'profile', PROFILE);
+      mockGetMyProfile.mockRejectedValueOnce(new TypeError('fetch failed'));
+      const { client } = fakeClient(SESSION);
+      await render(
+        <SessionProvider client={client}>
+          <Probe />
+        </SessionProvider>,
+      );
+      await waitFor(() => expect(latest.profileFromCache).toBe(true));
+      expect(mockAttest).not.toHaveBeenCalled();
+      mockGetMyProfile.mockResolvedValue(PROFILE);
+      await fireEvent.press(screen.getByTestId('refresh'));
+      await waitFor(() => expect(mockAttest).toHaveBeenCalledWith(client, 'u1'));
+    });
+
+    it('clears leftover copies when the launch finds nobody signed in', async () => {
+      await saveCached('old', 'feed', ['x']);
+      await render(
+        <SessionProvider client={fakeClient(null).client}>
+          <Probe />
+        </SessionProvider>,
+      );
+      await waitFor(async () => expect(await cacheKeys('old')).toEqual([]));
     });
 
     it('switching straight from one person to another clears the first person’s cache', async () => {

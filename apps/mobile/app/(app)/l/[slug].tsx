@@ -4,6 +4,7 @@ import {
   ActivityIndicator,
   Alert,
   Pressable,
+  RefreshControl,
   ScrollView,
   Share,
   StyleSheet,
@@ -154,6 +155,7 @@ export default function SharedList() {
   const [loaded, setLoaded] = useState<Loaded | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const [tries, setTries] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
   const [view, setView] = useState<ListView>('list');
   const [tapped, setTapped] = useState<string | null>(null);
   const [turnOnError, setTurnOnError] = useState<string | null>(null);
@@ -162,9 +164,8 @@ export default function SharedList() {
 
   const validSlug = slugFromPath(`/l/${slug}`) !== null;
   // Each list you open is kept (the last five) so it can be read again offline.
-  const { run: loadList, offline } = useCachedLoad<Loaded>(
-    validSlug ? `list:${slug}` : null,
-    () => getSharedList(getSupabase(), slug),
+  const { run: loadList, offline } = useCachedLoad<Loaded>(validSlug ? `list:${slug}` : null, () =>
+    getSharedList(getSupabase(), slug),
   );
 
   useEffect(() => {
@@ -175,14 +176,18 @@ export default function SharedList() {
     }
     let cancelled = false;
     setError(null);
-    loadList().then(
-      ({ value }) => {
-        if (!cancelled) setLoaded(value);
-      },
-      (e) => {
-        if (!cancelled) setError(friendlyMessage(e));
-      },
-    );
+    loadList()
+      .then(
+        ({ value }) => {
+          if (!cancelled) setLoaded(value);
+        },
+        (e) => {
+          if (!cancelled) setError(friendlyMessage(e));
+        },
+      )
+      .finally(() => {
+        if (!cancelled) setRefreshing(false);
+      });
     return () => {
       cancelled = true;
     };
@@ -330,7 +335,22 @@ export default function SharedList() {
       <>
         {offline ? <OfflineBanner style={styles.offline} /> : null}
         {view === 'list' ? (
-          <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+          <ScrollView
+            testID="shared-list-scroll"
+            contentContainerStyle={styles.content}
+            showsVerticalScrollIndicator={false}
+            refreshControl={
+              <RefreshControl
+                refreshing={refreshing}
+                onRefresh={() => {
+                  setRefreshing(true);
+                  setTries((n) => n + 1);
+                }}
+                tintColor={colors.smoke}
+                colors={[colors.emberGlow]}
+              />
+            }
+          >
             {header}
             {off}
             <ViewToggle value={view} onChange={setView} />

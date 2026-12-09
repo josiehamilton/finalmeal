@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, render, screen } from '@testing-library/react-native';
 import { Text } from 'react-native';
-import { clearCached, readCached, saveCached, useCachedLoad } from './offline-cache';
+import { clearCached, readCached, removeCached, saveCached, useCachedLoad } from './offline-cache';
 import type { CacheKey } from './offline-cache';
 
 let mockUserId: string | null = 'A';
@@ -42,7 +42,8 @@ describe('the offline cache', () => {
       jest.useRealTimers();
     }
     expect(await readCached('A', 'list:s1')).toBeNull();
-    for (let i = 2; i <= 6; i++) expect(await readCached('A', `list:s${i}` as CacheKey)).not.toBeNull();
+    for (let i = 2; i <= 6; i++)
+      expect(await readCached('A', `list:s${i}` as CacheKey)).not.toBeNull();
     expect(await readCached('A', 'feed')).not.toBeNull();
   });
 
@@ -123,5 +124,79 @@ describe('useCachedLoad', () => {
     await render(<Probe cacheKey="list:s" load={() => Promise.resolve(null)} />);
     await runIt();
     expect(await keys()).toEqual([]);
+  });
+  it('only the newest run may flip offline: a slow older failure cannot undo a newer good load', async () => {
+    await saveCached('A', 'feed', 'old');
+    let failSlow: (e: unknown) => void = () => {};
+    const slow = () => new Promise<string>((_, reject) => (failSlow = reject));
+    const view = await render(<Probe cacheKey="feed" load={slow} />);
+    let first: Promise<unknown> = Promise.resolve();
+    await act(async () => {
+      first = last.run().catch(() => null);
+    });
+    await view.rerender(<Probe cacheKey="feed" load={() => Promise.resolve('new')} />);
+    expect(await runIt()).toEqual({ value: 'new', fromCache: false });
+    await act(async () => {
+      failSlow(new TypeError('Network request failed'));
+      await first;
+    });
+    expect(screen.getByText('online')).toBeOnTheScreen();
+  });
+
+  it('a late older success cannot overwrite a newer saved copy', async () => {
+    let finishSlow: (v: string) => void = () => {};
+    const slow = () => new Promise<string>((resolve) => (finishSlow = resolve));
+    const view = await render(<Probe cacheKey="feed" load={slow} />);
+    let first: Promise<unknown> = Promise.resolve();
+    await act(async () => {
+      first = last.run();
+    });
+    await view.rerender(<Probe cacheKey="feed" load={() => Promise.resolve('newer')} />);
+    await runIt();
+    await act(async () => {
+      finishSlow('older');
+      await first;
+    });
+    expect((await readCached('A', 'feed'))?.value).toBe('newer');
+  });
+
+  it('a run still in flight when the person signs out saves nothing for them', async () => {
+    let finish: (v: string) => void = () => {};
+    const load = () => new Promise<string>((resolve) => (finish = resolve));
+    const view = await render(<Probe cacheKey="feed" load={load} />);
+    let pending: Promise<unknown> = Promise.resolve();
+    await act(async () => {
+      pending = last.run();
+    });
+    mockUserId = null;
+    await view.rerender(<Probe cacheKey="feed" load={load} />);
+    await act(async () => {
+      finish('x');
+      await pending;
+    });
+    expect(await keys()).toEqual([]);
+  });
+
+  it('goes back to online when the key or the person changes', async () => {
+    await saveCached('A', 'feed', 'old');
+    const view = await render(<Probe cacheKey="feed" load={down} />);
+    await runIt();
+    expect(screen.getByText('offline')).toBeOnTheScreen();
+    await view.rerender(<Probe cacheKey="profile" load={down} />);
+    expect(screen.getByText('online')).toBeOnTheScreen();
+  });
+
+  it('a null result drops the saved copy, so a removed list is not served offline', async () => {
+    await saveCached('A', 'list:gone', { x: 1 });
+    await render(<Probe cacheKey="list:gone" load={() => Promise.resolve(null)} />);
+    await runIt();
+    expect(await readCached('A', 'list:gone')).toBeNull();
+  });
+
+  it('removeCached removes one entry', async () => {
+    await saveCached('A', 'feed', 1);
+    await saveCached('A', 'profile', 2);
+    await removeCached('A', 'feed');
+    expect(await keys()).toEqual(['cache:v1:A:profile']);
   });
 });

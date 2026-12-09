@@ -55,13 +55,7 @@ function filterFor(chip: ChipOption | null): PickFilter {
 export default function You() {
   const router = useRouter();
   const pathname = usePathname();
-  const {
-    profile,
-    loading,
-    error: sessionError,
-    profileFromCache,
-    refreshProfile,
-  } = useSession();
+  const { profile, loading, error: sessionError, profileFromCache, refreshProfile } = useSession();
   const { run: runPicks, offline: picksOffline } = useCachedLoad<Pick[]>('picks', () =>
     getMyPicks(getSupabase()),
   );

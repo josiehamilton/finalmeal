@@ -12,13 +12,14 @@ import {
   checkSession,
   friendlyCode,
   friendlyMessage,
-  getMyProfile,   signOut,
+  getMyProfile,
+  signOut,
   throwIfError,
 } from '@finalmeal/api';
 import type { FinalMealClient, MyProfile } from '@finalmeal/api';
 import { attestOncePerLaunch } from '../lib/attestation';
 import { setCrashUser } from '../lib/crash-reports';
-import { clearCached, readCached, saveCached } from '../lib/offline-cache';
+import { clearCached, readCached, saveCached } from '../lib/offline-store';
 import { registerForPushIfAvailable } from '../lib/push';
 import { getSupabase } from '../lib/supabase';
 import { clearFollowStates } from '../state/follow-store';
@@ -140,6 +141,8 @@ export function SessionProvider({ client, children }: SessionProviderProps) {
     const before = previousUserId.current;
     previousUserId.current = userId;
     if (typeof before === 'string' && before !== userId) void clearCached(before);
+    // Launch with nobody signed in: whatever an earlier person left behind goes too.
+    if (before === undefined && userId === null) void clearCached();
   }, [userId]);
 
   useEffect(() => {
@@ -190,7 +193,9 @@ export function SessionProvider({ client, children }: SessionProviderProps) {
   // Tell the server this device exists once the person is onboarded: on the first load, or when
   // they finish onboarding in this launch. The module's per-launch Set keeps it to one call.
   const onboardedUserId =
-    result && userId && result.userId === userId && result.profile?.onboarded ? userId : null;
+    result && userId && result.userId === userId && result.profile?.onboarded && !result.fromCache
+      ? userId
+      : null;
   useEffect(() => {
     const active = clientRef.current;
     if (onboardedUserId && active) attestOncePerLaunch(active, onboardedUserId);

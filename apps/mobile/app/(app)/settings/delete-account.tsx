@@ -83,10 +83,11 @@ export default function DeleteAccount() {
 
   /** Signs out on this device only; the sign-in gate then shows Welcome. */
   async function leave(): Promise<boolean> {
+    // The account is gone whether or not signing out works: its saved copies must not be left on
+    // the phone, or an offline launch could open the Feed from them.
+    await clearCached();
     try {
       await signOut(getSupabase(), 'local');
-      // The deleted person's saved copies must not be left on the phone.
-      await clearCached();
       return true;
     } catch {
       // Still signed in on this device, though the account may be gone: go to Welcome ourselves.

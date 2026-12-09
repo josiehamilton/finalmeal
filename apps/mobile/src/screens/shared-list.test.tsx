@@ -433,22 +433,45 @@ describe('a shared list offline', () => {
     expect(screen.queryByText(OFFLINE)).toBeNull();
   });
 
-  it('shows the existing error without a saved copy, and for non-network failures', async () => {
+  it('shows the existing error without a saved copy', async () => {
     mockGet.mockRejectedValue(new TypeError('Network request failed'));
     await show();
     expect(screen.getByText('Can’t reach the kitchen right now.')).toBeOnTheScreen();
     expect(screen.queryByText(OFFLINE)).toBeNull();
-    await openOnceOnline2();
   });
 
-  async function openOnceOnline2() {
-    mockGet.mockResolvedValue({ list: makeSharedListView(), picks: makeSharedListPicks() });
+  it('shows the existing error for a failure that is not the network, even with a saved copy', async () => {
     await openOnceOnline();
     mockGet.mockRejectedValue(new Error('boom'));
     await show();
     expect(screen.queryByText(OFFLINE)).toBeNull();
     expect(screen.queryByText('Josie’s Vancouver')).toBeNull();
-  }
+  });
+
+  it('drops the saved copy of a list that is now turned off or blocked', async () => {
+    await openOnceOnline();
+    mockGet.mockResolvedValue(null as never);
+    await show();
+    expect(screen.getByText('This list isn’t available.')).toBeOnTheScreen();
+    expect(await AsyncStorage.getItem('cache:v1:A:list:josies-vancouver')).toBeNull();
+    mockGet.mockRejectedValue(new TypeError('Network request failed'));
+    await show();
+    expect(screen.queryByText(OFFLINE)).toBeNull();
+    expect(screen.queryByText('Josie’s Vancouver')).toBeNull();
+  });
+
+  it('pulling to refresh while offline asks again and hides the banner on success', async () => {
+    await openOnceOnline();
+    mockGet.mockRejectedValueOnce(new TypeError('Network request failed'));
+    await show();
+    expect(screen.getByText(OFFLINE)).toBeOnTheScreen();
+    mockGet.mockClear();
+    await act(async () => {
+      screen.getByTestId('shared-list-scroll').props.refreshControl.props.onRefresh();
+    });
+    expect(mockGet).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(OFFLINE)).toBeNull();
+  });
 
   it('keeps only five saved lists', async () => {
     for (const slug of ['list-a', 'list-b', 'list-c', 'list-d', 'list-e', 'list-f']) {

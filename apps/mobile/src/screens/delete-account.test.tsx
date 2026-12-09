@@ -281,6 +281,14 @@ describe('Delete account', () => {
     expect(alert).not.toHaveBeenCalledWith('Your account is deleted.');
   });
 
+  it('clears the saved copies even when signing out fails after the deletion', async () => {
+    await AsyncStorage.setItem('cache:v1:u1:profile', '{}');
+    mockSignOut.mockRejectedValue(new TypeError('Network request failed'));
+    await reachConfirmation();
+    await act(async () => alertButton('Delete your account for good?', 'Delete').onPress?.());
+    expect(await AsyncStorage.getItem('cache:v1:u1:profile')).toBeNull();
+  });
+
   it('if signing out fails after the deletion, Back is free again and it goes to Welcome', async () => {
     mockSignOut.mockRejectedValue(new TypeError('Network request failed'));
     await reachConfirmation();
