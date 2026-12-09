@@ -66,6 +66,7 @@ export default async function SharedListPage({ params, searchParams }: PageProps
       view={view}
       joined={joined}
       reportOnArrival={rawReport === '1'}
+      authError={(Array.isArray(query.auth_error) ? query.auth_error[0] : query.auth_error) === '1'}
       updated={updatedAgo(result.list.updatedAt, new Date())}
     />
   );

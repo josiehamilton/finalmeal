@@ -65,6 +65,45 @@ export async function signInWithIdToken(
   }
 }
 
+/** Failures of a redirect sign-in are all `sign_in_failed`, except an outage or rate limit. */
+function asSignInFailure(error: Parameters<typeof throwIfError>[0]): void {
+  try {
+    throwIfError(error);
+  } catch (e) {
+    if (e instanceof ApiError && ['network', 'timeout', 'rate_limited'].includes(e.code)) throw e;
+    throw new ApiError('Sign-in failed', 'sign_in_failed');
+  }
+}
+
+/**
+ * Starts a sign-in with Apple or Google through the browser (PKCE): the browser leaves for the
+ * provider and comes back to `redirectTo` with a `code`. The client must use `flowType: 'pkce'`.
+ */
+export async function signInWithProvider(
+  client: FinalMealClient,
+  provider: 'apple' | 'google',
+  redirectTo: string,
+): Promise<void> {
+  let error: Parameters<typeof throwIfError>[0];
+  try {
+    ({ error } = await client.auth.signInWithOAuth({ provider, options: { redirectTo } }));
+  } catch {
+    throw new ApiError('Sign-in failed', 'sign_in_failed');
+  }
+  asSignInFailure(error);
+}
+
+/** Finishes a redirect sign-in: trades the `code` in the return address for a session. Never logs the code. */
+export async function exchangeAuthCode(client: FinalMealClient, code: string): Promise<void> {
+  let error: Parameters<typeof throwIfError>[0];
+  try {
+    ({ error } = await client.auth.exchangeCodeForSession(code));
+  } catch {
+    throw new ApiError('Sign-in failed', 'sign_in_failed');
+  }
+  asSignInFailure(error);
+}
+
 /** Signs out everywhere by default, or on this device only (works without the network). */
 export async function signOut(
   client: FinalMealClient,

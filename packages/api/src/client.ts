@@ -22,6 +22,8 @@ export interface FinalMealClientOptions {
     persistSession?: boolean;
     autoRefreshToken?: boolean;
     detectSessionInUrl?: boolean;
+    /** `pkce` for redirect sign-in (Apple or Google on the web). */
+    flowType?: 'pkce' | 'implicit';
   };
 }
 

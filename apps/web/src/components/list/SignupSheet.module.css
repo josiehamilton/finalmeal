@@ -73,6 +73,46 @@
   color: var(--fm-smoke);
 }
 
+.apple,
+.google {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 54px;
+  padding: 0;
+  border-radius: var(--fm-radius-input);
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+}
+
+.apple {
+  border: 0;
+  background: var(--fm-bone);
+  color: var(--fm-night);
+}
+
+.google {
+  border: 1px solid var(--fm-line-strong);
+  background: transparent;
+  color: var(--fm-bone);
+}
+
+.apple:disabled,
+.google:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.error {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--fm-ember-glow);
+}
+
 .email {
   display: flex;
   align-items: center;

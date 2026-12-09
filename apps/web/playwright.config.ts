@@ -2,6 +2,7 @@ import { defineConfig, devices } from '@playwright/test';
 
 export const MAIN_URL = 'http://localhost:3000';
 export const BROKEN_API_URL = 'http://localhost:3001';
+export const OAUTH_URL = 'http://localhost:3002';
 
 export default defineConfig({
   testDir: './e2e',
@@ -37,6 +38,17 @@ export default defineConfig({
       env: {
         NEXT_PUBLIC_SUPABASE_URL: 'http://127.0.0.1:1',
         NEXT_DIST_DIR: '.next-broken-api',
+      },
+    },
+    {
+      // Same app with Apple and Google sign-in switched on (the buttons come from a build-time variable).
+      command: 'pnpm dev --port 3002',
+      url: OAUTH_URL,
+      reuseExistingServer: !process.env.CI,
+      timeout: 120_000,
+      env: {
+        NEXT_PUBLIC_AUTH_PROVIDERS: 'apple,google',
+        NEXT_DIST_DIR: '.next-oauth',
       },
     },
   ],

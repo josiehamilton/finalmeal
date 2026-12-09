@@ -2,8 +2,10 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   checkAccountGone,
   checkSession,
+  exchangeAuthCode,
   sendEmailCode,
   signInWithIdToken,
+  signInWithProvider,
   signOut,
   verifyEmailCode,
 } from './auth';
@@ -281,5 +283,58 @@ describe('signInWithIdToken', () => {
         token: 'x',
       }),
     ).rejects.toMatchObject({ code: 'sign_in_failed' });
+  });
+});
+
+describe('signInWithProvider', () => {
+  it('starts the redirect sign-in with the given return address', async () => {
+    const signInWithOAuth = vi.fn().mockResolvedValue({ data: {}, error: null });
+    await signInWithProvider(fakeClient({ signInWithOAuth }), 'google', 'https://x.test/cb');
+    expect(signInWithOAuth).toHaveBeenCalledWith({
+      provider: 'google',
+      options: { redirectTo: 'https://x.test/cb' },
+    });
+  });
+
+  it('maps a failure to sign_in_failed', async () => {
+    const signInWithOAuth = vi.fn().mockResolvedValue({
+      data: {},
+      error: { name: 'AuthApiError', message: 'bad', code: 'validation_failed', status: 400 },
+    });
+    await expect(
+      signInWithProvider(fakeClient({ signInWithOAuth }), 'apple', 'https://x.test/cb'),
+    ).rejects.toMatchObject({ code: 'sign_in_failed' });
+    await expect(
+      signInWithProvider(
+        fakeClient({ signInWithOAuth: vi.fn().mockRejectedValue(new Error('x')) }),
+        'apple',
+        'https://x.test/cb',
+      ),
+    ).rejects.toMatchObject({ code: 'sign_in_failed' });
+  });
+});
+
+describe('exchangeAuthCode', () => {
+  it('exchanges the code', async () => {
+    const exchangeCodeForSession = vi.fn().mockResolvedValue({ data: {}, error: null });
+    await exchangeAuthCode(fakeClient({ exchangeCodeForSession }), 'abc');
+    expect(exchangeCodeForSession).toHaveBeenCalledWith('abc');
+  });
+
+  it('maps a failure to sign_in_failed and keeps a network failure', async () => {
+    const bad = vi.fn().mockResolvedValue({
+      data: {},
+      error: { name: 'AuthApiError', message: 'bad', status: 400 },
+    });
+    await expect(
+      exchangeAuthCode(fakeClient({ exchangeCodeForSession: bad }), 'a'),
+    ).rejects.toMatchObject({ code: 'sign_in_failed' });
+    const net = vi.fn().mockResolvedValue({
+      data: {},
+      error: { name: 'AuthRetryableFetchError', message: 'fetch failed', status: 0 },
+    });
+    await expect(
+      exchangeAuthCode(fakeClient({ exchangeCodeForSession: net }), 'a'),
+    ).rejects.toMatchObject({ code: 'network' });
   });
 });

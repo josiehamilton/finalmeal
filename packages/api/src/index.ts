@@ -8,8 +8,10 @@ export { friendlyCode, friendlyMessage } from './friendly';
 export {
   checkAccountGone,
   checkSession,
+  exchangeAuthCode,
   sendEmailCode,
   signInWithIdToken,
+  signInWithProvider,
   signOut,
   verifyEmailCode,
 } from './auth';

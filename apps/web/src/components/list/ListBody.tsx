@@ -2,7 +2,7 @@
 
 import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { followUser, friendlyMessage, saveDish, unsaveDish } from '@finalmeal/api';
+import { ApiError, followUser, friendlyMessage, saveDish, unsaveDish } from '@finalmeal/api';
 import type { FollowState, SharedListPick, SharedListView } from '@finalmeal/api';
 import { chipOptions, firstName, groupPicksByPlace } from '@finalmeal/core';
 import ListNotFound from '@/app/l/[slug]/not-found';
@@ -44,6 +44,8 @@ interface ListBodyProps {
   joined?: PendingResult | null;
   /** `?report=1` from /join: open the report dialog once the viewer is known. */
   reportOnArrival?: boolean;
+  /** `?auth_error=1` from /auth/callback: Apple or Google sign-in did not work; reopen the sheet once with a message. */
+  authError?: boolean;
 }
 
 const KEEP: Reread = { status: 'keep' };
@@ -75,6 +77,7 @@ export function ListBody({
   updated,
   joined = null,
   reportOnArrival = false,
+  authError = false,
 }: ListBodyProps) {
   const session = useWebSession();
   const signedIn = session.status === 'signed_in';
@@ -82,6 +85,7 @@ export function ListBody({
   const [rereadDone, setRereadDone] = useState(false);
   const saving = useRef(new Set<string>());
   const [sheet, setSheet] = useState<PendingAction | null>(null);
+  const [sheetError, setSheetError] = useState<string | null>(null);
   const [savedOverride, setSavedOverride] = useState<Record<string, boolean>>({});
   const [followed, setFollowed] = useState<FollowState | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -119,6 +123,24 @@ export function ListBody({
       `${url.pathname}${url.search}${url.hash}`,
     );
   }, []);
+
+  // `?auth_error=1` is one-time too: take it out of the address and show the sheet again with the message.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (!authError && !url.searchParams.has('auth_error')) return;
+    url.searchParams.delete('auth_error');
+    window.history.replaceState(
+      window.history.state,
+      '',
+      `${url.pathname}${url.search}${url.hash}`,
+    );
+    if (!authError) return;
+    // The sheet is a portal into the body, so it can only open once the page is in the browser.
+    /* eslint-disable react-hooks/set-state-in-effect */
+    setSheetError(friendlyMessage(new ApiError('Sign-in failed', 'sign_in_failed')));
+    setSheet({ kind: 'join' });
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, [authError]);
 
   const reread = signedIn ? signedInReread : KEEP;
   const list = reread.status === 'ok' ? reread.list : serverList;
@@ -376,7 +398,16 @@ export function ListBody({
         </div>
       </div>
       {sheet && !signedIn ? (
-        <SignupSheet first={first} slug={list.slug} action={sheet} onClose={() => setSheet(null)} />
+        <SignupSheet
+          first={first}
+          slug={list.slug}
+          action={sheet}
+          error={sheetError}
+          onClose={() => {
+            setSheet(null);
+            setSheetError(null);
+          }}
+        />
       ) : null}
       {reportOpen ? <ReportDialog listId={list.id} onClose={closeReport} /> : null}
     </>

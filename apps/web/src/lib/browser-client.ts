@@ -17,6 +17,8 @@ export function browserClient(): FinalMealClient {
       autoRefreshToken: true,
       storage: window.localStorage,
       detectSessionInUrl: false,
+      // Apple and Google sign-in leave for the provider and return with a code; the code verifier waits in this browser.
+      flowType: 'pkce',
     },
   });
   return client;

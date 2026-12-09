@@ -65,6 +65,39 @@ export function JoinFlow({ next, action }: JoinFlowProps) {
   const emailInput = useRef<HTMLInputElement>(null);
   const digitRefs = useRef<Array<HTMLInputElement | null>>([]);
 
+  // Back from Apple or Google (or any earlier sign-in in this browser): skip the email and code.
+  // A profile means finish at once; none means the name step, filled in from the provider when it shared one.
+  const resumed = useRef(false);
+  useEffect(() => {
+    if (resumed.current) return;
+    resumed.current = true;
+    void (async () => {
+      try {
+        const { data } = await browserClient().auth.getSession();
+        const user = data.session?.user;
+        if (!user) return;
+        setBusy(true);
+        if (await getMyProfile(browserClient())) {
+          await finish();
+          return;
+        }
+        const meta = user.user_metadata as { full_name?: unknown; name?: unknown };
+        const full = [meta.full_name, meta.name].find((v) => typeof v === 'string' && v.trim());
+        if (typeof full === 'string') {
+          const [first = '', ...rest] = full.trim().split(/\s+/);
+          setFirstName(first.slice(0, 40));
+          setLastName(rest.join(' ').slice(0, 40));
+        }
+        setVerified(true);
+        go(3);
+        setBusy(false);
+      } catch {
+        // No usable session here: the email steps are still on screen.
+        setBusy(false);
+      }
+    })();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   const code = digits.join('');
   const displayName = `${firstName.trim()} ${lastName.trim()}`.trim().slice(0, 60);
 
