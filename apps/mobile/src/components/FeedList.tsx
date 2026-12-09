@@ -7,11 +7,13 @@ import { appendUniqueByKey } from '@finalmeal/core';
 import { colors } from '@finalmeal/ui-tokens';
 import { cityName } from '../lib/city-name';
 import { fontFamily } from '../lib/fonts';
+import { useCachedLoad } from '../lib/offline-cache';
 import { getSupabase } from '../lib/supabase';
 import { useSession } from '../providers/SessionProvider';
 import { useFollowedVersion } from '../state/follow-store';
 import { FeedCard } from './FeedCard';
 import { FeedEmpty } from './FeedEmpty';
+import { OfflineBanner } from './OfflineBanner';
 import type { FeedEmptyVariant } from './FeedEmpty';
 import { PhotoNotice } from './PhotoNotice';
 import { PrimaryButton } from './PrimaryButton';
@@ -58,6 +60,12 @@ export function FeedList({ mode }: FeedListProps) {
   // Nearby is relative to the home city, so changing it starts the feed over; Following ignores it.
   const cityKey = mode === 'nearby' ? homeCityId : null;
 
+  // Only the Following feed's first page is kept for offline viewing.
+  const { run: loadFirstPage, offline } = useCachedLoad<Page>(
+    mode === 'following' ? 'feed' : null,
+    () => fetchPage(mode, undefined),
+  );
+
   const [items, setItems] = useState<FeedItem[] | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -91,13 +99,15 @@ export function FeedList({ mode }: FeedListProps) {
       setError(null);
       if (pulled) setRefreshing(true);
       try {
-        const page = await fetchPage(mode, undefined);
+        const { value, fromCache } = await loadFirstPage();
         if (id !== loadId.current) return;
+        // A saved copy cannot be paged: its cursor is only good while online.
+        const page = fromCache ? { ...value, next: null } : value;
         itemsRef.current = page.items;
         nextRef.current = page.next;
         setItems(page.items);
         // An empty Following feed is worded by how many people you follow, so make that current.
-        if (mode === 'following' && page.items.length === 0)
+        if (mode === 'following' && page.items.length === 0 && !fromCache)
           refreshProfileRef.current().catch(() => {});
       } catch (e) {
         if (id === loadId.current) {
@@ -108,7 +118,7 @@ export function FeedList({ mode }: FeedListProps) {
         if (id === loadId.current) setRefreshing(false);
       }
     },
-    [mode],
+    [mode, loadFirstPage],
   );
 
   const loadMore = useCallback(
@@ -213,6 +223,7 @@ export function FeedList({ mode }: FeedListProps) {
       ItemSeparatorComponent={Gap}
       ListHeaderComponent={
         <>
+          {offline ? <OfflineBanner style={styles.notice} /> : null}
           <PhotoNotice style={styles.notice} />
           {error && !failed ? (
             <Text style={styles.error} accessibilityRole="alert">

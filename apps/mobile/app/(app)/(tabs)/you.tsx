@@ -26,11 +26,13 @@ import { FilterChips, chipKey } from '../../../src/components/FilterChips';
 import { FinalMealList } from '../../../src/components/FinalMealList';
 import { HonorableList } from '../../../src/components/HonorableList';
 import { Icon } from '../../../src/components/Icon';
+import { OfflineBanner } from '../../../src/components/OfflineBanner';
 import { PhotoNotice } from '../../../src/components/PhotoNotice';
 import { PrimaryButton } from '../../../src/components/PrimaryButton';
 import { ProfileHeader } from '../../../src/components/ProfileHeader';
 import { ProfileMapPanel } from '../../../src/components/ProfileMapPanel';
 import { fontFamily } from '../../../src/lib/fonts';
+import { useCachedLoad } from '../../../src/lib/offline-cache';
 import { getSupabase } from '../../../src/lib/supabase';
 import { useSession } from '../../../src/providers/SessionProvider';
 import { usePicksVersion } from '../../../src/state/pick-changes';
@@ -53,7 +55,17 @@ function filterFor(chip: ChipOption | null): PickFilter {
 export default function You() {
   const router = useRouter();
   const pathname = usePathname();
-  const { profile, loading, error: sessionError, refreshProfile } = useSession();
+  const {
+    profile,
+    loading,
+    error: sessionError,
+    profileFromCache,
+    refreshProfile,
+  } = useSession();
+  const { run: runPicks, offline: picksOffline } = useCachedLoad<Pick[]>('picks', () =>
+    getMyPicks(getSupabase()),
+  );
+  const offline = picksOffline || profileFromCache;
   const [tab, setTab] = useState<ProfileTab>('final');
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -72,7 +84,7 @@ export default function You() {
   /** Loads the person's picks. Rejects when they cannot be loaded, keeping any picks already shown. */
   async function loadPicks() {
     const id = ++loadId.current;
-    const loaded = await getMyPicks(getSupabase());
+    const { value: loaded } = await runPicks();
     if (id !== loadId.current) return;
     setPicks(loaded);
   }
@@ -214,6 +226,7 @@ export default function You() {
           onOpenFollowers={() => router.push(`/u/${profile.id}/follows?tab=followers`)}
           onOpenFollowing={() => router.push(`/u/${profile.id}/follows?tab=following`)}
         />
+        {offline ? <OfflineBanner style={styles.notice} /> : null}
         <PhotoNotice style={styles.notice} />
         {error ? (
           <Text style={styles.error} accessibilityRole="alert">

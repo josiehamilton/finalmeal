@@ -10,6 +10,7 @@ import { SettingsRow } from '../../../src/components/SettingsRow';
 import { fontFamily } from '../../../src/lib/fonts';
 import { unregisterPushOnSignOut } from '../../../src/lib/push';
 import { getSupabase } from '../../../src/lib/supabase';
+import { clearCached } from '../../../src/lib/offline-cache';
 import { useSession } from '../../../src/providers/SessionProvider';
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -36,6 +37,8 @@ export default function Settings() {
       // Forget this device's push token first: it needs the session that sign-out ends.
       await unregisterPushOnSignOut(getSupabase());
       await signOut(getSupabase());
+      // Nothing saved for offline viewing outlives the sign-in it belongs to.
+      await clearCached();
     } catch (e) {
       setError(friendlyMessage(e));
     }

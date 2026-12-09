@@ -19,6 +19,7 @@ import { ScreenHeader } from '../../../src/components/ScreenHeader';
 import { useDownloadMyData } from '../../../src/lib/export-file';
 import { fontFamily } from '../../../src/lib/fonts';
 import { useBlockBack, useBlockSwipeBack } from '../../../src/lib/use-block-back';
+import { clearCached } from '../../../src/lib/offline-cache';
 import { getSupabase } from '../../../src/lib/supabase';
 import { useSession } from '../../../src/providers/SessionProvider';
 
@@ -84,6 +85,8 @@ export default function DeleteAccount() {
   async function leave(): Promise<boolean> {
     try {
       await signOut(getSupabase(), 'local');
+      // The deleted person's saved copies must not be left on the phone.
+      await clearCached();
       return true;
     } catch {
       // Still signed in on this device, though the account may be gone: go to Welcome ourselves.

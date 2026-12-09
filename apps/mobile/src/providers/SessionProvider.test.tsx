@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { Pressable, Text } from 'react-native';
 import { getMyProfile } from '@finalmeal/api';
@@ -5,6 +6,7 @@ import type { FinalMealClient, MyProfile } from '@finalmeal/api';
 import { attestOncePerLaunch } from '../lib/attestation';
 import { setCrashUser } from '../lib/crash-reports';
 import { registerForPushIfAvailable } from '../lib/push';
+import { readCached, saveCached } from '../lib/offline-cache';
 import { SessionProvider, useSession } from './SessionProvider';
 import { clearJustOnboarded, markJustOnboarded, useJustOnboarded } from '../state/landing';
 import { setFollowState, useFollowState } from '../state/follow-store';
@@ -117,7 +119,8 @@ describe('SessionProvider', () => {
     });
   });
 
-  beforeEach(() => {
+  beforeEach(async () => {
+    await AsyncStorage.clear();
     mockGetMyProfile.mockReset();
     mockRegisterPush.mockReset();
     mockRegisterPush.mockResolvedValue('unavailable');
@@ -156,6 +159,7 @@ describe('SessionProvider', () => {
       await waitFor(() => expect(state().loading).toBe(false));
       expect(state().session).toBe(false);
       await signedOut.unmount();
+      await AsyncStorage.clear();
       mockGetMyProfile.mockRejectedValue(new TypeError('fetch failed'));
       await render(
         <SessionProvider client={fakeClient(SESSION).client}>
@@ -391,6 +395,9 @@ describe('SessionProvider', () => {
       </SessionProvider>,
     );
     await waitFor(() => expect(state().profile).toBe('josie'));
+    // No saved copy to fall back on (a saved copy would be used instead of failing).
+    await waitFor(async () => expect(await readCached('u1', 'profile')).not.toBeNull());
+    await AsyncStorage.clear();
 
     mockGetMyProfile.mockRejectedValueOnce(new TypeError('fetch failed'));
     let failure: unknown;
@@ -458,6 +465,110 @@ describe('SessionProvider', () => {
       expect(mockGetMyProfile).not.toHaveBeenCalled();
       await act(async () => release(VALID_USER));
       await waitFor(() => expect(state().profile).toBe('josie'));
+    });
+  });
+  describe('offline viewing', () => {
+    const cacheKeys = async (userId: string) =>
+      (await AsyncStorage.getAllKeys()).filter((k) => k.startsWith(`cache:v1:${userId}:`));
+
+    it('saves the profile after each good load', async () => {
+      mockGetMyProfile.mockResolvedValue(PROFILE);
+      await render(
+        <SessionProvider client={fakeClient(SESSION).client}>
+          <Probe />
+        </SessionProvider>,
+      );
+      await waitFor(() => expect(state().profile).toBe('josie'));
+      await waitFor(async () => expect((await readCached('u1', 'profile'))?.value).toEqual(PROFILE));
+      expect(latest.profileFromCache).toBe(false);
+    });
+
+    it('falls back to the saved profile when the network is down, so the app can open', async () => {
+      await saveCached('u1', 'profile', PROFILE);
+      mockGetMyProfile.mockRejectedValue(new TypeError('fetch failed'));
+      await render(
+        <SessionProvider client={fakeClient(SESSION).client}>
+          <Probe />
+        </SessionProvider>,
+      );
+      await waitFor(() => expect(state().loading).toBe(false));
+      expect(state().profile).toBe('josie');
+      expect(state().error).toBeNull();
+      expect(latest.profileFromCache).toBe(true);
+      // The cache an offline launch needs is not wiped by the launch-time change to this person.
+      expect(await readCached('u1', 'profile')).not.toBeNull();
+    });
+
+    it('a good refresh replaces the saved copy and clears profileFromCache', async () => {
+      await saveCached('u1', 'profile', PROFILE);
+      mockGetMyProfile.mockRejectedValueOnce(new TypeError('fetch failed'));
+      await render(
+        <SessionProvider client={fakeClient(SESSION).client}>
+          <Probe />
+        </SessionProvider>,
+      );
+      await waitFor(() => expect(latest.profileFromCache).toBe(true));
+      mockGetMyProfile.mockResolvedValue({ ...PROFILE, username: 'josie2' });
+      await fireEvent.press(screen.getByTestId('refresh'));
+      await waitFor(() => expect(latest.profileFromCache).toBe(false));
+      expect(state().profile).toBe('josie2');
+    });
+
+    it('shows the existing error for a failure that is not the network, or with no saved copy', async () => {
+      await saveCached('u1', 'profile', PROFILE);
+      mockGetMyProfile.mockRejectedValue(new Error('boom'));
+      const view = await render(
+        <SessionProvider client={fakeClient(SESSION).client}>
+          <Probe />
+        </SessionProvider>,
+      );
+      await waitFor(() => expect(state().error).not.toBeNull());
+      expect(state().profile).toBeNull();
+      await view.unmount();
+      await AsyncStorage.clear();
+      mockGetMyProfile.mockRejectedValue(new TypeError('fetch failed'));
+      await render(
+        <SessionProvider client={fakeClient(SESSION).client}>
+          <Probe />
+        </SessionProvider>,
+      );
+      await waitFor(() => expect(state().error).toBe('Can’t reach the kitchen right now.'));
+      expect(latest.profileFromCache).toBe(false);
+    });
+
+    it('signing out removes the first person’s cache, and the next person never gets it', async () => {
+      mockGetMyProfile.mockResolvedValue(PROFILE);
+      const { client, emit } = fakeClient(SESSION);
+      await render(
+        <SessionProvider client={client}>
+          <Probe />
+        </SessionProvider>,
+      );
+      await waitFor(async () => expect(await cacheKeys('u1')).not.toHaveLength(0));
+      await saveCached('u1', 'feed', ['a']);
+      await act(async () => emit('SIGNED_OUT', null));
+      await waitFor(async () => expect(await cacheKeys('u1')).toEqual([]));
+      // Person B signs in on the same phone and cannot reach the network: A's profile is not shown.
+      mockGetMyProfile.mockRejectedValue(new TypeError('fetch failed'));
+      await act(async () => emit('SIGNED_IN', { user: { id: 'u2' } }));
+      await waitFor(() => expect(state().error).toBe('Can’t reach the kitchen right now.'));
+      expect(state().profile).toBeNull();
+      expect(await cacheKeys('u1')).toEqual([]);
+    });
+
+    it('switching straight from one person to another clears the first person’s cache', async () => {
+      mockGetMyProfile.mockResolvedValue(PROFILE);
+      const { client, emit } = fakeClient(SESSION);
+      await render(
+        <SessionProvider client={client}>
+          <Probe />
+        </SessionProvider>,
+      );
+      await waitFor(async () => expect(await cacheKeys('u1')).not.toHaveLength(0));
+      mockGetMyProfile.mockResolvedValue({ ...PROFILE, id: 'u2', username: 'mike' });
+      await act(async () => emit('SIGNED_IN', { user: { id: 'u2' } }));
+      await waitFor(() => expect(state().profile).toBe('mike'));
+      expect(await cacheKeys('u1')).toEqual([]);
     });
   });
 });

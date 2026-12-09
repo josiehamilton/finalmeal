@@ -17,6 +17,7 @@ import { firstName, groupPicksByPlace, listUrl, slugFromPath } from '@finalmeal/
 import { colors } from '@finalmeal/ui-tokens';
 import { Icon } from '../../../src/components/Icon';
 import { MoreOptionsButton } from '../../../src/components/MoreOptionsButton';
+import { OfflineBanner } from '../../../src/components/OfflineBanner';
 import { PrimaryButton } from '../../../src/components/PrimaryButton';
 import { RestaurantGroup } from '../../../src/components/RestaurantGroup';
 import { ScreenHeader } from '../../../src/components/ScreenHeader';
@@ -27,6 +28,7 @@ import type { ListView } from '../../../src/components/ViewToggle';
 import { openDirections } from '../../../src/lib/directions';
 import { fontFamily } from '../../../src/lib/fonts';
 import { appLinkOrigin } from '../../../src/lib/link-origin';
+import { useCachedLoad } from '../../../src/lib/offline-cache';
 import { getSupabase } from '../../../src/lib/supabase';
 import { pinsForPicks } from '../../../src/map/pins';
 import { useFollow } from '../../../src/state/follow';
@@ -159,6 +161,11 @@ export default function SharedList() {
   const [turnOnBusy, setTurnOnBusy] = useState(false);
 
   const validSlug = slugFromPath(`/l/${slug}`) !== null;
+  // Each list you open is kept (the last five) so it can be read again offline.
+  const { run: loadList, offline } = useCachedLoad<Loaded>(
+    validSlug ? `list:${slug}` : null,
+    () => getSharedList(getSupabase(), slug),
+  );
 
   useEffect(() => {
     if (!validSlug) {
@@ -168,9 +175,9 @@ export default function SharedList() {
     }
     let cancelled = false;
     setError(null);
-    getSharedList(getSupabase(), slug).then(
-      (result) => {
-        if (!cancelled) setLoaded(result);
+    loadList().then(
+      ({ value }) => {
+        if (!cancelled) setLoaded(value);
       },
       (e) => {
         if (!cancelled) setError(friendlyMessage(e));
@@ -179,7 +186,7 @@ export default function SharedList() {
     return () => {
       cancelled = true;
     };
-  }, [slug, tries, validSlug]);
+  }, [slug, tries, validSlug, loadList]);
 
   // Coming back (from Edit list) shows the list as it is now; the first focus is the load above.
   const focusedOnce = useRef(false);
@@ -321,6 +328,7 @@ export default function SharedList() {
 
     body = (
       <>
+        {offline ? <OfflineBanner style={styles.offline} /> : null}
         {view === 'list' ? (
           <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
             {header}
@@ -425,6 +433,7 @@ export default function SharedList() {
 }
 
 const styles = StyleSheet.create({
+  offline: { marginHorizontal: 20, marginBottom: 8 },
   screen: { flex: 1, backgroundColor: colors.night },
   center: {
     flex: 1,

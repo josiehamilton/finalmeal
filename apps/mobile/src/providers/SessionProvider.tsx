@@ -8,10 +8,17 @@ import {
   useState,
 } from 'react';
 import type { ReactNode } from 'react';
-import { checkSession, friendlyMessage, getMyProfile, signOut, throwIfError } from '@finalmeal/api';
+import {
+  checkSession,
+  friendlyCode,
+  friendlyMessage,
+  getMyProfile,   signOut,
+  throwIfError,
+} from '@finalmeal/api';
 import type { FinalMealClient, MyProfile } from '@finalmeal/api';
 import { attestOncePerLaunch } from '../lib/attestation';
 import { setCrashUser } from '../lib/crash-reports';
+import { clearCached, readCached, saveCached } from '../lib/offline-cache';
 import { registerForPushIfAvailable } from '../lib/push';
 import { getSupabase } from '../lib/supabase';
 import { clearFollowStates } from '../state/follow-store';
@@ -29,9 +36,12 @@ export interface SessionState {
   loading: boolean;
   /** Friendly copy when the profile could not be loaded (or the app is misconfigured). */
   error: string | null;
+  /** True while `profile` is the saved copy from the last good load (the network was down). */
+  profileFromCache: boolean;
   /**
    * Reloads the profile for whoever the client says is signed in. Resolves to the profile, or
    * null only when it is genuinely absent (signed out, or signed in with no profile row yet).
+   * Resolves to the saved copy when the network is down and one exists (`profileFromCache`).
    * Rejects when the load fails (the friendly text is also in `error`), so callers must not
    * treat a failure as "no profile": use friendlyMessage(e) on the rejection.
    */
@@ -42,6 +52,7 @@ interface ProfileResult {
   userId: string;
   profile: MyProfile | null;
   error: string | null;
+  fromCache: boolean;
 }
 
 const SessionContext = createContext<SessionState | null>(null);
@@ -69,15 +80,30 @@ export function SessionProvider({ client, children }: SessionProviderProps) {
     const request = ++requestRef.current;
     try {
       const profile = await getMyProfile(active);
-      if (request === requestRef.current) setResult({ userId, profile, error: null });
+      if (request === requestRef.current) {
+        setResult({ userId, profile, error: null, fromCache: false });
+        // Kept for an offline launch. Not after sign-out or a newer load: it would outlive its owner.
+        if (profile) void saveCached(userId, 'profile', profile);
+      }
       return profile;
     } catch (e) {
+      // No connection: open on the last good profile rather than on Welcome with an error.
+      if (friendlyCode(e) === 'network') {
+        const cached = await readCached<MyProfile>(userId, 'profile');
+        if (cached) {
+          if (request === requestRef.current) {
+            setResult({ userId, profile: cached.value, error: null, fromCache: true });
+          }
+          return cached.value;
+        }
+      }
       if (request === requestRef.current) {
         // Keep the last good profile for this person; only the error changes.
         setResult((prev) => ({
           userId,
           profile: prev?.userId === userId ? prev.profile : null,
           error: friendlyMessage(e),
+          fromCache: prev?.userId === userId ? prev.fromCache : false,
         }));
       }
       throw e;
@@ -104,6 +130,16 @@ export function SessionProvider({ client, children }: SessionProviderProps) {
   // Crash reports carry the profile id (the account id) and nothing else about the person.
   useEffect(() => {
     if (userId !== undefined) setCrashUser(userId);
+  }, [userId]);
+
+  // The offline copies belong to one person. When the signed-in person changes to another or to
+  // nobody, the old copies go. The launch-time change from "not known yet" to a person is not that:
+  // clearing then would wipe the very copies an offline launch needs.
+  const previousUserId = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    const before = previousUserId.current;
+    previousUserId.current = userId;
+    if (typeof before === 'string' && before !== userId) void clearCached(before);
   }, [userId]);
 
   useEffect(() => {
@@ -178,6 +214,7 @@ export function SessionProvider({ client, children }: SessionProviderProps) {
       profile: forUser?.profile ?? null,
       loading: setupError ? false : session === undefined || (session !== null && !forUser),
       error: setupError ?? forUser?.error ?? null,
+      profileFromCache: forUser?.fromCache ?? false,
       refreshProfile,
     };
   }, [session, result, userId, setupError, refreshProfile]);

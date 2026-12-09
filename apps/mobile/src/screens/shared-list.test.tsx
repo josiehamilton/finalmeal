@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Alert, Share } from 'react-native';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import {
@@ -48,6 +49,10 @@ jest.mock('../lib/supabase', () => ({
   getSupabase: () => ({ fake: 'client' }),
   resolveLocalUrl: (url: string) => url,
 }));
+let mockUserId: string | null = null;
+jest.mock('../providers/SessionProvider', () => ({
+  useSession: () => ({ session: mockUserId ? { user: { id: mockUserId } } : null }),
+}));
 jest.mock('../lib/directions', () => ({ openDirections: jest.fn() }));
 
 const mockGet = jest.mocked(getSharedList);
@@ -64,7 +69,9 @@ async function show() {
   await act(async () => {});
 }
 
-beforeEach(() => {
+beforeEach(async () => {
+  await AsyncStorage.clear();
+  mockUserId = null;
   jest.useFakeTimers({ now: NOW });
   jest.clearAllMocks();
   resetMapMock();
@@ -391,5 +398,66 @@ describe('fix round 1', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Directions to Marutama' }));
     await act(async () => {});
     expect(alert).toHaveBeenCalledWith(friendlyMessage(null));
+  });
+});
+
+describe('a shared list offline', () => {
+  const OFFLINE = 'You’re offline. Showing what you saw last.';
+  beforeEach(() => {
+    mockUserId = 'A';
+  });
+
+  async function openOnceOnline() {
+    const view = await render(<SharedList />);
+    await act(async () => {});
+    await view.unmount();
+  }
+
+  it('shows the saved list and the banner when it cannot be reached', async () => {
+    await openOnceOnline();
+    mockGet.mockRejectedValue(new TypeError('Network request failed'));
+    await show();
+    expect(screen.getByText('Josie’s Vancouver')).toBeOnTheScreen();
+    expect(screen.getByText(OFFLINE)).toBeOnTheScreen();
+  });
+
+  it('hides the banner once the list loads again', async () => {
+    await openOnceOnline();
+    mockGet.mockRejectedValueOnce(new TypeError('Network request failed'));
+    await show();
+    expect(screen.getByText(OFFLINE)).toBeOnTheScreen();
+    // Coming back to the screen asks again.
+    await act(async () => {
+      mockFocus?.();
+    });
+    expect(screen.queryByText(OFFLINE)).toBeNull();
+  });
+
+  it('shows the existing error without a saved copy, and for non-network failures', async () => {
+    mockGet.mockRejectedValue(new TypeError('Network request failed'));
+    await show();
+    expect(screen.getByText('Can’t reach the kitchen right now.')).toBeOnTheScreen();
+    expect(screen.queryByText(OFFLINE)).toBeNull();
+    await openOnceOnline2();
+  });
+
+  async function openOnceOnline2() {
+    mockGet.mockResolvedValue({ list: makeSharedListView(), picks: makeSharedListPicks() });
+    await openOnceOnline();
+    mockGet.mockRejectedValue(new Error('boom'));
+    await show();
+    expect(screen.queryByText(OFFLINE)).toBeNull();
+    expect(screen.queryByText('Josie’s Vancouver')).toBeNull();
+  }
+
+  it('keeps only five saved lists', async () => {
+    for (const slug of ['list-a', 'list-b', 'list-c', 'list-d', 'list-e', 'list-f']) {
+      mockParams = { slug };
+      jest.setSystemTime(Date.now() + 60_000);
+      await openOnceOnline();
+    }
+    const keys = (await AsyncStorage.getAllKeys()).filter((k) => k.startsWith('cache:v1:A:list:'));
+    expect(keys).toHaveLength(5);
+    expect(keys).not.toContain('cache:v1:A:list:list-a');
   });
 });

@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { getMyPicks } from '@finalmeal/api';
 import You from '../../app/(app)/(tabs)/you';
@@ -22,9 +23,12 @@ const mockRefresh = jest.fn();
 let mockProfile: ReturnType<typeof makeProfile> | null = makeProfile();
 let mockSessionError: string | null = null;
 let mockLoading = false;
+let mockUserId: string | null = null;
+let mockFromCache = false;
 jest.mock('../providers/SessionProvider', () => ({
   useSession: () => ({
-    session: {},
+    session: mockUserId ? { user: { id: mockUserId } } : {},
+    profileFromCache: mockFromCache,
     profile: mockProfile,
     loading: mockLoading,
     error: mockSessionError,
@@ -33,7 +37,10 @@ jest.mock('../providers/SessionProvider', () => ({
 }));
 
 describe('You tab', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    await AsyncStorage.clear();
+    mockUserId = null;
+    mockFromCache = false;
     jest.clearAllMocks();
     resetMapMock();
     resetPickChanges();
@@ -548,6 +555,63 @@ describe('You tab', () => {
       expect(mockRefresh).not.toHaveBeenCalled();
       await act(async () => announcePicksChanged());
       expect(mockRefresh).toHaveBeenCalledTimes(1);
+    });
+  });
+  describe('offline', () => {
+    const OFFLINE = 'You’re offline. Showing what you saw last.';
+    beforeEach(() => {
+      mockUserId = 'A';
+    });
+
+    it('shows the saved picks and the banner when the picks cannot be reached', async () => {
+      mockGetPicks.mockResolvedValueOnce(seedPicks());
+      const view = await render(<You />);
+      expect(await screen.findByText('Pork Gyro')).toBeOnTheScreen();
+      expect(screen.queryByText(OFFLINE)).toBeNull();
+      await view.unmount();
+      mockGetPicks.mockRejectedValue(new TypeError('Network request failed'));
+      await render(<You />);
+      expect(await screen.findByText('Pork Gyro')).toBeOnTheScreen();
+      expect(screen.getByText(OFFLINE)).toBeOnTheScreen();
+    });
+
+    it('shows the banner when the profile itself came from the saved copy', async () => {
+      mockFromCache = true;
+      await render(<You />);
+      expect(await screen.findByText(OFFLINE)).toBeOnTheScreen();
+    });
+
+    it('hides the banner after a successful refresh', async () => {
+      mockGetPicks.mockResolvedValueOnce(seedPicks());
+      const view = await render(<You />);
+      await screen.findByText('Pork Gyro');
+      await view.unmount();
+      mockGetPicks.mockRejectedValueOnce(new TypeError('Network request failed'));
+      await render(<You />);
+      expect(await screen.findByText(OFFLINE)).toBeOnTheScreen();
+      mockGetPicks.mockResolvedValue(seedPicks());
+      await act(async () => {
+        await screen.getByTestId('you-scroll').props.refreshControl.props.onRefresh();
+      });
+      expect(screen.queryByText(OFFLINE)).toBeNull();
+    });
+
+    it('shows the existing error for a failure that is not the network, even with a saved copy', async () => {
+      mockGetPicks.mockResolvedValueOnce(seedPicks());
+      const view = await render(<You />);
+      await screen.findByText('Pork Gyro');
+      await view.unmount();
+      mockGetPicks.mockRejectedValue(new Error('boom'));
+      await render(<You />);
+      expect(await screen.findByRole('alert')).toBeOnTheScreen();
+      expect(screen.queryByText(OFFLINE)).toBeNull();
+    });
+
+    it('shows no banner and the existing Try again without a saved copy', async () => {
+      mockGetPicks.mockRejectedValue(new TypeError('Network request failed'));
+      await render(<You />);
+      expect(await screen.findByText('Can’t reach the kitchen right now.')).toBeOnTheScreen();
+      expect(screen.queryByText(OFFLINE)).toBeNull();
     });
   });
 });

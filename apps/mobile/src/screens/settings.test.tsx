@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Alert } from 'react-native';
 import type { AlertButton } from 'react-native';
@@ -132,6 +133,17 @@ describe('Settings', () => {
     const logOut = confirmButtons().find((b) => b.text === 'Log out');
     await logOut?.onPress?.();
     expect(mockSignOut).toHaveBeenCalledWith({ fake: 'client' });
+  });
+
+  it('clears what was saved for offline viewing when signing out', async () => {
+    jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    await AsyncStorage.setItem('cache:v1:u1:feed', '{}');
+    await render(<Settings />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Log out' }));
+    await confirmButtons()
+      .find((b) => b.text === 'Log out')
+      ?.onPress?.();
+    expect(await AsyncStorage.getItem('cache:v1:u1:feed')).toBeNull();
   });
 
   it('forgets the push token before signing out', async () => {

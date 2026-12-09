@@ -8,6 +8,9 @@ jest.mock('@finalmeal/api', () => ({
   ...jest.requireActual('@finalmeal/api'),
   getSharedList: jest.fn(),
 }));
+jest.mock('../providers/SessionProvider', () => ({
+  useSession: () => ({ session: null }),
+}));
 jest.mock('../lib/supabase', () => ({
   getSupabase: () => ({ fake: 'client' }),
   resolveLocalUrl: (url: string) => url,

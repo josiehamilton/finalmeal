@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { followUser, getFollowingFeed, getNearbyFeed, getSuggestedPeople } from '@finalmeal/api';
 import { FeedList } from './FeedList';
@@ -28,10 +29,11 @@ jest.mock('@finalmeal/api', () => ({
 }));
 jest.mock('../lib/supabase', () => ({ getSupabase: () => ({ fake: 'client' }) }));
 let mockProfile = makeProfile();
+let mockUserId: string | null = null;
 const mockRefreshProfile = jest.fn();
 jest.mock('../providers/SessionProvider', () => ({
   useSession: () => ({
-    session: {},
+    session: mockUserId ? { user: { id: mockUserId } } : {},
     profile: mockProfile,
     loading: false,
     error: null,
@@ -51,7 +53,9 @@ async function show(mode: 'following' | 'nearby') {
 const endReached = () => fireEvent(screen.getByTestId('feed-list'), 'endReached');
 
 describe('FeedList', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    await AsyncStorage.clear();
+    mockUserId = null;
     jest.clearAllMocks();
     resetPickChanges();
     clearFollowStates();
@@ -436,6 +440,76 @@ describe('FeedList', () => {
       await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
       await act(async () => {});
       expect(screen.getByText('@arimitchell')).toBeOnTheScreen();
+    });
+  });
+  describe('offline', () => {
+    const OFFLINE = 'You’re offline. Showing what you saw last.';
+    const down = () => new TypeError('Network request failed');
+    beforeEach(() => {
+      mockUserId = 'A';
+    });
+
+    it('shows the saved first page and the banner when Following cannot be reached', async () => {
+      mockFollowing.mockResolvedValueOnce({ items: [makeFeedItem()], next: null });
+      const view = await render(<FeedList mode="following" />);
+      await act(async () => {});
+      expect(screen.queryByText(OFFLINE)).toBeNull();
+      await view.unmount();
+      mockFollowing.mockRejectedValue(down());
+      await show('following');
+      expect(screen.getByText('@arimitchell')).toBeOnTheScreen();
+      expect(screen.getByText(OFFLINE)).toBeOnTheScreen();
+      expect(screen.queryByText('Can’t reach the kitchen right now.')).toBeNull();
+    });
+
+    it('hides the banner after a successful refresh', async () => {
+      mockFollowing.mockResolvedValueOnce({ items: [makeFeedItem()], next: null });
+      const view = await render(<FeedList mode="following" />);
+      await act(async () => {});
+      await view.unmount();
+      mockFollowing.mockRejectedValueOnce(down());
+      await show('following');
+      expect(screen.getByText(OFFLINE)).toBeOnTheScreen();
+      mockFollowing.mockResolvedValue({ items: [makeFeedItem()], next: null });
+      const list = screen.getByTestId('feed-list');
+      await act(async () => {
+        await list.props.refreshControl.props.onRefresh();
+      });
+      expect(screen.queryByText(OFFLINE)).toBeNull();
+    });
+
+    it('shows the existing error without a saved copy', async () => {
+      mockFollowing.mockRejectedValue(down());
+      await show('following');
+      expect(screen.getByText('Can’t reach the kitchen right now.')).toBeOnTheScreen();
+      expect(screen.queryByText(OFFLINE)).toBeNull();
+      expect(screen.getByRole('button', { name: 'Try again' })).toBeOnTheScreen();
+    });
+
+    it('shows the existing error for a failure that is not the network', async () => {
+      mockFollowing.mockResolvedValueOnce({ items: [makeFeedItem()], next: null });
+      const view = await render(<FeedList mode="following" />);
+      await act(async () => {});
+      await view.unmount();
+      mockFollowing.mockRejectedValue(new Error('boom'));
+      await show('following');
+      expect(screen.queryByText(OFFLINE)).toBeNull();
+      expect(screen.queryByText('@arimitchell')).toBeNull();
+      expect(screen.getByRole('button', { name: 'Try again' })).toBeOnTheScreen();
+    });
+
+    it('does not page from a saved copy', async () => {
+      const next = { before: '2026-11-03T10:20:30.123456+00:00', beforeKey: 'k20' };
+      mockFollowing.mockResolvedValueOnce({ items: makeFeedItems(20), next });
+      const view = await render(<FeedList mode="following" />);
+      await act(async () => {});
+      await view.unmount();
+      mockFollowing.mockRejectedValue(down());
+      await show('following');
+      mockFollowing.mockClear();
+      await endReached();
+      await act(async () => {});
+      expect(mockFollowing).not.toHaveBeenCalled();
     });
   });
 });

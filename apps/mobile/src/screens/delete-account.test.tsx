@@ -1,5 +1,6 @@
 import { Alert, BackHandler } from 'react-native';
 import type { AlertButton } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import * as Sharing from 'expo-sharing';
 import {
@@ -161,6 +162,13 @@ describe('Delete account', () => {
     await press('Delete my account');
     expect(mockVerify).toHaveBeenCalledTimes(1);
     expect(alert).toHaveBeenCalledTimes(2);
+  });
+
+  it('clears what was saved for offline viewing once the account is deleted', async () => {
+    await AsyncStorage.setItem('cache:v1:u1:profile', '{}');
+    await reachConfirmation();
+    await act(async () => alertButton('Delete your account for good?', 'Delete').onPress?.());
+    expect(await AsyncStorage.getItem('cache:v1:u1:profile')).toBeNull();
   });
 
   it('Delete deletes, signs out on this device only, and says it is done', async () => {
