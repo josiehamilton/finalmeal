@@ -18,6 +18,10 @@ export default function PrivacyPage() {
       <h2>2. What you give us</h2>
       <ul>
         <li>Your email address, to sign you in.</li>
+        <li>
+          If you sign in with Google or Apple, the provider shares your name and email address (and,
+          for Google, a link to your profile picture). They are stored with your sign-in record.
+        </li>
         <li>Your profile: name, @username, photo, bio and home city.</li>
         <li>Your picks, notes, tags and dish photos.</li>
         <li>
@@ -29,10 +33,13 @@ export default function PrivacyPage() {
       <ul>
         <li>A push token, if you allow notifications.</li>
         <li>
-          The result of a device check and its App Attest key ID. We keep no other device
-          identifiers.
+          The result of a device check and its App Attest key ID. Apart from the push token, the
+          crash-report details below and our hosts’ logs, we keep no other device identifiers.
         </li>
-        <li>Crash reports. They carry no email or name.</li>
+        <li>
+          Crash reports. They carry your account ID, the device model and operating system version,
+          and a random ID for the app install. They carry no email or name.
+        </li>
         <li>Our hosts’ server logs, which include IP addresses.</li>
         <li>
           A copy of what you last saw, kept on your phone so the app opens without a connection. It
@@ -79,8 +86,8 @@ export default function PrivacyPage() {
         notifications. A few things stay, without your name: reports you filed, spots you added and
         dishes you introduced. Other people’s saves of your picks stay, without the “via” that
         pointed to you. Reports other people filed about your account are kept as they are (the
-        report’s reason and who it was about, nothing else). Your list links stop working, and their
-        addresses are never reused. See{' '}
+        report’s reason, any details the reporter wrote, and who it was about). Your list links stop
+        working, and their addresses are never reused. See{' '}
         <Link href="/delete-account">how to delete your account</Link>.
       </p>
 

@@ -36,6 +36,21 @@ test('the privacy policy describes location and private accounts accurately', as
   await expect(page.getByText(/open for anyone with the link/)).toBeVisible();
 });
 
+test('the privacy policy names what sign-in providers share and what crash reports carry', async ({
+  page,
+}) => {
+  await page.goto('/privacy');
+  await expect(
+    page.getByText(/Google or Apple, the provider shares your name and email/),
+  ).toBeVisible();
+  await expect(
+    page.getByText(/your account ID, the device model and operating system/),
+  ).toBeVisible();
+  await expect(page.getByText(/any details the reporter wrote/)).toBeVisible();
+  await page.goto('/delete-account');
+  await expect(page.getByText(/any\s+details the reporter wrote/)).toBeVisible();
+});
+
 test('the footer on a list links to Terms and Privacy', async ({ page }) => {
   await stubMap(page);
   await page.goto('/l/josies-vancouver');

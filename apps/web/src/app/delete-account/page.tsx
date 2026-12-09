@@ -29,8 +29,8 @@ export default function DeleteAccountPage() {
         links stop working, and their addresses are never reused.
       </p>
       <p>
-        Reports other people filed about your account are kept as they are (the report’s reason and
-        who it was about, nothing else).
+        Reports other people filed about your account are kept as they are (the report’s reason, any
+        details the reporter wrote, and who it was about).
       </p>
 
       <h2>Without the app</h2>
