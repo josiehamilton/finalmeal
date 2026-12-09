@@ -109,6 +109,14 @@ export function expoSender(deps: ExpoDeps): PushSender {
     if (response.status === 429 || response.status >= 500) return chunk.map(() => TRANSIENT);
     if (!response.ok) {
       console.error(`[push:expo] send refused: ${response.status}`);
+      // A refusal of the whole request may come from one message (such as a token Expo rejects as
+      // malformed). Send them one at a time so the others are not lost with it; a lone message
+      // that is refused is permanent.
+      if (chunk.length > 1) {
+        const results: SendResult[] = [];
+        for (const message of chunk) results.push(...(await sendChunk([message])));
+        return results;
+      }
       return permanent();
     }
     // Expo answered 2xx, so it may have accepted the messages: an unusable body is never retried,

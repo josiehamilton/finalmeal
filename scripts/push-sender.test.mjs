@@ -177,6 +177,49 @@ describe('the expo sender', () => {
     assert.deepEqual(down, Array(2).fill({ ok: false, transient: true, tokenGone: false }));
   });
 
+  test('a 4xx on a chunk is retried one message at a time, so one bad token does not sink the rest', async () => {
+    const { expoSender } = await load();
+    const error = mock.method(console, 'error', () => {});
+    try {
+      const sent = [];
+      const fetchImpl = async (_url, init) => {
+        const batch = JSON.parse(init.body);
+        sent.push(batch.map((m) => m.to));
+        // Expo refuses a request whose batch holds the bad token, and accepts a request without it.
+        if (batch.some((m) => m.to === 'T1')) return reply({ errors: [{ code: 'BAD' }] }, 400);
+        return reply({ data: batch.map((_, i) => okTicket(`id-${sent.length}-${i}`)) });
+      };
+      const results = await expoSender({ fetch: fetchImpl }).send(many(3));
+      assert.deepEqual(
+        results.map((r) => r.ok),
+        [true, false, true],
+      );
+      assert.deepEqual(results[1], { ok: false, transient: false, tokenGone: false });
+      // The whole chunk once, then each message alone.
+      assert.deepEqual(sent, [['T0', 'T1', 'T2'], ['T0'], ['T1'], ['T2']]);
+    } finally {
+      error.mock.restore();
+    }
+  });
+
+  test('a single message refused with a 4xx is permanent and is not retried', async () => {
+    const { expoSender } = await load();
+    const error = mock.method(console, 'error', () => {});
+    try {
+      let calls = 0;
+      const results = await expoSender({
+        fetch: async () => {
+          calls += 1;
+          return reply({}, 400);
+        },
+      }).send(many(1));
+      assert.equal(calls, 1);
+      assert.deepEqual(results, [{ ok: false, transient: false, tokenGone: false }]);
+    } finally {
+      error.mock.restore();
+    }
+  });
+
   test('a 2xx with an unusable body is permanent, never transient, and logs no token', async () => {
     const { expoSender } = await load();
     const log = mock.method(console, 'log', () => {});
