@@ -1,13 +1,16 @@
 import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import * as WebBrowser from 'expo-web-browser';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { friendlyMessage, signOut } from '@finalmeal/api';
+import { legalUrl } from '@finalmeal/core';
 import { colors, typeScale } from '@finalmeal/ui-tokens';
 import { ScreenHeader } from '../../../src/components/ScreenHeader';
 import { SettingsRow } from '../../../src/components/SettingsRow';
 import { fontFamily } from '../../../src/lib/fonts';
+import { appLinkOrigin } from '../../../src/lib/link-origin';
 import { unregisterPushOnSignOut } from '../../../src/lib/push';
 import { getSupabase } from '../../../src/lib/supabase';
 import { clearCached } from '../../../src/lib/offline-cache';
@@ -81,6 +84,23 @@ export default function Settings() {
             onPress={() => router.push('/settings/home-city')}
           />
         </Section>
+        <Section title="Support">
+          <SettingsRow
+            icon="help"
+            label="Help & feedback"
+            onPress={() => void WebBrowser.openBrowserAsync(legalUrl('help', appLinkOrigin()))}
+          />
+          <SettingsRow
+            icon="doc"
+            label="Terms of Service"
+            onPress={() => void WebBrowser.openBrowserAsync(legalUrl('terms', appLinkOrigin()))}
+          />
+          <SettingsRow
+            icon="doc"
+            label="Privacy Policy"
+            onPress={() => void WebBrowser.openBrowserAsync(legalUrl('privacy', appLinkOrigin()))}
+          />
+        </Section>
         <View>
           <SettingsRow icon="logout" label="Log out" danger onPress={confirmLogOut} />
           {error ? (
@@ -89,7 +109,15 @@ export default function Settings() {
             </Text>
           ) : null}
         </View>
-        {version ? <Text style={styles.version}>{`Final Meal · version ${version}`}</Text> : null}
+        {version ? (
+          <Pressable
+            accessibilityRole="link"
+            accessibilityLabel={`Final Meal · version ${version}`}
+            onPress={() => router.push('/settings/about')}
+          >
+            <Text style={styles.version}>{`Final Meal · version ${version}`}</Text>
+          </Pressable>
+        ) : null}
       </ScrollView>
     </SafeAreaView>
   );

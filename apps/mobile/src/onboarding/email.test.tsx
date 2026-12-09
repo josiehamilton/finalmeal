@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import * as WebBrowser from 'expo-web-browser';
 import { BackHandler } from 'react-native';
 import { ApiError, sendEmailCode } from '@finalmeal/api';
 import Email from '../../app/(onboarding)/email';
@@ -14,6 +15,7 @@ jest.mock('@finalmeal/api', () => ({
   ...jest.requireActual('@finalmeal/api'),
   sendEmailCode: jest.fn(),
 }));
+jest.mock('../lib/link-origin', () => ({ appLinkOrigin: () => 'http://localhost:3000' }));
 jest.mock('../lib/supabase', () => ({ getSupabase: () => ({ fake: 'client' }) }));
 const mockSend = jest.mocked(sendEmailCode);
 
@@ -27,6 +29,13 @@ describe('Email step', () => {
     jest.clearAllMocks();
     mockRouter.canGoBack.mockReturnValue(true);
     mockSend.mockResolvedValue(undefined);
+  });
+
+  it('opens the Privacy Policy from the footer line', async () => {
+    await render(<Email />);
+    expect(screen.getByText(/We never share your email\./)).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('link', { name: 'Privacy Policy' }));
+    expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith('http://localhost:3000/privacy');
   });
 
   describe('Back', () => {
@@ -71,8 +80,8 @@ describe('Email step', () => {
       screen.getByText('We’ll send a code to sign you in. No passwords to remember.'),
     ).toBeOnTheScreen();
     expect(screen.getByPlaceholderText('you@example.com')).toBeOnTheScreen();
-    expect(screen.getByText('We never share your email.')).toBeOnTheScreen();
-    expect(screen.queryByText(/privacy policy/i)).toBeNull();
+    expect(screen.getByText(/We never share your email\./)).toBeOnTheScreen();
+    expect(screen.getByText('Privacy Policy')).toBeOnTheScreen();
   });
 
   it('sends the normalised email and moves on to the code step', async () => {

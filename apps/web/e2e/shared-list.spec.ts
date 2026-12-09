@@ -29,7 +29,7 @@ test.describe('a shared list on a phone', () => {
     await expect(page.getByRole('link', { name: 'Create your Final Meal' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Create your Final Meal' })).toBeVisible();
     await expect(seen(page, '© Final Meal')).toBeVisible();
-    await expect(page.getByText('Terms')).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Terms' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Report this list' })).toBeVisible();
   });
 

@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import * as WebBrowser from 'expo-web-browser';
 import { Alert } from 'react-native';
 import type { AlertButton } from 'react-native';
 import { signOut } from '@finalmeal/api';
@@ -17,6 +18,7 @@ jest.mock('@finalmeal/api', () => ({
   ...jest.requireActual('@finalmeal/api'),
   signOut: jest.fn(),
 }));
+jest.mock('../lib/link-origin', () => ({ appLinkOrigin: () => 'http://localhost:3000' }));
 jest.mock('../lib/push', () => ({ unregisterPushOnSignOut: jest.fn() }));
 jest.mock('../lib/supabase', () => ({ getSupabase: () => ({ fake: 'client' }) }));
 let mockProfile = makeProfile();
@@ -47,7 +49,7 @@ describe('Settings', () => {
     mockUnregisterPush.mockResolvedValue(undefined);
   });
 
-  it('lists the Account and Preferences rows, and nothing for later phases', async () => {
+  it('lists the Account, Preferences and Support rows', async () => {
     await render(<Settings />);
     expect(screen.getByText('Settings')).toBeOnTheScreen();
     expect(screen.getByText('Account')).toBeOnTheScreen();
@@ -56,9 +58,24 @@ describe('Settings', () => {
     expect(screen.getByText('Sign-in method')).toBeOnTheScreen();
     expect(screen.getByText('Email')).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: /Privacy & safety/ })).toBeOnTheScreen();
-    for (const hidden of ['Remove ads', 'Help & feedback', 'Terms of Service', 'Privacy Policy']) {
-      expect(screen.queryByText(hidden)).toBeNull();
-    }
+    expect(screen.getByText('Support')).toBeOnTheScreen();
+    expect(screen.queryByText('Remove ads')).toBeNull();
+  });
+
+  it.each([
+    ['Help & feedback', 'http://localhost:3000/help'],
+    ['Terms of Service', 'http://localhost:3000/terms'],
+    ['Privacy Policy', 'http://localhost:3000/privacy'],
+  ])('opens %s in the browser', async (label, url) => {
+    await render(<Settings />);
+    await fireEvent.press(screen.getByRole('button', { name: new RegExp(label) }));
+    expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith(url);
+  });
+
+  it('opens About from the version line', async () => {
+    await render(<Settings />);
+    await fireEvent.press(screen.getByRole('link', { name: 'Final Meal · version 0.1.0' }));
+    expect(mockRouter.push).toHaveBeenCalledWith('/settings/about');
   });
 
   it.each([

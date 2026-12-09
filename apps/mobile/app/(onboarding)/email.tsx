@@ -1,12 +1,14 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
+import * as WebBrowser from 'expo-web-browser';
 import { BackHandler, StyleSheet, Text } from 'react-native';
 import { ApiError, friendlyMessage, sendEmailCode } from '@finalmeal/api';
-import { isPlausibleEmail, normalizeEmail } from '@finalmeal/core';
+import { isPlausibleEmail, legalUrl, normalizeEmail } from '@finalmeal/core';
 import { colors } from '@finalmeal/ui-tokens';
 import { OnboardingScreen } from '../../src/components/OnboardingScreen';
 import { TextField } from '../../src/components/TextField';
 import { fontFamily } from '../../src/lib/fonts';
+import { appLinkOrigin } from '../../src/lib/link-origin';
 import { getSupabase } from '../../src/lib/supabase';
 
 /** Step 1. */
@@ -64,7 +66,18 @@ export default function EmailStep() {
       subtitle="We’ll send a code to sign you in. No passwords to remember."
       onBack={goBack}
       cta={{ label: 'Send code', onPress: send, busy }}
-      footer={<Text style={styles.footer}>We never share your email.</Text>}
+      footer={
+        <Text style={styles.footer}>
+          {'We never share your email. '}
+          <Text
+            style={styles.link}
+            accessibilityRole="link"
+            onPress={() => void WebBrowser.openBrowserAsync(legalUrl('privacy', appLinkOrigin()))}
+          >
+            Privacy Policy
+          </Text>
+        </Text>
+      }
     >
       <TextField
         label="Email"
@@ -95,4 +108,5 @@ const styles = StyleSheet.create({
     color: colors.dim,
     textAlign: 'center',
   },
+  link: { color: colors.smoke, textDecorationLine: 'underline' },
 });

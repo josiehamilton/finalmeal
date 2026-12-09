@@ -4,6 +4,7 @@ export * from './social';
 export * from './discover';
 export * from './lists';
 export * from './links';
+export * from './legal';
 export * from './suggest-username';
 export * from './safety';
 export * from './app-ids';

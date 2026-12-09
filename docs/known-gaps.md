@@ -93,7 +93,8 @@ Each item names the phase that closes it.
 - **Phase 8:** make `dish_stats` materialised and precompute Discover counts before launch. Today both are live aggregates (Decision 14: counts stay live through Phase 7). Measured on 30 000 places and 180 000 picks: a city-sized pan about 5 ms, a 300-place pan about 270 ms, but the world view about 2.8 s and a name search matching tens of thousands of dishes about 4.7 s. Fine for the MVP.
 - **Phase 8:** strip EXIF server-side with Storage image transforms. The app re-encodes dish photos (`preparePickPhoto`), but the server doesn't enforce it, so a modified client could upload a JPEG with its own metadata (it would only expose the uploader's own data).
 - **Phase 8:** onboarding resume from a stored step. Today `routeFor` infers it from the profile: someone who quit on the photo step resumes at the first-pick step (the photo can still be added from Edit profile), and someone whose finish call failed after the pick saved sees the first-pick intro again (Skip for now still works).
-- **Phase 8:** Google Play needs a web page where people can ask to delete their account (the in-app deletion is built; the store also wants a public web path).
+- Google Play's public deletion page is built (`/delete-account`, Phase 8 Task 12).
+- **Phase 8:** the Privacy Policy, Terms, Help and deletion page text is a draft awaiting Josie's approval (Decision 8); it is not legal advice and has not been reviewed by a lawyer.
 - **Phase 8:** Email a confirmation when an account is deleted (needs the production email sender).
 - Settings, Sign-in method shows the account's first provider (`app_metadata.provider`), so an email account later linked through Apple or Google still reads `Email`.
 

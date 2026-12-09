@@ -39,3 +39,14 @@
   font-size: 13px;
   visibility: hidden;
 }
+
+.link {
+  color: var(--fm-smoke);
+  text-decoration: none;
+}
+
+.link:focus-visible {
+  outline: 2px solid var(--fm-ember-glow);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
