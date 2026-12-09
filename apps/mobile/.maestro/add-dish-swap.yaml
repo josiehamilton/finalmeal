@@ -24,8 +24,9 @@ env:
 - tapOn: e.g. Smash Burger
 - inputText: Ramen Special
 - tapOn: Add to Final Meal
+# A dish row reads as one merged label, `<slot>. <dish>, <place> · <city>`, so match the whole of it.
 - extendedWaitUntil:
-    visible: Ramen Special
+    visible: '.*Ramen Special, .*'
     timeout: 15000
 # The sixth: the five are full, so it asks which one to replace.
 - tapOn: Add a dish
@@ -41,9 +42,10 @@ env:
 - assertVisible: Your five are full
 - assertVisible: Something has to go.
 - tapOn:
-    text: Ramen Special
+    text: '.*Ramen Special, .*'
 - tapOn: Replace Ramen Special
 - extendedWaitUntil:
-    visible: Chashu Bowl
+    visible: '.*Chashu Bowl, .*'
     timeout: 15000
-- assertNotVisible: Ramen Special
+# The replaced dish's row is gone (its label no longer appears), so a swap that did not happen fails here.
+- assertNotVisible: '.*Ramen Special, .*'
