@@ -64,11 +64,25 @@ export function buildConfig(env: NodeJS.ProcessEnv): ExpoConfig {
     ...(env.GOOGLE_IOS_CLIENT_ID ? { iosClientId: env.GOOGLE_IOS_CLIENT_ID } : {}),
   };
   // Crash reports stay off until a Sentry DSN is set. The plugin (source-map upload) is added only
-  // with an org and project, and it uploads nothing without SENTRY_AUTH_TOKEN at build time.
+  // with an org and project. Without SENTRY_AUTH_TOKEN at build time `disableAutoUpload` is true,
+  // because the plugin's Xcode and Gradle steps would otherwise fail the release build on a missing
+  // token. Only the boolean goes into the config, never the token.
   const sentryDsn = env.SENTRY_DSN;
-  const sentryPlugin: [string, { organization: string; project: string }][] =
+  const sentryPlugin: [
+    string,
+    { organization: string; project: string; disableAutoUpload: boolean },
+  ][] =
     env.SENTRY_ORG && env.SENTRY_PROJECT
-      ? [['@sentry/react-native', { organization: env.SENTRY_ORG, project: env.SENTRY_PROJECT }]]
+      ? [
+          [
+            '@sentry/react-native',
+            {
+              organization: env.SENTRY_ORG,
+              project: env.SENTRY_PROJECT,
+              disableAutoUpload: !env.SENTRY_AUTH_TOKEN,
+            },
+          ],
+        ]
       : [];
   return {
     name: 'Final Meal',

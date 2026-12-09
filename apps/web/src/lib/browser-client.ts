@@ -1,5 +1,6 @@
 import { createFinalMealClient } from '@finalmeal/api';
 import type { FinalMealClient } from '@finalmeal/api';
+import { trackCrashUser } from './crash-reports';
 
 let client: FinalMealClient | null = null;
 
@@ -21,5 +22,7 @@ export function browserClient(): FinalMealClient {
       flowType: 'pkce',
     },
   });
+  // Crash reports (when on) learn who is signed in: the profile id and nothing else.
+  if (process.env.NEXT_PUBLIC_SENTRY_DSN) trackCrashUser(client.auth);
   return client;
 }

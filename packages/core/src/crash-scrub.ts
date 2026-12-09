@@ -34,16 +34,33 @@ function stripQuery(url: string): string {
   return cut === -1 ? url : url.slice(0, cut);
 }
 
+const MAX_DEPTH = 6;
+const URL_KEYS = new Set(['url', 'from', 'to']);
+
+/** Scrubs strings inside objects and arrays (depth-capped); numbers and booleans stay. */
+function scrubDeep(value: unknown, depth: number): unknown {
+  if (typeof value === 'string') return scrubText(value);
+  if (depth >= MAX_DEPTH) return value !== null && typeof value === 'object' ? '[deep]' : value;
+  if (Array.isArray(value)) return value.map((v) => scrubDeep(v, depth + 1));
+  if (value !== null && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value).map(([k, v]) => [
+        k,
+        URL_KEYS.has(k) && typeof v === 'string'
+          ? scrubText(stripQuery(v))
+          : scrubDeep(v, depth + 1),
+      ]),
+    );
+  }
+  return value;
+}
+
 /** Null for breadcrumbs that must not be kept (console output can hold anything). */
 export function scrubBreadcrumb<T extends CrashBreadcrumbLike>(crumb: T): T | null {
   if (crumb.category === 'console') return null;
   const out: T = { ...crumb };
   if (typeof out.message === 'string') out.message = scrubText(out.message);
-  if (out.data) {
-    out.data = Object.fromEntries(
-      Object.entries(out.data).map(([k, v]) => [k, typeof v === 'string' ? scrubText(v) : v]),
-    );
-  }
+  if (out.data) out.data = scrubDeep(out.data, 0) as Record<string, unknown>;
   return out;
 }
 

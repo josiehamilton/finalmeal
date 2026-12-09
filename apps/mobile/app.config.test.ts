@@ -198,8 +198,17 @@ describe('Google sign-in on iPhone', () => {
       expect(sentryPlugin(build({ SENTRY_PROJECT: 'p' }))).toBeUndefined();
       expect(sentryPlugin(build({ SENTRY_ORG: 'o', SENTRY_PROJECT: 'p' }))).toEqual([
         '@sentry/react-native',
-        { organization: 'o', project: 'p' },
+        { organization: 'o', project: 'p', disableAutoUpload: true },
       ]);
+    });
+
+    it('uploads source maps only with an auth token, and never stores the token', () => {
+      const c = build({ SENTRY_ORG: 'o', SENTRY_PROJECT: 'p', SENTRY_AUTH_TOKEN: 'secret' });
+      expect(sentryPlugin(c)).toEqual([
+        '@sentry/react-native',
+        { organization: 'o', project: 'p', disableAutoUpload: false },
+      ]);
+      expect(JSON.stringify(c)).not.toContain('secret');
     });
 
     it('passes the DSN through extra, and never the auth token', () => {

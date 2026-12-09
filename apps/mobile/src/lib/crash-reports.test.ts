@@ -55,6 +55,18 @@ describe('initCrashReports', () => {
   });
 });
 
+describe('start-up failure', () => {
+  it('returns false when Sentry throws', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    mockExtra = { sentryDsn: 'https://k@o.ingest.sentry.io/1' };
+    mockInit.mockImplementationOnce(() => {
+      throw new Error('boom');
+    });
+    expect(initCrashReports()).toBe(false);
+    warn.mockRestore();
+  });
+});
+
 describe('setCrashUser', () => {
   it('sets only the profile id once started, and clears on sign-out', () => {
     mockExtra = { sentryDsn: 'https://k@o.ingest.sentry.io/1' };

@@ -3,6 +3,7 @@ import { Pressable, Text } from 'react-native';
 import { getMyProfile } from '@finalmeal/api';
 import type { FinalMealClient, MyProfile } from '@finalmeal/api';
 import { attestOncePerLaunch } from '../lib/attestation';
+import { setCrashUser } from '../lib/crash-reports';
 import { registerForPushIfAvailable } from '../lib/push';
 import { SessionProvider, useSession } from './SessionProvider';
 import { clearJustOnboarded, markJustOnboarded, useJustOnboarded } from '../state/landing';
@@ -17,6 +18,8 @@ jest.mock('@finalmeal/api', () => ({
 const mockGetMyProfile = jest.mocked(getMyProfile);
 jest.mock('../lib/push', () => ({ registerForPushIfAvailable: jest.fn() }));
 const mockRegisterPush = jest.mocked(registerForPushIfAvailable);
+jest.mock('../lib/crash-reports', () => ({ setCrashUser: jest.fn() }));
+const mockSetCrashUser = jest.mocked(setCrashUser);
 jest.mock('../lib/attestation', () => ({ attestOncePerLaunch: jest.fn() }));
 const mockAttest = jest.mocked(attestOncePerLaunch);
 
@@ -96,6 +99,24 @@ function Probe() {
 const state = () => JSON.parse(String(screen.getByTestId('state').props.children));
 
 describe('SessionProvider', () => {
+  describe('crash reports user', () => {
+    it('sets the profile id on sign-in and clears it on sign-out', async () => {
+      mockGetMyProfile.mockResolvedValue(PROFILE);
+      mockSetCrashUser.mockClear();
+      const { client, emit } = fakeClient(null);
+      await render(
+        <SessionProvider client={client}>
+          <Probe />
+        </SessionProvider>,
+      );
+      await waitFor(() => expect(mockSetCrashUser).toHaveBeenCalledWith(null));
+      await act(async () => emit('SIGNED_IN', SESSION));
+      await waitFor(() => expect(mockSetCrashUser).toHaveBeenLastCalledWith('u1'));
+      await act(async () => emit('SIGNED_OUT', null));
+      await waitFor(() => expect(mockSetCrashUser).toHaveBeenLastCalledWith(null));
+    });
+  });
+
   beforeEach(() => {
     mockGetMyProfile.mockReset();
     mockRegisterPush.mockReset();

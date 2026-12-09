@@ -2,11 +2,18 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { scrubBreadcrumb, scrubEvent } from '@finalmeal/core';
 
 const init = vi.fn();
-vi.mock('@sentry/nextjs', () => ({ init: (...a: unknown[]) => init(...a) }));
+const setUser = vi.fn();
+vi.mock('@sentry/nextjs', () => ({
+  init: (...a: unknown[]) => init(...a),
+  setUser: (...a: unknown[]) => setUser(...a),
+}));
 
-import { initCrashReports } from './crash-reports';
+import { DATA_COLLECTION_OFF, initCrashReports, trackCrashUser } from './crash-reports';
 
-beforeEach(() => init.mockClear());
+beforeEach(() => {
+  init.mockReset();
+  setUser.mockReset();
+});
 
 describe('initCrashReports (web)', () => {
   it('does nothing without a DSN', () => {
@@ -20,13 +27,7 @@ describe('initCrashReports (web)', () => {
     expect(init).toHaveBeenCalledWith({
       dsn: 'https://k@o.ingest.sentry.io/2',
       environment: 'production',
-      dataCollection: {
-        userInfo: false,
-        cookies: false,
-        httpHeaders: false,
-        httpBodies: [],
-        urlQueryParams: false,
-      },
+      dataCollection: DATA_COLLECTION_OFF,
       tracesSampleRate: 0,
       beforeSend: scrubEvent,
       beforeBreadcrumb: scrubBreadcrumb,
@@ -48,5 +49,45 @@ describe('initCrashReports (web)', () => {
       },
     });
     expect(JSON.stringify(out)).not.toContain('ONE-TIME');
+  });
+});
+
+describe('data collection', () => {
+  it('turns every category off', () => {
+    expect(DATA_COLLECTION_OFF).toEqual({
+      userInfo: false,
+      cookies: false,
+      httpHeaders: false,
+      httpBodies: [],
+      urlQueryParams: false,
+      graphQL: { document: false, variables: false },
+      genAI: { inputs: false, outputs: false },
+      mcp: { inputs: false, outputs: false },
+      databaseQueryData: false,
+      queues: false,
+      stackFrameVariables: false,
+    });
+  });
+});
+
+describe('start-up failure', () => {
+  it('returns false when Sentry throws', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    init.mockImplementation(() => {
+      throw new Error('boom');
+    });
+    expect(initCrashReports('https://k@o.ingest.sentry.io/2', 'production')).toBe(false);
+    warn.mockRestore();
+  });
+});
+
+describe('trackCrashUser', () => {
+  it('sets only the id on sign-in and clears on sign-out', () => {
+    let cb: (e: string, s: { user: { id: string; email?: string } } | null) => void = () => {};
+    trackCrashUser({ onAuthStateChange: (c) => void (cb = c as typeof cb) });
+    cb('SIGNED_IN', { user: { id: 'p1', email: 'a@b.co' } });
+    expect(setUser).toHaveBeenLastCalledWith({ id: 'p1' });
+    cb('SIGNED_OUT', null);
+    expect(setUser).toHaveBeenLastCalledWith(null);
   });
 });

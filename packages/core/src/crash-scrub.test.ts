@@ -88,3 +88,39 @@ describe('scrubBreadcrumb', () => {
     });
   });
 });
+
+describe('scrubBreadcrumb data', () => {
+  it('scrubs nested strings and arrays, and keeps numbers', () => {
+    const out = scrubBreadcrumb({
+      data: { n: { a: 1, who: 'a@b.co' }, list: ['x@y.io', 2, { e: 'p@q.com' }] },
+    });
+    expect(out?.data).toEqual({
+      n: { a: 1, who: '[email]' },
+      list: ['[email]', 2, { e: '[email]' }],
+    });
+  });
+
+  it('strips query and fragment from url, from and to', () => {
+    const out = scrubBreadcrumb({
+      category: 'navigation',
+      data: {
+        url: 'https://finalmeal.app/auth/callback?code=SECRET',
+        from: '/a?code=SECRET#x',
+        to: '/b#frag',
+        nested: { url: '/c?code=SECRET' },
+      },
+    });
+    expect(JSON.stringify(out)).not.toContain('SECRET');
+    expect(out?.data).toMatchObject({
+      from: '/a',
+      to: '/b',
+      url: 'https://finalmeal.app/auth/callback',
+    });
+  });
+
+  it('caps depth', () => {
+    let deep: Record<string, unknown> = { s: 'a@b.co' };
+    for (let i = 0; i < 20; i++) deep = { d: deep };
+    expect(JSON.stringify(scrubBreadcrumb({ data: deep }))).not.toContain('a@b.co');
+  });
+});

@@ -40,6 +40,12 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: node scripts/check-prebuild.mjs
+      # Again with the Sentry settings (fake values, no auth token): the plugin must not upload.
+      - run: node scripts/check-prebuild.mjs
+        env:
+          SENTRY_DSN: https://fake@o0.ingest.sentry.io/0
+          SENTRY_ORG: fake-org
+          SENTRY_PROJECT: fake-project
 
   # Needs the local backend in Docker: database tests, API integration tests, web e2e.
   # No secrets: Supabase runs with its default local keys, written by `pnpm env:local`.

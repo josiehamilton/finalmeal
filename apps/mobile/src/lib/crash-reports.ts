@@ -15,14 +15,20 @@ function extraString(key: string): string | undefined {
 export function initCrashReports(): boolean {
   const dsn = extraString('sentryDsn');
   if (!dsn) return false;
-  Sentry.init({
-    dsn,
-    environment: extraString('appVariant') ?? 'development',
-    sendDefaultPii: false,
-    tracesSampleRate: 0,
-    beforeSend: scrubEvent,
-    beforeBreadcrumb: scrubBreadcrumb,
-  });
+  try {
+    Sentry.init({
+      dsn,
+      environment: extraString('appVariant') ?? 'development',
+      sendDefaultPii: false,
+      tracesSampleRate: 0,
+      beforeSend: scrubEvent,
+      beforeBreadcrumb: scrubBreadcrumb,
+    });
+  } catch (e) {
+    // Crash reporting must never stop the app from opening.
+    console.warn('Crash reports did not start.', e);
+    return false;
+  }
   return true;
 }
 
