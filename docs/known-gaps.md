@@ -80,7 +80,11 @@ Each item names the phase that closes it.
 - If `getSession()` throws right after a successful Apple sign-in, Apple's one-time name can be lost (Phase 8 Task 8). Nothing private is kept; the name step is just blank.
 - The offline cache's fire-and-forget save can land in the few milliseconds after the cache is cleared (Phase 8 Task 11).
 - The App Attest and Play Integrity checks, and the real Apple and Google sign-in, stay off until the Part B accounts exist. Until then device attestation records `unsupported` at each launch (up to 10 a day), and nobody becomes trusted in production.
-- Tapping `Continue with Apple` on an iPhone build before Part B shows the error copy, because `usesAppleSignIn` is on for every iPhone build (the plan says so); gate it on a build variable if testers see it.
+
+## Phase 8 Part B: blocking App Store submission
+
+- **Revoke the Apple token when an account is deleted.** Apple requires an app that offers Sign in with Apple to revoke the person's Apple tokens on account deletion, and nothing does yet. Plan: at deletion time the app asks the Apple sheet for a fresh `authorizationCode` and sends it to `delete-account`, which exchanges it at Apple and revokes the token with the Apple client secret (the same key as `SUPABASE_AUTH_EXTERNAL_APPLE_SECRET`). Needs the Part B Apple key.
+- **Part B EAS build values:** the Part B build variables are `EAS_PROJECT_ID`, `PLAY_CLOUD_PROJECT_NUMBER`, `GOOGLE_WEB_CLIENT_ID`, `GOOGLE_IOS_CLIENT_ID`, `GOOGLE_IOS_URL_SCHEME`, `SENTRY_DSN` and `APPLE_SIGN_IN=on`. The Apple button stays hidden without the last one.
 
 ## Before public launch
 

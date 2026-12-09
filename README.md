@@ -37,6 +37,7 @@ pnpm --filter @finalmeal/mobile exec expo run:android   # Pixel_10 emulator
 - Config checks that need no Mac: `node scripts/check-prebuild.mjs` (also the CI job `prebuild`) generates the native projects in a throwaway copy and checks the bundle ID, package, associated domain, link filter and that nothing asks for background location.
 - Before a production web deploy, set `APPLE_TEAM_ID` and `ANDROID_SHA256_CERT_FINGERPRINTS` (comma list) in the web build environment: the `/.well-known` files are generated at build time, so a build without them publishes placeholder IDs and phones will not open list links in the app.
 - `PLAY_CLOUD_PROJECT_NUMBER` (the Google Cloud project number for Play Integrity) is read at build time; until it is set, Android device checks send no token and are recorded as `unsupported`.
+- The Apple button stays hidden until `APPLE_SIGN_IN=on` is set at build time (Part B, once the Apple capability and key exist); the Sign in with Apple entitlement is on every iPhone build regardless, because `expo-apple-authentication` adds it by itself.
 - Push stays off until `EAS_PROJECT_ID` is set at build time; `APP_VARIANT=preview` or `production` builds refuse a local Supabase URL.
 
 ## Try the app
@@ -251,9 +252,8 @@ Not yet run on a device: Part A of Phase 8 (launch readiness) was checked by the
    - No location prompt appears anywhere.
 2. **Signed-out links.** Signed out, open a list link (`xcrun simctl openurl booted finalmeal://l/josies-vancouver`; on the Pixel, `adb shell am start -W -a android.intent.action.VIEW -d finalmeal://l/josies-vancouver app.finalmeal`). After signing in you return to the list.
 3. **Without accounts.**
-   - Welcome shows no Google button on either device.
-   - Pixel: only `Continue with email`.
-   - iPhone: `Continue with Apple` above `Continue with email` (the Apple button shows on every iPhone build). Tapping Apple shows `That didn’t work. Try again, or use your email.` until Part B (a known gap).
+   - Welcome shows no Apple or Google button on either device: both the iPhone and the Pixel show only `Continue with email`.
+   - iPhone: only `Continue with email`. The Apple button stays hidden until a build is made with `APPLE_SIGN_IN=on` (Part B).
    - Settings shows `Sign-in method Email` and the Support rows (Help & feedback, Terms of Service, Privacy Policy).
    - Tapping the version line opens About, which lists the credits (Places, Cities, Maps) and opens the two legal pages.
 4. **Offline.** Turn the network off (airplane mode, or on the Pixel `adb shell svc wifi disable`) and reopen the app: the feed, You and a list you opened before each show `You’re offline. Showing what you saw last.`
