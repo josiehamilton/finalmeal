@@ -8,7 +8,7 @@ A running list, newest needs added as they come up. Nothing here blocks today's 
 
 | # | What | Why | Needed by | How |
 |---|---|---|---|---|
-| 3 | **Apple Developer Program** ($99/year) | Sign in with Apple, TestFlight, App Store | **Blocking Part B.** Unlocks Sign in with Apple, TestFlight builds, App Store release and real iPhone device checks | Enrol at developer.apple.com with your Apple ID. |
+| 3 | **Apple Developer Program** ($99/year) | Sign in with Apple, TestFlight, App Store | **Blocking Part B.** Unlocks Sign in with Apple, TestFlight builds, App Store release and real iPhone device checks | Enrol at developer.apple.com with your Apple ID. Before the first iPhone cloud build, the app's App ID (`app.finalmeal`) needs the Sign in with Apple capability turned on, because every iPhone build carries that entitlement; Claude does this with you (or EAS does it when it manages the signing). |
 | 4 | **Google Play Console** ($25 once) | Android testing and the Play Store | **Blocking Part B.** Unlocks Google Play internal testing, Android builds and Play Integrity device checks | Sign up at play.google.com/console. |
 | 5 | **Supabase account** (cloud) | The production backend (about $25–35/month on Pro) | **Blocking Part B.** Unlocks the production backend: database, auth, storage, functions and schedules | Sign up at supabase.com. Claude sets up the project with you. |
 | 6 | **Vercel account** | Hosting the web pages (about $20/month on Pro; the free plan bans commercial use) | **Blocking Part B.** Unlocks the live web pages, shared lists and the legal pages at finalmeal.app | Sign up at vercel.com with GitHub. |

@@ -81,6 +81,11 @@ Each item names the phase that closes it.
 - The offline cache's fire-and-forget save can land in the few milliseconds after the cache is cleared (Phase 8 Task 11).
 - The App Attest and Play Integrity checks, and the real Apple and Google sign-in, stay off until the Part B accounts exist. Until then device attestation records `unsupported` at each launch (up to 10 a day), and nobody becomes trusted in production.
 
+- The Maestro swap flow (`apps/mobile/.maestro/add-dish-swap.yaml`) checks its dishes on the Feed, but your own Final Meal rows only show on You. Add a tap on the `You` tab before each check on the first Mac run (Phase 8a final review).
+- When Expo refuses a whole batch of pushes, the sender re-sends each message alone. For a refused access token (401/403) that is up to 100 extra failing requests per batch; skip the one-by-one retry for 401/403 (Phase 8a final review).
+- A signed-out visitor who opens a crafted `/join?do=follow.…` link and then signs in by email finishes that follow without a confirm card (the confirm card only covers people who are already signed in). Accepted for now; revisit before public launch (Phase 8a final review).
+- After the app signs someone out because their account no longer exists, the harmless on-phone device-check mark (`attest.passed.<id>`) stays behind (Phase 8a final review).
+
 ## Phase 8 Part B: blocking App Store submission
 
 - **Revoke the Apple token when an account is deleted.** Apple requires an app that offers Sign in with Apple to revoke the person's Apple tokens on account deletion, and nothing does yet. Plan: at deletion time the app asks the Apple sheet for a fresh `authorizationCode` and sends it to `delete-account`, which exchanges it at Apple and revokes the token with the Apple client secret (the same key as `SUPABASE_AUTH_EXTERNAL_APPLE_SECRET`). Needs the Part B Apple key.
