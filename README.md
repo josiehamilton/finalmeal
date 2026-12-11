@@ -260,6 +260,8 @@ Not yet run on a device: Part A of Phase 8 (launch readiness) was checked by the
 5. **Device check on the simulator.** Do nothing: the device check records `unsupported` on the simulator, as expected (on a stack with the `real` verifier; locally the `dev` verifier answers `passed`).
 6. **Phase 2 to 7 device leftovers.** `KeyboardAvoider` on a screen with a cutout and a hidden status bar, the splash background colour, and the iOS keyboard easing.
 7. **Maestro.** Run the three flows (see "Mobile end-to-end" below) and check each passes.
+8. **Home city, "Use my current location".** iPhone shows the approximate-location prompt (precise off by default); the Pixel offers approximate only.
+9. **Delete an Apple account on iPhone.** The Apple sheet appears after `Delete`. Cancelling it keeps the account. With the Apple key set (Part B), Apple's "Apps using Apple ID" list no longer shows Final Meal afterwards.
 
 ## Mobile end-to-end (Maestro)
 

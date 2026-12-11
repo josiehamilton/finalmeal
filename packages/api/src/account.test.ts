@@ -24,6 +24,16 @@ describe('deleteMyAccount', () => {
     const { client, calls } = clientWith({ data: { deleted: true } });
     await expect(deleteMyAccount(client)).resolves.toBeUndefined();
     expect(calls[0]?.name).toBe('delete-account');
+    expect(calls[0]?.options).toEqual({ method: 'POST' });
+  });
+
+  it('sends the Apple authorization code as the JSON body when given', async () => {
+    const { client, calls } = clientWith({ data: { deleted: true } });
+    await deleteMyAccount(client, { appleAuthorizationCode: 'apple-code' });
+    expect(calls[0]?.options).toEqual({
+      method: 'POST',
+      body: { appleAuthorizationCode: 'apple-code' },
+    });
   });
 
   it('maps a reauth_required function error', async () => {

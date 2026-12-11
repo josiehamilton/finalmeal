@@ -16,14 +16,25 @@ async function functionErrorCode(error: { context?: unknown }): Promise<string |
 /**
  * Deletes the signed-in person's account for good: files, profile, picks, follows, links, everything.
  * It needs a sign-in code entered in the last 10 minutes (`reauth_required` otherwise). It does not
- * sign out; the app does that once this resolves. Safe to call again after a failure.
+ * sign out; the app does that once this resolves. Safe to call again after a failure. With Apple's
+ * one-time `appleAuthorizationCode` the function also revokes the person's Apple sign-in.
  */
-export async function deleteMyAccount(client: FinalMealClient): Promise<void> {
-  const { error } = await client.functions.invoke('delete-account', { method: 'POST' });
+export async function deleteMyAccount(
+  client: FinalMealClient,
+  options?: { appleAuthorizationCode?: string },
+): Promise<void> {
+  const code = options?.appleAuthorizationCode;
+  const { error } = await client.functions.invoke('delete-account', {
+    method: 'POST',
+    ...(code ? { body: { appleAuthorizationCode: code } } : {}),
+  });
   if (!error) return;
   const lostNetwork =
     error.name === 'FunctionsFetchError' || isFetchFailure(`${error.name}: ${error.message}`);
   if (lostNetwork) throw new ApiError(error.message, 'network');
-  const code = await functionErrorCode(error as { context?: unknown });
-  throw new ApiError(error.message, code === 'reauth_required' ? 'reauth_required' : 'unknown');
+  const errorCode = await functionErrorCode(error as { context?: unknown });
+  throw new ApiError(
+    error.message,
+    errorCode === 'reauth_required' ? 'reauth_required' : 'unknown',
+  );
 }

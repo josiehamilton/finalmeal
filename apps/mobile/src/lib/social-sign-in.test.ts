@@ -4,6 +4,7 @@ import { Platform } from 'react-native';
 import { GoogleSignin } from '@react-native-google-signin/google-signin';
 import { signInWithIdToken } from '@finalmeal/api';
 import {
+  appleAuthorizationCodeForDeletion,
   isAppleSignInAvailable,
   resetGoogleConfiguredForTests,
   isGoogleSignInAvailable,
@@ -41,6 +42,40 @@ describe('social sign-in', () => {
     google.signOut.mockResolvedValue(null);
     setPlatform('ios');
     mockSignIn.mockResolvedValue(undefined);
+  });
+
+  describe('appleAuthorizationCodeForDeletion', () => {
+    beforeEach(() => {
+      mockExtra = { appleSignIn: true };
+      apple.isAvailableAsync.mockResolvedValue(true);
+    });
+
+    it('opens the sheet with no scopes and returns the code', async () => {
+      apple.signInAsync.mockResolvedValue({ authorizationCode: 'code-1' } as never);
+      await expect(appleAuthorizationCodeForDeletion()).resolves.toBe('code-1');
+      expect(apple.signInAsync).toHaveBeenCalledWith({});
+    });
+
+    it('is cancelled when the sheet is cancelled', async () => {
+      apple.signInAsync.mockRejectedValue({ code: 'ERR_REQUEST_CANCELED' });
+      await expect(appleAuthorizationCodeForDeletion()).resolves.toBe('cancelled');
+    });
+
+    it('is null on another Apple error or when no code comes back', async () => {
+      apple.signInAsync.mockRejectedValue(new Error('boom'));
+      await expect(appleAuthorizationCodeForDeletion()).resolves.toBeNull();
+      apple.signInAsync.mockResolvedValue({ authorizationCode: null } as never);
+      await expect(appleAuthorizationCodeForDeletion()).resolves.toBeNull();
+    });
+
+    it('is null, without opening the sheet, on Android or a build without Apple sign-in', async () => {
+      setPlatform('android');
+      await expect(appleAuthorizationCodeForDeletion()).resolves.toBeNull();
+      setPlatform('ios');
+      mockExtra = {};
+      await expect(appleAuthorizationCodeForDeletion()).resolves.toBeNull();
+      expect(apple.signInAsync).not.toHaveBeenCalled();
+    });
   });
 
   describe('isAppleSignInAvailable', () => {

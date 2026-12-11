@@ -21,6 +21,7 @@ import { fontFamily } from '../../../src/lib/fonts';
 import { useBlockBack, useBlockSwipeBack } from '../../../src/lib/use-block-back';
 import { forgetAttestation } from '../../../src/lib/attestation';
 import { clearCached } from '../../../src/lib/offline-cache';
+import { appleAuthorizationCodeForDeletion } from '../../../src/lib/social-sign-in';
 import { getSupabase } from '../../../src/lib/supabase';
 import { useSession } from '../../../src/providers/SessionProvider';
 
@@ -36,6 +37,11 @@ export default function DeleteAccount() {
   const { session } = useSession();
   const email = session?.user.email ?? null;
   const userId = session?.user.id ?? null;
+  // `providers` lists every way the account signs in; older sessions only have `provider`.
+  const meta = session?.user.app_metadata;
+  const hasApple = (Array.isArray(meta?.providers) ? meta.providers : [meta?.provider]).some(
+    (p) => p === 'apple',
+  );
   const downloadData = useDownloadMyData();
 
   const [step, setStep] = useState<'start' | 'code'>('start');
@@ -107,7 +113,21 @@ export default function DeleteAccount() {
     setDeleting(true);
     setError(null);
     try {
-      await deleteMyAccount(getSupabase());
+      // An Apple account on an iPhone gets Apple's fresh code so the server can revoke the sign-in.
+      let appleAuthorizationCode: string | undefined;
+      if (hasApple) {
+        const apple = await appleAuthorizationCodeForDeletion();
+        if (apple === 'cancelled') {
+          deletingRef.current = false;
+          setDeleting(false);
+          return;
+        }
+        if (apple) appleAuthorizationCode = apple;
+      }
+      await deleteMyAccount(
+        getSupabase(),
+        ...(appleAuthorizationCode ? [{ appleAuthorizationCode }] : []),
+      );
     } catch (e) {
       // A lost response: the deletion went through, so the retry is refused.
       const lost =

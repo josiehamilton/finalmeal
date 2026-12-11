@@ -77,6 +77,23 @@ export async function signInWithApple(client: FinalMealClient): Promise<AppleNam
   };
 }
 
+/**
+ * For deleting an Apple account: opens Apple's sheet with no scopes and returns its one-time
+ * authorization code, which the server uses to revoke the sign-in. 'cancelled' means the person
+ * backed out. null means there is nothing to send (Android, a build without Apple sign-in, any
+ * other Apple error, or no code), and the deletion goes ahead without revoking.
+ */
+export async function appleAuthorizationCodeForDeletion(): Promise<string | 'cancelled' | null> {
+  if (!(await isAppleSignInAvailable())) return null;
+  try {
+    const credential = await AppleAuthentication.signInAsync({});
+    return credential.authorizationCode || null;
+  } catch (e) {
+    if ((e as { code?: string } | null)?.code === 'ERR_REQUEST_CANCELED') return 'cancelled';
+    return null;
+  }
+}
+
 const GOOGLE_SIGN_OUT_TIMEOUT_MS = 3000;
 
 let googleConfigured = false;
