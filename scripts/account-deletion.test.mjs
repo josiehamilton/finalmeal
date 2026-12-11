@@ -385,6 +385,28 @@ describe('handleDeleteAccount with Apple revoke', () => {
     assert.ok(lines.every((l) => !l.includes(CODE)));
   });
 
+  test('an Apple request that hangs times out, is logged, and the deletion continues', async () => {
+    const { handleDeleteAccount } = await load();
+    const { calls, deps } = setup(apple());
+    const inner = deps.fetch;
+    deps.appleTimeoutMs = 50;
+    // Node does not keep the process alive for AbortSignal.timeout, so hold it open for the test.
+    const keepAlive = setTimeout(() => {}, 5000);
+    deps.fetch = (url, init) =>
+      new URL(url).host === 'appleid.apple.com'
+        ? new Promise((_, reject) =>
+            init.signal.addEventListener('abort', () => reject(init.signal.reason)),
+          )
+        : inner(url, init);
+    const { result, lines } = await captureLogs(() =>
+      handleDeleteAccount(req({ appleAuthorizationCode: CODE }), deps),
+    );
+    assert.equal(result.status, 200);
+    assert.ok(calls.includes('DELETE x/auth/v1/admin/users/u1'));
+    clearTimeout(keepAlive);
+    assert.ok(lines.includes('apple revoke failed: error'), lines.join('|'));
+  });
+
   test('a code without Apple configured logs a skip and deletes', async () => {
     const { handleDeleteAccount } = await load();
     const { calls, deps } = setup(undefined);

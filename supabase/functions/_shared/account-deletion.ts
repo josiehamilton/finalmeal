@@ -122,6 +122,8 @@ export interface HandlerDeps extends Omit<DeletionDeps, 'url' | 'serviceKey'> {
   nowSeconds: number;
   /** Sign in with Apple values; undefined when not fully configured (revocation is then skipped). */
   apple?: AppleConfig;
+  /** Per-request timeout for the Apple calls (tests shorten it). */
+  appleTimeoutMs?: number;
 }
 
 export interface AppleConfig {
@@ -156,7 +158,7 @@ async function revokeApple(deps: HandlerDeps, code: string): Promise<void> {
   try {
     const clientSecret = await appleClientSecret({ ...apple, nowSeconds: deps.nowSeconds });
     const result = await revokeAppleAuthorization(
-      { fetch: deps.fetch },
+      { fetch: deps.fetch, timeoutMs: deps.appleTimeoutMs },
       { authorizationCode: code, clientId: apple.clientId, clientSecret },
     );
     if (result !== 'revoked')
@@ -181,8 +183,9 @@ function jwtPayload(authorization: string): unknown {
 
 /**
  * The whole delete-account request: who is calling, a fresh sign-in code, the Apple revoke (when
- * the body carries an authorization code), then storage files and the auth user. Always answers JSON. A network error anywhere is a 500 `delete_failed` (nothing
- * is lost; the person can try again).
+ * the body carries an authorization code), then storage files and the auth user. Always answers
+ * JSON. Apple failures (including timeouts) are logged and skipped; any other network error is a
+ * 500 `delete_failed` (nothing is lost; the person can try again).
  */
 export async function handleDeleteAccount(request: Request, deps: HandlerDeps): Promise<Response> {
   if (request.method !== 'POST') return json({ error: 'method_not_allowed' }, 405);

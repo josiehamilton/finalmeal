@@ -15,8 +15,8 @@ function appleFromEnv() {
   return {
     teamId,
     keyId,
-    // `supabase secrets set` can deliver the key with literal `\n` sequences.
-    privateKeyPem: privateKey.replace(/\\n/g, '\n'),
+    // Literal `\n` sequences from `supabase secrets set` are normalised by `appleClientSecret`.
+    privateKeyPem: privateKey,
     clientId: Deno.env.get('IOS_BUNDLE_ID') || 'app.finalmeal',
   };
 }

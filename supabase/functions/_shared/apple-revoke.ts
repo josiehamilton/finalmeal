@@ -3,6 +3,8 @@
 // and the authorization code, client secret and tokens must never be logged.
 
 const APPLE = 'https://appleid.apple.com';
+/** How long each Apple request may take before it is abandoned. */
+export const TIMEOUT_MS = 8000;
 
 export interface AppleClientSecretInput {
   teamId: string;
@@ -24,7 +26,7 @@ const encodeJson = (value: unknown): string =>
   b64url(new TextEncoder().encode(JSON.stringify(value)));
 
 /** The PEM body as DER bytes. */
-function pemToDer(pem: string): Uint8Array {
+function pemToDer(pem: string): Uint8Array<ArrayBuffer> {
   const body = pem
     .replace(/\\n/g, '\n')
     .replace(/-----(BEGIN|END) [A-Z ]+-----/g, '')
@@ -71,10 +73,11 @@ export interface AppleRevokeInput {
 
 export type AppleRevokeResult = 'revoked' | { failed: string };
 
-const form = (fields: Record<string, string>) => ({
+const form = (fields: Record<string, string>, timeoutMs: number) => ({
   method: 'POST',
   headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
   body: new URLSearchParams(fields).toString(),
+  signal: AbortSignal.timeout(timeoutMs),
 });
 
 /**
@@ -83,22 +86,26 @@ const form = (fields: Record<string, string>) => ({
  * `{ failed: '<stage>:<status>' }`. A network error from `fetch` does throw: the caller catches it.
  */
 export async function revokeAppleAuthorization(
-  deps: { fetch: typeof fetch },
+  deps: { fetch: typeof fetch; timeoutMs?: number },
   input: AppleRevokeInput,
 ): Promise<AppleRevokeResult> {
+  const timeoutMs = deps.timeoutMs ?? TIMEOUT_MS;
   const exchanged = await deps.fetch(
     `${APPLE}/auth/token`,
-    form({
-      client_id: input.clientId,
-      client_secret: input.clientSecret,
-      code: input.authorizationCode,
-      grant_type: 'authorization_code',
-    }),
+    form(
+      {
+        client_id: input.clientId,
+        client_secret: input.clientSecret,
+        code: input.authorizationCode,
+        grant_type: 'authorization_code',
+      },
+      timeoutMs,
+    ),
   );
   if (!exchanged.ok) return { failed: `exchange:${exchanged.status}` };
-  let tokens: { refresh_token?: unknown; access_token?: unknown } | null = null;
+  let tokens: { refresh_token?: unknown; access_token?: unknown } | null;
   try {
-    tokens = (await exchanged.json()) as typeof tokens;
+    tokens = (await exchanged.json()) as { refresh_token?: unknown; access_token?: unknown } | null;
   } catch {
     tokens = null;
   }
@@ -108,12 +115,15 @@ export async function revokeAppleAuthorization(
   if (!token) return { failed: 'exchange:no_token' };
   const revoked = await deps.fetch(
     `${APPLE}/auth/revoke`,
-    form({
-      client_id: input.clientId,
-      client_secret: input.clientSecret,
-      token,
-      token_type_hint: refresh ? 'refresh_token' : 'access_token',
-    }),
+    form(
+      {
+        client_id: input.clientId,
+        client_secret: input.clientSecret,
+        token,
+        token_type_hint: refresh ? 'refresh_token' : 'access_token',
+      },
+      timeoutMs,
+    ),
   );
   if (!revoked.ok) return { failed: `revoke:${revoked.status}` };
   return 'revoked';
