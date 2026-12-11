@@ -236,6 +236,23 @@ describe('Delete account', () => {
       expect(alert).toHaveBeenCalledTimes(2);
     });
 
+    it('a second tap while Apple’s sheet is open starts nothing new', async () => {
+      let finish: (code: string) => void = () => {};
+      mockApple.mockReturnValue(new Promise<string>((resolve) => (finish = resolve)));
+      await reachConfirmation();
+      const button = alertButton('Delete your account for good?', 'Delete');
+      // Taps are not awaited: the first one stays pending on Apple's sheet.
+      await act(async () => {
+        void button.onPress?.();
+        void button.onPress?.();
+      });
+      expect(mockApple).toHaveBeenCalledTimes(1);
+      expect(mockDelete).not.toHaveBeenCalled();
+      await act(async () => finish('apple-code'));
+      expect(mockDelete).toHaveBeenCalledTimes(1);
+      expect(mockApple).toHaveBeenCalledTimes(1);
+    });
+
     it('deletes without a code when Apple fails or returns none', async () => {
       mockApple.mockResolvedValue(null);
       await reachConfirmation();

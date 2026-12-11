@@ -124,10 +124,11 @@ export default function DeleteAccount() {
         }
         if (apple) appleAuthorizationCode = apple;
       }
-      await deleteMyAccount(
-        getSupabase(),
-        ...(appleAuthorizationCode ? [{ appleAuthorizationCode }] : []),
-      );
+      if (appleAuthorizationCode) {
+        await deleteMyAccount(getSupabase(), { appleAuthorizationCode });
+      } else {
+        await deleteMyAccount(getSupabase());
+      }
     } catch (e) {
       // A lost response: the deletion went through, so the retry is refused.
       const lost =

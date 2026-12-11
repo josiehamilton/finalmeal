@@ -62,7 +62,8 @@ export async function searchCities(
 
 /**
  * Rounds a latitude or longitude to a 0.02 degree grid (about 2 km), so a precise position never
- * leaves the phone for the home-city lookup.
+ * leaves the phone. `nearestCity` applies it to every nearest-city lookup (the home-city picker
+ * and Discover's title both use it).
  */
 export function coarseCoordinate(value: number): number {
   return Number((Math.round(value / 0.02) * 0.02).toFixed(2));

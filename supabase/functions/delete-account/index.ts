@@ -1,9 +1,9 @@
 // delete-account: deletes the signed-in person's account for good, after a fresh sign-in code
 // (spec §4). Order: storage files, then the auth user (every table row follows through the
 // cascades). When the body carries an Apple authorization code, the person's Sign in with Apple
-// grant is revoked first (App Store rule). Safe to call again after a partial failure. The logic, including the method and
-// configuration checks, lives in ../_shared/account-deletion.ts (tested from Node); this file
-// only wires in the environment.
+// grant is revoked first (App Store rule). Safe to call again after a partial failure. The
+// logic, including the method and configuration checks, lives in
+// ../_shared/account-deletion.ts (tested from Node); this file only wires in the environment.
 import { handleDeleteAccount } from '../_shared/account-deletion.ts';
 
 // Sign in with Apple revocation is on only when all three Apple secrets are set.
