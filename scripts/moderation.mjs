@@ -8,15 +8,21 @@
 //   list-off <slug>                      turn a shared list off
 //   trust-refresh                        run the hourly trust sweep now
 //   whois @user                          trust level and the last 5 trust events
+//   delete-account <email> [--confirm]   delete the account behind an email deletion request
+//                                        (dry run unless --confirm)
 //
-// flag, unflag, resolve and list-off change data: against a database that is not on this machine
+// flag, unflag, resolve, list-off and delete-account change data: against a database that is not on this machine
 // they need --remote (for example: DATABASE_URL=... pnpm mod -- --remote flag @user).
 //
 // Connects with DATABASE_URL, or the local stack's database URL from `supabase status -o json`.
 // Prints the database host it talks to, never a password.
+//
+// delete-account also needs the API URL and service key: locally from the same status output,
+// remotely from SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY. It does not revoke Apple sign-in
+// (there is no authorization code to use).
 import { execFileSync } from 'node:child_process';
 import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export const USAGE = `Usage: pnpm mod -- <command>
   reports [open|actioned|dismissed]
@@ -25,7 +31,8 @@ export const USAGE = `Usage: pnpm mod -- <command>
   unflag @user [note]
   list-off <slug>
   trust-refresh
-  whois @user`;
+  whois @user
+  delete-account <email> [--confirm]`;
 
 const STATUSES = ['open', 'actioned', 'dismissed'];
 const bare = (name) => name.replace(/^@/, '');
@@ -37,7 +44,7 @@ export function parseModCommand(argv) {
   return remote && !('error' in parsed) ? { ...parsed, remote: true } : parsed;
 }
 
-const WRITE_COMMANDS = ['flag', 'unflag', 'resolve', 'list-off'];
+const WRITE_COMMANDS = ['flag', 'unflag', 'resolve', 'list-off', 'delete-account'];
 
 /** True for a connection string that points at this machine. */
 export function isLocalHost(url) {
@@ -72,12 +79,18 @@ function parseCommandWords(argv) {
     case 'whois':
       if (rest.length !== 1 || bare(rest[0]) === '') return { error: USAGE };
       return { command, args: [bare(rest[0])] };
+    case 'delete-account': {
+      const confirm = rest.includes('--confirm');
+      const words = rest.filter((a) => a !== '--confirm');
+      if (words.length !== 1 || words[0].trim() === '') return { error: USAGE };
+      return { command, args: [words[0].trim()], confirm };
+    }
     default:
       return { error: USAGE };
   }
 }
 
-function localDatabaseUrl() {
+function localStatus() {
   const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
   let stdout;
   try {
@@ -91,12 +104,40 @@ function localDatabaseUrl() {
   }
   const start = stdout.indexOf('{');
   const end = stdout.lastIndexOf('}');
-  const url = start === -1 ? undefined : JSON.parse(stdout.slice(start, end + 1)).DB_URL;
+  return start === -1 ? {} : JSON.parse(stdout.slice(start, end + 1));
+}
+
+function localDatabaseUrl() {
+  const url = localStatus().DB_URL;
   if (!url) throw new Error('Supabase status has no DB_URL. Try: pnpm db:start');
   return url;
 }
 
-export async function run(sql, parsed) {
+/** { fetch, url, serviceKey } for the storage and auth calls. Errors name the variable, never a value. */
+export function deletionDeps(databaseUrl, env = process.env, status = localStatus) {
+  let url;
+  let serviceKey;
+  if (isLocalHost(databaseUrl)) {
+    const s = status();
+    url = s.API_URL;
+    serviceKey = s.SERVICE_ROLE_KEY;
+    if (!url || !serviceKey)
+      throw new Error('Supabase status has no API_URL or SERVICE_ROLE_KEY. Try: pnpm db:start');
+  } else {
+    url = (env.SUPABASE_URL ?? '').trim();
+    serviceKey = (env.SUPABASE_SERVICE_ROLE_KEY ?? '').trim();
+    if (!url)
+      throw new Error('SUPABASE_URL is not set (needed to delete an account on a remote database)');
+    if (!serviceKey)
+      throw new Error(
+        'SUPABASE_SERVICE_ROLE_KEY is not set (needed to delete an account on a remote database)',
+      );
+  }
+  return { fetch, url: url.replace(/\/+$/, ''), serviceKey };
+}
+
+/** `deletion` is { fetch, url, serviceKey }, only used by delete-account. */
+export async function run(sql, parsed, deletion) {
   const { command, args } = parsed;
   switch (command) {
     case 'reports': {
@@ -138,6 +179,46 @@ export async function run(sql, parsed) {
     case 'trust-refresh': {
       const [row] = await sql`select public.refresh_trust_levels() as promoted`;
       return console.log(`Trust sweep done: ${row.promoted} promoted to trusted.`);
+    }
+    case 'delete-account': {
+      const [account] = await sql`
+        select u.id, p.username, u.created_at,
+               (select count(*) from public.picks k where k.user_id = u.id)::int as picks
+        from auth.users u
+        left join public.profiles p on p.id = u.id
+        where lower(u.email) = lower(${args[0]})
+        limit 1`;
+      if (!account) {
+        console.log('No account with that email.');
+        process.exitCode = 1;
+        return;
+      }
+      const { countUserFiles, removeUserFiles, deleteAuthUser } = await import(
+        pathToFileURL(
+          resolve(
+            dirname(fileURLToPath(import.meta.url)),
+            '../supabase/functions/_shared/account-deletion.ts',
+          ),
+        ).href
+      );
+      const who = account.username ? `@${account.username}` : '(no profile)';
+      if (!parsed.confirm) {
+        const files = await countUserFiles(deletion, account.id);
+        console.log(
+          `Would delete ${who}: created ${account.created_at.toISOString().slice(0, 10)}, ${account.picks} picks, ${files} storage files.`,
+        );
+        console.log('Run again with --confirm to delete.');
+        return;
+      }
+      await removeUserFiles(deletion, account.id);
+      await deleteAuthUser(deletion, account.id);
+      // An upload in flight may have landed after the first sweep. Best effort, as in the app.
+      try {
+        await removeUserFiles(deletion, account.id);
+      } catch {
+        console.error('mod: the final storage sweep failed; the account is already deleted.');
+      }
+      return console.log(`Deleted ${who}.`);
     }
     case 'whois': {
       const rows = await sql`select * from public.mod_whois(${args[0]})`;
@@ -191,7 +272,7 @@ async function main() {
     const { default: postgres } = await import('postgres');
     sql = postgres(url, { max: 1, onnotice: () => {} });
     console.log(`Database: ${host}`);
-    await run(sql, parsed);
+    await run(sql, parsed, parsed.command === 'delete-account' ? deletionDeps(url) : undefined);
   } catch (e) {
     console.error(`mod: ${e.message}`);
     process.exitCode = 1;

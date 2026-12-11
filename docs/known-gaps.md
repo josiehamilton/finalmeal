@@ -71,7 +71,6 @@ Each item names the phase that closes it.
 - Verify the splash background colour on real devices.
 - Work through the production configuration checklist in `docs/ops/supabase.md` ("Before the first production push").
 - Run `pnpm db:import-cities` once against the production database (see "Cities" in `docs/ops/supabase.md`).
-- **Phase 8 Part B:** an operator command for email deletion requests (e.g. `pnpm mod -- delete-account <email>`) that runs the same Storage sweep and auth deletion as the `delete-account` Edge Function, without the person's own code. The deletion page promises this within 30 days; until it exists the only route is the Edge Function, which needs the person's own sign-in code. Runbook: "Email deletion requests" in `docs/ops/supabase.md`.
 - **Phase 8 Part B:** turning on the production geocoder (needs row 32) must add it to the Privacy Policy's list of services that process data.
 - **Phase 8 Part B:** support mail to hello@finalmeal.app goes through Cloudflare Email Routing.
 - **Phase 8:** the Privacy Policy, Terms, Help and deletion page text is a draft awaiting Josie's approval (Decision 8); it is not legal advice and has not been reviewed by a lawyer.

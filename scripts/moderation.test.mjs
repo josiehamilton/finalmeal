@@ -3,7 +3,13 @@ import { spawnSync } from 'node:child_process';
 import { dirname, resolve } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { isLocalHost, parseModCommand, run as runCommand, USAGE } from './moderation.mjs';
+import {
+  deletionDeps,
+  isLocalHost,
+  parseModCommand,
+  run as runCommand,
+  USAGE,
+} from './moderation.mjs';
 
 const script = resolve(dirname(fileURLToPath(import.meta.url)), 'moderation.mjs');
 function run(args, env = {}) {
@@ -106,6 +112,8 @@ test('write commands refuse a non-local database without --remote', () => {
     ['unflag', '@a'],
     ['resolve', 'x', 'actioned'],
     ['list-off', 's'],
+    ['delete-account', 'someone@example.com'],
+    ['delete-account', 'someone@example.com', '--confirm'],
   ]) {
     const r = run(argv, {
       DATABASE_URL: 'postgresql://u:URLSECRET@db.example.invalid:5432/postgres',
@@ -162,4 +170,150 @@ test('unflag passes any other error on', async () => {
     runCommand(sql, { command: 'unflag', args: ['nobody'] }),
     /profile_not_found/,
   );
+});
+
+// ---- delete-account ----
+const EMAIL = 'Someone@Example.com';
+const ACCOUNT = {
+  id: 'u1',
+  username: 'sam',
+  created_at: new Date('2026-03-04T10:00:00Z'),
+  picks: 7,
+};
+
+// A fake fetch that records "METHOD path" per call and answers storage and auth requests.
+function fakeFetch({ files = 3, failSecondSweep = false } = {}) {
+  const calls = [];
+  let remaining = files;
+  let userDeleted = false;
+  const reply = (body, status = 200) => ({ ok: status < 400, status, json: async () => body });
+  const doFetch = async (url, init = {}) => {
+    const path = new URL(url).pathname;
+    calls.push(`${init.method ?? 'GET'} ${path}`);
+    if (path.includes('/object/list/')) {
+      if (failSecondSweep && userDeleted) return reply({}, 500);
+      const { offset } = JSON.parse(init.body);
+      if (path.endsWith('/avatars') && offset === 0 && remaining > 0) {
+        return reply(
+          Array.from({ length: remaining }, (_, i) => ({ id: `f${i}`, name: `${i}.jpg` })),
+        );
+      }
+      return reply([]);
+    }
+    if (init.method === 'DELETE' && path.includes('/storage/v1/object/')) {
+      const n = JSON.parse(init.body).prefixes.length;
+      remaining = 0;
+      return reply(Array.from({ length: n }, () => ({})));
+    }
+    if (path.includes('/auth/v1/admin/users/')) userDeleted = true;
+    return reply({});
+  };
+  return { doFetch, calls };
+}
+const deps = (doFetch) => ({ fetch: doFetch, url: 'http://api.test', serviceKey: 'KEYSECRET' });
+
+test('delete-account parses an email and --confirm', () => {
+  assert.deepEqual(parseModCommand(['delete-account', 'a@example.com']), {
+    command: 'delete-account',
+    args: ['a@example.com'],
+    confirm: false,
+  });
+  assert.deepEqual(parseModCommand(['delete-account', 'a@example.com', '--confirm', '--remote']), {
+    command: 'delete-account',
+    args: ['a@example.com'],
+    confirm: true,
+    remote: true,
+  });
+  assert.ok('error' in parseModCommand(['delete-account']));
+  assert.ok('error' in parseModCommand(['delete-account', '--confirm']));
+  assert.ok('error' in parseModCommand(['delete-account', 'a@example.com', 'b@example.com']));
+  assert.match(USAGE, /delete-account <email> \[--confirm\]/);
+});
+
+test('delete-account dry run prints the account, never the email, and deletes nothing', async () => {
+  const { sql, queries } = fakeSql([[ACCOUNT]]);
+  const { doFetch, calls } = fakeFetch({ files: 3 });
+  const lines = await captureLog(() =>
+    runCommand(sql, { command: 'delete-account', args: [EMAIL], confirm: false }, deps(doFetch)),
+  );
+  assert.deepEqual(lines, [
+    'Would delete @sam: created 2026-03-04, 7 picks, 3 storage files.',
+    'Run again with --confirm to delete.',
+  ]);
+  assert.ok(!lines.join('\n').toLowerCase().includes('example.com'));
+  assert.match(queries[0], /lower\(u\.email\) = lower\(/);
+  assert.ok(
+    calls.every((c) => c.startsWith('POST ')),
+    calls.join(','),
+  );
+  assert.ok(!calls.some((c) => c.includes('/auth/')));
+});
+
+test('delete-account --confirm sweeps storage, deletes the user, then sweeps again', async () => {
+  const { sql } = fakeSql([[ACCOUNT]]);
+  const { doFetch, calls } = fakeFetch({ files: 2 });
+  const lines = await captureLog(() =>
+    runCommand(sql, { command: 'delete-account', args: [EMAIL], confirm: true }, deps(doFetch)),
+  );
+  assert.deepEqual(lines, ['Deleted @sam.']);
+  const deleteAt = calls.findIndex((c) => c.startsWith('DELETE /auth/v1/admin/users/u1'));
+  const storageDeletes = calls.flatMap((c, i) => (c.startsWith('DELETE /storage') ? [i] : []));
+  assert.ok(deleteAt > 0);
+  assert.equal(storageDeletes.length, 1);
+  assert.ok(storageDeletes[0] < deleteAt);
+  assert.ok(
+    calls.slice(deleteAt + 1).some((c) => c.includes('/object/list/')),
+    'second sweep after auth delete',
+  );
+});
+
+test('delete-account still succeeds when the second sweep fails', async () => {
+  const { sql } = fakeSql([[ACCOUNT]]);
+  const { doFetch } = fakeFetch({ files: 1, failSecondSweep: true });
+  const errors = [];
+  const origErr = console.error;
+  console.error = (m) => errors.push(m);
+  let lines;
+  try {
+    lines = await captureLog(() =>
+      runCommand(sql, { command: 'delete-account', args: [EMAIL], confirm: true }, deps(doFetch)),
+    );
+  } finally {
+    console.error = origErr;
+  }
+  assert.deepEqual(lines, ['Deleted @sam.']);
+  assert.equal(errors.length, 1);
+  assert.ok(!errors[0].includes('KEYSECRET'));
+});
+
+test('delete-account with no matching account says so and exits 1', async () => {
+  const { sql } = fakeSql([[]]);
+  const { doFetch, calls } = fakeFetch();
+  const before = process.exitCode;
+  const lines = await captureLog(() =>
+    runCommand(sql, { command: 'delete-account', args: [EMAIL], confirm: true }, deps(doFetch)),
+  );
+  assert.deepEqual(lines, ['No account with that email.']);
+  assert.equal(process.exitCode, 1);
+  process.exitCode = before;
+  assert.equal(calls.length, 0);
+});
+
+test('deletionDeps: remote needs both variables and names the missing one', () => {
+  const remote = 'postgresql://u:p@db.example.invalid:5432/postgres';
+  assert.throws(() => deletionDeps(remote, {}), /SUPABASE_URL/);
+  assert.throws(
+    () => deletionDeps(remote, { SUPABASE_URL: 'https://x.example.invalid' }),
+    /SUPABASE_SERVICE_ROLE_KEY/,
+  );
+  const d = deletionDeps(remote, {
+    SUPABASE_URL: 'https://x.example.invalid/',
+    SUPABASE_SERVICE_ROLE_KEY: 'k',
+  });
+  assert.equal(d.url, 'https://x.example.invalid');
+  const local = deletionDeps('postgresql://u:p@127.0.0.1:54322/postgres', {}, () => ({
+    API_URL: 'http://127.0.0.1:54321',
+    SERVICE_ROLE_KEY: 'k',
+  }));
+  assert.equal(local.url, 'http://127.0.0.1:54321');
 });

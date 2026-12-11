@@ -265,3 +265,30 @@ describe('handleDeleteAccount', () => {
     assert.deepEqual(await ok.json(), { deleted: true });
   });
 });
+
+describe('countUserFiles', () => {
+  test('counts files in both buckets across pages, skips folders, and removes nothing', async () => {
+    const { countUserFiles } = await load();
+    const calls = [];
+    const page = (n, folder = false) =>
+      Array.from({ length: n }, (_, i) => ({ id: folder ? null : `f${i}`, name: `${i}` }));
+    const fetchFake = async (url, init) => {
+      calls.push(`${init.method} ${new URL(url).pathname}`);
+      const { offset } = JSON.parse(init.body);
+      const body = url.endsWith('/avatars')
+        ? offset === 0
+          ? page(100)
+          : offset === 100
+            ? [...page(5), ...page(2, true)]
+            : []
+        : [];
+      return { ok: true, status: 200, json: async () => body };
+    };
+    const n = await countUserFiles(
+      { fetch: fetchFake, url: 'http://x.test', serviceKey: 'k' },
+      'u1',
+    );
+    assert.equal(n, 105);
+    assert.ok(calls.every((c) => c.startsWith('POST /storage/v1/object/list/')));
+  });
+});

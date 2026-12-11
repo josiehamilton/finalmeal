@@ -23,7 +23,7 @@
     "db:import-places": "node scripts/import-places.mjs",
     "push:dispatch": "node scripts/push-dispatch.mjs",
     "geocode": "node scripts/geocode-places.mjs",
-    "mod": "node scripts/moderation.mjs",
+    "mod": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/moderation.mjs",
     "schedules": "node scripts/schedules.mjs",
     "env:local": "node scripts/write-local-env.mjs",
     "brand:assets": "node scripts/generate-brand-assets.mjs"

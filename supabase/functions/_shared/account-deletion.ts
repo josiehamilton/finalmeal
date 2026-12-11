@@ -77,6 +77,32 @@ export async function removeUserFiles(deps: DeletionDeps, userId: string): Promi
   return removed;
 }
 
+/**
+ * Counts what `removeUserFiles` would remove, without removing anything: the same buckets, the
+ * same `${userId}/` prefix, and only entries it would delete (folder entries are not files).
+ * Pages through each listing with an offset, since nothing is deleted between requests.
+ */
+export async function countUserFiles(deps: DeletionDeps, userId: string): Promise<number> {
+  let count = 0;
+  for (const bucket of BUCKETS) {
+    for (let offset = 0; ;) {
+      const listed = await deps.fetch(`${deps.url}/storage/v1/object/list/${bucket}`, {
+        method: 'POST',
+        headers: headers(deps.serviceKey),
+        body: JSON.stringify({ prefix: `${userId}/`, limit: BATCH, offset }),
+      });
+      if (!listed.ok) throw new Error(`list ${bucket} failed: ${listed.status}`);
+      const entries = (await listed.json()) as { name?: unknown; id?: unknown }[];
+      if (entries.length === 0) break;
+      count += entries.filter(
+        (e) => e.id !== null && typeof e.name === 'string' && e.name !== '',
+      ).length;
+      offset += entries.length;
+    }
+  }
+  return count;
+}
+
 /** Hard-deletes the auth user (the database rows cascade). A user that is already gone counts as done. */
 export async function deleteAuthUser(deps: DeletionDeps, userId: string): Promise<void> {
   const response = await deps.fetch(`${deps.url}/auth/v1/admin/users/${userId}`, {
