@@ -98,7 +98,7 @@ Claude drafts every answer in [`../store/listing-draft.md`](../store/listing-dra
 | App Store Connect, App Privacy                           | Privacy policy URL and the "nutrition label"                                                       | Apple App Privacy                              |
 | App Store Connect, the version page                      | Promotional text, description, keywords, support URL, screenshots, app review contact and notes    | Listing text, URLs, Screenshots                |
 | App Store Connect, App Review                            | A review contact (name, phone, email) and any demo account note. Not needed for TestFlight internal testing; needed at App Store submission | Contact                                        |
-| Apple export compliance (asked per build)                | Answered by the build (`ios.config.usesNonExemptEncryption` is false); nothing to do per upload, confirm on the first upload | Other store forms                              |
+| Apple export compliance (answered by the build)           | Answered by the build (`ios.config.usesNonExemptEncryption` is false); nothing to do per upload, confirm on the first upload | Other store forms                              |
 | Play Console, Set up your app                            | Privacy policy, ads (none), app access, content rating, target audience, data safety, government and financial features (none), account deletion link | Age rating, Google Play Data safety            |
 | Play Console, Store settings and Main store listing      | Category, contact email, website, short and full description, screenshots, icon and feature graphic | Listing text, Categories, Screenshots          |
 

@@ -239,6 +239,7 @@ Needs a development build with the Apple and Google accounts from Part B (the pr
 4. Settings, Account, `Sign-in method` reads `Apple`, `Google` or `Email` to match.
 5. Log out, then `Continue with Google` again: the account chooser appears again (it does not sign straight back into the previous account). Do this on Android too.
 6. On the name step after a provider sign-up, Back returns to Welcome, not the email step.
+7. **Delete an Apple account on iPhone.** Needs a build made with `APPLE_SIGN_IN=on`, an Apple account and the Apple key set (Part B). The Apple sheet appears after `Delete`. Cancelling it keeps the account. Afterwards Apple's "Apps using Apple ID" list no longer shows Final Meal.
 
 ### Device checklist (Phase 8a, pending an idle Mac)
 
@@ -249,7 +250,7 @@ Not yet run on a device: Part A of Phase 8 (launch readiness) was checked by the
    - Run the pending Phase 3 to 7 checklists above on the development build.
    - Discover, profile and Saved maps draw natively, with pins announced by VoiceOver (iPhone) and TalkBack (Pixel).
    - iPhone: the map attribution button is tinted, not blue.
-   - No location prompt appears anywhere.
+   - No location prompt appears anywhere else.
 2. **Signed-out links.** Signed out, open a list link (`xcrun simctl openurl booted finalmeal://l/josies-vancouver`; on the Pixel, `adb shell am start -W -a android.intent.action.VIEW -d finalmeal://l/josies-vancouver app.finalmeal`). After signing in you return to the list.
 3. **Without accounts.**
    - Welcome shows no Apple or Google button on either device: both the iPhone and the Pixel show only `Continue with email`.
@@ -261,7 +262,6 @@ Not yet run on a device: Part A of Phase 8 (launch readiness) was checked by the
 6. **Phase 2 to 7 device leftovers.** `KeyboardAvoider` on a screen with a cutout and a hidden status bar, the splash background colour, and the iOS keyboard easing.
 7. **Maestro.** Run the three flows (see "Mobile end-to-end" below) and check each passes.
 8. **Home city, "Use my current location".** iPhone shows the approximate-location prompt (precise off by default); the Pixel offers approximate only.
-9. **Delete an Apple account on iPhone.** The Apple sheet appears after `Delete`. Cancelling it keeps the account. With the Apple key set (Part B), Apple's "Apps using Apple ID" list no longer shows Final Meal afterwards.
 
 ## Mobile end-to-end (Maestro)
 
@@ -293,7 +293,7 @@ The integration tests create real sign-ups and leave those people behind in the 
 
 ## Moderation
 
-There is no admin dashboard. `pnpm mod -- <command>` talks to the database directly. It uses the local database by default, or `DATABASE_URL` when set, and prints which host it is talking to. Commands that change data (`flag`, `unflag`, `resolve`, `list-off`) refuse a database that isn't on your machine unless you add `--remote` (for example `DATABASE_URL=... pnpm mod -- --remote flag @user`).
+There is no admin dashboard. `pnpm mod -- <command>` talks to the database directly. It uses the local database by default, or `DATABASE_URL` when set, and prints which host it is talking to. Commands that change data (`flag`, `unflag`, `resolve`, `list-off`, `delete-account --confirm`) refuse a database that isn't on your machine unless you add `--remote` (for example `DATABASE_URL=... pnpm mod -- --remote flag @user`).
 
 | Command | What it does |
 |---|---|
@@ -304,6 +304,7 @@ There is no admin dashboard. `pnpm mod -- <command>` talks to the database direc
 | `pnpm mod -- list-off <slug>` | Turns a shared list's link off. |
 | `pnpm mod -- trust-refresh` | Re-checks every account against the trust rule (the hourly job does this too). |
 | `pnpm mod -- whois @user` | Shows an account's trust level and its last 5 trust events. |
+| `pnpm mod -- delete-account <email> [--confirm]` | Without `--confirm`, shows which account the email belongs to (never the email). With it, deletes the account and its files, for emailed deletion requests. See `docs/ops/supabase.md` ("Email deletion requests"). |
 
 An account is also flagged automatically when 3 different trusted people have open reports against it in 30 days. See `docs/ops/supabase.md` ("Reports and moderation").
 

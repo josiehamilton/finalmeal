@@ -83,10 +83,12 @@ Each item names the phase that closes it.
 
 ## Phase 8 Part B: blocking App Store submission
 
+- Set `APPLE_SIGN_IN_KEY_ID` and `APPLE_SIGN_IN_PRIVATE_KEY` (docs/ops/stores.md A5) and pass README device check 'Delete an Apple account on iPhone' before submission; without them revocation is skipped and only logged.
 - **Apple guideline 1.2 (user-generated content).** Apple asks for a way to filter objectionable material and a zero-tolerance clause in the Terms. Today there is reporting, blocking, trust levels and `pnpm mod`, but no filter before something is posted. Decide before App Store submission.
 - **Part B EAS build values:** the Part B build variables are `EAS_PROJECT_ID`, `PLAY_CLOUD_PROJECT_NUMBER`, `GOOGLE_WEB_CLIENT_ID`, `GOOGLE_IOS_CLIENT_ID`, `GOOGLE_IOS_URL_SCHEME`, `SENTRY_DSN` and `APPLE_SIGN_IN=on`. The Apple button stays hidden without the last one.
 - **App review sign-in (found while drafting the store listings).** Apple and Google reviewers need a way to sign in, and Final Meal signs in with an email code, Apple or Google, so there is no fixed password to give them. Needs Josie's decision before public submission (not before TestFlight or Play internal testing); see `docs/store/listing-draft.md`, "App review access". Timing: on a new personal Play account the closed test (12 testers, 14 days) comes before public release, and closed tracks are reviewed, so this must be ready when the closed test starts.
 - **`config push` switches Apple and Google sign-in off (Part B).** The Apple `client_id` now reads `SUPABASE_AUTH_EXTERNAL_APPLE_CLIENT_ID`, but `enabled` stays `false` in `config.toml`: with the pinned CLI (2.121.0) `enabled = "env(...)"` works only when the variable is set, and an unset one stops `supabase start` (so local and CI would break). After every `supabase config push`, re-enable both providers in the dashboard, or push from a temporary copy of `config.toml` with `enabled = true` (`docs/ops/supabase.md`, step 10).
+- **A `pnpm config:push` wrapper (Part B, small).** A wrapper that pushes from a temporary copy of `config.toml` with Apple and Google enabled would remove the manual re-enable in the dashboard after every `config push`.
 
 ## Phase 8 Part B: operations
 
@@ -96,7 +98,7 @@ Each item names the phase that closes it.
 
 Decision 15 of the Phase 8 plan: not needed for testers, needed before the stores are public.
 
-- **Apple token revocation has limits.** Deleting an account from an iPhone revokes the person's Apple sign-in: the app asks Apple for a fresh code after `Delete` and the `delete-account` function revokes with it (needs `APPLE_SIGN_IN_KEY_ID` and `APPLE_SIGN_IN_PRIVATE_KEY` from Part B; skipped and logged until then). Not revoked: an Apple account deleted from Android (no code to send), a web Apple sign-in grant (issued to the web Services ID, not the app), and deletion by email request (`pnpm mod` has no code). A failed revoke, or an Apple error other than cancelling, is not shown and deletion goes ahead.
+- **Apple token revocation has limits.** Deleting an account from an iPhone revokes the person's Apple sign-in: the app asks Apple for a fresh code after `Delete` and the `delete-account` function revokes with it (needs `APPLE_SIGN_IN_KEY_ID` and `APPLE_SIGN_IN_PRIVATE_KEY` from Part B; skipped and logged until then). Not revoked: an Apple account deleted from Android (no code to send), a web Apple sign-in grant (issued to the web Services ID, not the app), and deletion by email request (`pnpm mod` has no code). The server revokes whichever Apple ID the iPhone's sheet returns; if it differs from the one linked to the account, the wrong grant is revoked (fix later by matching the `sub` in Apple's id_token). A failed revoke, or an Apple error other than cancelling, is not shown and deletion goes ahead.
 - The Play closed test: a new personal Play account must run a closed test with at least 12 testers for 14 days before public release. Closed tracks are reviewed (Data safety, content rating and App access), so start it at least 14 days before the planned public release.
 - App Store and Google Play buttons on the web sign-up sheet, and `Open in app` trying the app first.
 - Over-the-air updates.
