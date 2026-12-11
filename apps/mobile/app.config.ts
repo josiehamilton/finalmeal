@@ -103,6 +103,8 @@ export function buildConfig(env: NodeJS.ProcessEnv): ExpoConfig {
       // Sign in with Apple (the entitlement; its plugin is below).
       usesAppleSignIn: true,
       associatedDomains: [`applinks:${LINK_DOMAIN}`],
+      // The app uses only standard HTTPS, so App Store Connect need not ask about export compliance.
+      config: { usesNonExemptEncryption: false },
       // Preview and production builds use Apple's production App Attest servers (development
       // builds keep the default, the sandbox).
       ...(appVariant !== 'development'

@@ -31,6 +31,10 @@ describe('app config', () => {
     expect(build().ios?.infoPlist?.NSLocationDefaultAccuracyReduced).toBe(true);
   });
 
+  it('declares that the app uses no non-exempt encryption', () => {
+    expect(build().ios?.config?.usesNonExemptEncryption).toBe(false);
+  });
+
   it('opens finalmeal.app list links in the app', () => {
     const c = build();
     expect(c.ios?.associatedDomains).toEqual(['applinks:finalmeal.app']);

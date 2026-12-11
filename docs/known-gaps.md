@@ -87,8 +87,7 @@ Each item names the phase that closes it.
 - **Apple guideline 1.2 (user-generated content).** Apple asks for a way to filter objectionable material and a zero-tolerance clause in the Terms. Today there is reporting, blocking, trust levels and `pnpm mod`, but no filter before something is posted. Decide before App Store submission.
 - **Part B EAS build values:** the Part B build variables are `EAS_PROJECT_ID`, `PLAY_CLOUD_PROJECT_NUMBER`, `GOOGLE_WEB_CLIENT_ID`, `GOOGLE_IOS_CLIENT_ID`, `GOOGLE_IOS_URL_SCHEME`, `SENTRY_DSN` and `APPLE_SIGN_IN=on`. The Apple button stays hidden without the last one.
 - **App review sign-in (found while drafting the store listings).** Apple and Google reviewers need a way to sign in, and Final Meal signs in with an email code, Apple or Google, so there is no fixed password to give them. Needs Josie's decision before public submission (not before TestFlight or Play internal testing); see `docs/store/listing-draft.md`, "App review access". Timing: on a new personal Play account the closed test (12 testers, 14 days) comes before public release, and closed tracks are reviewed, so this must be ready when the closed test starts.
-
-- **Auth providers bypass `config.toml` (Part B, Task 15).** `docs/ops/supabase.md` step 10 sets the Apple and Google client IDs on the hosted provider page, while `config.toml` has the providers `enabled = false` and the Apple `client_id` empty, so a later `supabase config push` would switch sign-in off in production. Make provider `enabled` and the Apple `client_id` env-driven in `config.toml` (`env(...)`); until then never run `supabase config push` without checking the providers afterwards.
+- **`config push` switches Apple and Google sign-in off (Part B).** The Apple `client_id` now reads `SUPABASE_AUTH_EXTERNAL_APPLE_CLIENT_ID`, but `enabled` stays `false` in `config.toml`: with the pinned CLI (2.121.0) `enabled = "env(...)"` works only when the variable is set, and an unset one stops `supabase start` (so local and CI would break). After every `supabase config push`, re-enable both providers in the dashboard, or push from a temporary copy of `config.toml` with `enabled = true` (`docs/ops/supabase.md`, step 10).
 
 ## Phase 8 Part B: operations
 
@@ -98,7 +97,6 @@ Each item names the phase that closes it.
 
 Decision 15 of the Phase 8 plan: not needed for testers, needed before the stores are public.
 
-- Set Apple's encryption flag (`ios.config.usesNonExemptEncryption`, false) in `apps/mobile/app.config.ts`, so App Store Connect stops asking the export-compliance question for every build (the app uses only standard HTTPS).
 - The Play closed test: a new personal Play account must run a closed test with at least 12 testers for 14 days before public release. Closed tracks are reviewed (Data safety, content rating and App access), so start it at least 14 days before the planned public release.
 - App Store and Google Play buttons on the web sign-up sheet, and `Open in app` trying the app first.
 - Over-the-air updates.
