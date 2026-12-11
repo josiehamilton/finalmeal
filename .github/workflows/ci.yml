@@ -26,6 +26,8 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
+      # Type-checks the Edge Functions with Deno (the version is pinned in the root script).
+      - run: pnpm functions:check
 
   # Turns the app config into the iOS and Android projects (no build) and checks the app's identity,
   # links and permissions. Needs no database.

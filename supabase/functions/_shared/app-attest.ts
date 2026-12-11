@@ -29,7 +29,7 @@ function utf8(text: string): Uint8Array {
   return new TextEncoder().encode(text);
 }
 
-function concat(...parts: Uint8Array[]): Uint8Array {
+function concat(...parts: Uint8Array[]): Uint8Array<ArrayBuffer> {
   const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
   let at = 0;
   for (const p of parts) {
@@ -113,8 +113,8 @@ async function check(options: AppAttestOptions, input: AttestationInput): Promis
 
   // 2. The chain: leaf <- intermediate <- the pinned root, each valid now.
   const root = new x509.X509Certificate(rootPem);
-  const inter = new x509.X509Certificate(interBytes);
-  const leaf = new x509.X509Certificate(leafBytes);
+  const inter = new x509.X509Certificate(new Uint8Array(interBytes));
+  const leaf = new x509.X509Certificate(new Uint8Array(leafBytes));
   for (const cert of [leaf, inter, root]) {
     if (now < cert.notBefore || now > cert.notAfter) return false;
   }
