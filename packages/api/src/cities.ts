@@ -60,6 +60,14 @@ export async function searchCities(
   return (data ?? []).map(toCity);
 }
 
+/**
+ * Rounds a latitude or longitude to a 0.02 degree grid (about 2 km), so a precise position never
+ * leaves the phone for the home-city lookup.
+ */
+export function coarseCoordinate(value: number): number {
+  return Number((Math.round(value / 0.02) * 0.02).toFixed(2));
+}
+
 /** The closest known city to a position, or null when there is none. */
 export async function nearestCity(
   client: FinalMealClient,
@@ -68,7 +76,7 @@ export async function nearestCity(
 ): Promise<City | null> {
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
   const { data, error } = await client
-    .rpc('nearest_city', { lat, lng }, { get: true })
+    .rpc('nearest_city', { lat: coarseCoordinate(lat), lng: coarseCoordinate(lng) }, { get: true })
     .retry(false);
   throwIfError(error);
   // A function returning a row type answers with an all-null row when nothing matched.

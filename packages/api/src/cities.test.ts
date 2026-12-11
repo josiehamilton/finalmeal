@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { FinalMealClient } from './client';
-import { formatCityLabel, getCity, nearestCity, searchCities } from './cities';
+import { coarseCoordinate, formatCityLabel, getCity, nearestCity, searchCities } from './cities';
 
 describe('formatCityLabel', () => {
   it('uses the region code for Canada', () => {
@@ -97,7 +97,28 @@ describe('searchCities', () => {
   });
 });
 
+describe('coarseCoordinate', () => {
+  it('leaves values on the 0.02 grid alone', () => {
+    expect(coarseCoordinate(49.28)).toBe(49.28);
+    expect(coarseCoordinate(0)).toBe(0);
+  });
+
+  it('rounds values between grid points to the nearest one, negatives included', () => {
+    expect(coarseCoordinate(-123.1207)).toBe(-123.12);
+    expect(coarseCoordinate(49.2827)).toBe(49.28);
+    expect(coarseCoordinate(49.291)).toBe(49.3);
+  });
+});
+
 describe('nearestCity', () => {
+  it('sends only rounded coordinates to the backend', async () => {
+    const retry = vi.fn().mockResolvedValue({ data: null, error: null });
+    const rpc = vi.fn(() => ({ retry }));
+    const client = { rpc } as unknown as FinalMealClient;
+    await nearestCity(client, 49.2827, -123.1207);
+    expect(rpc).toHaveBeenCalledWith('nearest_city', { lat: 49.28, lng: -123.12 }, { get: true });
+  });
+
   it('returns null for coordinates that are not finite numbers without calling the backend', async () => {
     await expect(nearestCity(clientThatMustNotBeCalled(), Number.NaN, 5)).resolves.toBeNull();
   });

@@ -131,7 +131,7 @@ export function CityPicker({
         const permission = await Location.requestForegroundPermissionsAsync();
         if (permission.granted) {
           const position = await Location.getCurrentPositionAsync({
-            accuracy: Location.Accuracy.Balanced,
+            accuracy: Location.Accuracy.Low,
           });
           coords = position.coords;
         }

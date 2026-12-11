@@ -21,6 +21,16 @@ describe('app config', () => {
     );
   });
 
+  it('asks Android for approximate location only', () => {
+    expect(build().android?.blockedPermissions).toContain(
+      'android.permission.ACCESS_FINE_LOCATION',
+    );
+  });
+
+  it('gives iPhone approximate location by default', () => {
+    expect(build().ios?.infoPlist?.NSLocationDefaultAccuracyReduced).toBe(true);
+  });
+
   it('opens finalmeal.app list links in the app', () => {
     const c = build();
     expect(c.ios?.associatedDomains).toEqual(['applinks:finalmeal.app']);

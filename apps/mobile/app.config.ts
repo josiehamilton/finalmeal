@@ -114,12 +114,18 @@ export function buildConfig(env: NodeJS.ProcessEnv): ExpoConfig {
         NSCameraUsageDescription: CAMERA_USAGE,
         NSPhotoLibraryUsageDescription: PHOTOS_USAGE,
         NSLocationWhenInUseUsageDescription: LOCATION_USAGE,
+        // iPhone gives approximate location by default (the home city needs no more).
+        NSLocationDefaultAccuracyReduced: true,
       },
     },
     android: {
       package: APP_IDS.androidPackage,
-      // The app never uses the advertising ID, whatever a dependency's manifest asks for.
-      blockedPermissions: ['com.google.android.gms.permission.AD_ID'],
+      // The app never uses the advertising ID, and asks only for approximate location (the home
+      // city), whatever a dependency's manifest asks for.
+      blockedPermissions: [
+        'com.google.android.gms.permission.AD_ID',
+        'android.permission.ACCESS_FINE_LOCATION',
+      ],
       intentFilters: [
         {
           action: 'VIEW',
