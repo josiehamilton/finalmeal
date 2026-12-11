@@ -331,10 +331,7 @@ describe('handleDeleteAccount with Apple revoke', () => {
     const iRevoke = calls.indexOf('POST appleid.apple.com/auth/revoke');
     const iSweep = calls.findIndex((c) => c.includes('/storage/v1/object/list/'));
     assert.ok(iToken > 0 && iRevoke > iToken && iSweep > iRevoke, calls.join('\n'));
-    assert.ok(
-      calls.some((c) => c.startsWith('DELETE x')) ||
-        calls.includes('DELETE x/auth/v1/admin/users/u1'),
-    );
+    assert.ok(calls.includes('DELETE x/auth/v1/admin/users/u1'));
     assert.ok(lines.every((l) => !l.includes(CODE) && !l.includes('rt-secret')));
   });
 
@@ -382,7 +379,21 @@ describe('handleDeleteAccount with Apple revoke', () => {
     );
     assert.equal(result.status, 200);
     assert.ok(calls.includes('DELETE x/auth/v1/admin/users/u1'));
+    assert.ok(lines.includes('apple revoke failed: error'), lines.join('|'));
     assert.ok(lines.every((l) => !l.includes(CODE)));
+  });
+
+  test('a bad private key logs the failure, never the key, and the deletion continues', async () => {
+    const { handleDeleteAccount } = await load();
+    const { calls, deps } = setup({ ...apple(), privateKeyPem: 'garbage' });
+    const { result, lines } = await captureLogs(() =>
+      handleDeleteAccount(req({ appleAuthorizationCode: CODE }), deps),
+    );
+    assert.equal(result.status, 200);
+    assert.ok(calls.includes('DELETE x/auth/v1/admin/users/u1'));
+    assert.ok(!calls.some((c) => c.includes('appleid.apple.com')));
+    assert.ok(lines.includes('apple revoke failed: error'), lines.join('|'));
+    assert.ok(lines.every((l) => !l.includes('garbage') && !l.includes(CODE)));
   });
 
   test('an Apple request that hangs times out, is logged, and the deletion continues', async () => {
@@ -441,6 +452,19 @@ describe('handleDeleteAccount with Apple revoke', () => {
 });
 
 describe('countUserFiles', () => {
+  test('stops when a listing ignores the offset instead of looping', async () => {
+    const { countUserFiles } = await load();
+    let calls = 0;
+    const fetchFake = async () => {
+      if (++calls > 10) throw new Error('looped: more than 10 fetch calls');
+      return { ok: true, status: 200, json: async () => [{ id: 'f', name: 'a.jpg' }] };
+    };
+    const n = await countUserFiles(
+      { fetch: fetchFake, url: 'http://x.test', serviceKey: 'k' },
+      'u1',
+    );
+    assert.equal(n, 2);
+  });
   test('counts files in both buckets across pages, skips folders, and removes nothing', async () => {
     const { countUserFiles } = await load();
     const calls = [];

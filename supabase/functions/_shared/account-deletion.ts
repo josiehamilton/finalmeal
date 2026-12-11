@@ -98,6 +98,7 @@ export async function countUserFiles(deps: DeletionDeps, userId: string): Promis
       count += entries.filter(
         (e) => e.id !== null && typeof e.name === 'string' && e.name !== '',
       ).length;
+      if (entries.length < BATCH) break;
       offset += entries.length;
     }
   }

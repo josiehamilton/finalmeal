@@ -214,6 +214,13 @@ export async function run(sql, parsed, deletion) {
       const known = await deletion.fetch(`${deletion.url}/auth/v1/admin/users/${account.id}`, {
         headers: { apikey: deletion.serviceKey, Authorization: `Bearer ${deletion.serviceKey}` },
       });
+      if (known.status === 401 || known.status === 403) {
+        console.log(
+          'The API refused SUPABASE_SERVICE_ROLE_KEY; check it is the service key for this project.',
+        );
+        process.exitCode = 1;
+        return;
+      }
       if (known.status !== 200) {
         console.log(
           'The API at SUPABASE_URL does not have this account; check SUPABASE_URL matches DATABASE_URL.',
@@ -243,8 +250,10 @@ export async function run(sql, parsed, deletion) {
       // An upload in flight may have landed after the first sweep. Best effort, as in the app.
       try {
         await removeUserFiles(deletion, account.id);
-      } catch {
-        console.error('mod: the final storage sweep failed; the account is already deleted.');
+      } catch (e) {
+        console.error(
+          `mod: the final storage sweep failed (${e.message}); the account is already deleted.`,
+        );
       }
       return console.log(`Deleted ${who}.`);
     }

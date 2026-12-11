@@ -286,6 +286,7 @@ test('delete-account still succeeds when the second sweep fails', async () => {
   }
   assert.deepEqual(lines, ['Deleted @sam.']);
   assert.equal(errors.length, 1);
+  assert.match(errors[0], /failed \(list avatars failed: 500\); the account is already deleted\./);
   assert.ok(!errors[0].includes('KEYSECRET'));
 });
 
@@ -321,6 +322,16 @@ test('deletionDeps: remote needs both variables and names the missing one', () =
   assert.equal(local.url, 'http://127.0.0.1:54321');
 });
 
+test('deletionDeps: a local DATABASE_URL ignores a remote SUPABASE_URL in the environment', () => {
+  const d = deletionDeps(
+    'postgresql://u:p@127.0.0.1:54322/postgres',
+    { SUPABASE_URL: 'https://remote.example.invalid', SUPABASE_SERVICE_ROLE_KEY: 'remote-key' },
+    () => ({ API_URL: 'http://127.0.0.1:54321', SERVICE_ROLE_KEY: 'local-key' }),
+  );
+  assert.equal(d.url, 'http://127.0.0.1:54321');
+  assert.equal(d.serviceKey, 'local-key');
+});
+
 test('delete-account with several matching accounts refuses and deletes nothing', async () => {
   const { sql } = fakeSql([[ACCOUNT, { ...ACCOUNT, id: 'u2', username: 'sam2' }]]);
   const { doFetch, calls } = fakeFetch();
@@ -334,6 +345,24 @@ test('delete-account with several matching accounts refuses and deletes nothing'
   process.exitCode = before;
   assert.equal(calls.length, 0);
 });
+
+for (const authStatus of [401, 403]) {
+  test(`delete-account says the service key was refused on ${authStatus}`, async () => {
+    const { sql } = fakeSql([[ACCOUNT], []]);
+    const { doFetch, calls } = fakeFetch({ authStatus });
+    const before = process.exitCode;
+    const lines = await captureLog(() =>
+      runCommand(sql, { command: 'delete-account', args: [EMAIL], confirm: true }, deps(doFetch)),
+    );
+    assert.match(lines[0], /SUPABASE_SERVICE_ROLE_KEY/);
+    assert.match(lines[0], /refused/);
+    assert.ok(!lines[0].includes('SUPABASE_URL'));
+    assert.ok(!lines.join('\n').includes('KEYSECRET'));
+    assert.equal(process.exitCode, 1);
+    process.exitCode = before;
+    assert.deepEqual(calls, ['GET /auth/v1/admin/users/u1']);
+  });
+}
 
 for (const confirm of [false, true]) {
   test(`delete-account refuses when the API does not know the account (confirm=${confirm})`, async () => {
