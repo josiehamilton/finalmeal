@@ -1,5 +1,6 @@
 // Helpers for the delete-account Edge Function. No Deno APIs, so Node can test them
 // (scripts/account-deletion.test.mjs).
+import { appleClientSecret, revokeAppleAuthorization } from './apple-revoke.ts';
 
 /** The newest `otp` sign-in time (seconds since the epoch) in a token's `amr` claim, or null. */
 export function lastOtpAt(jwtPayload: unknown): number | null {
@@ -119,6 +120,50 @@ export interface HandlerDeps extends Omit<DeletionDeps, 'url' | 'serviceKey'> {
   serviceKey: string | undefined;
   /** The current time in whole seconds since the epoch. */
   nowSeconds: number;
+  /** Sign in with Apple values; undefined when not fully configured (revocation is then skipped). */
+  apple?: AppleConfig;
+}
+
+export interface AppleConfig {
+  teamId: string;
+  keyId: string;
+  privateKeyPem: string;
+  /** The iPhone app's bundle id. */
+  clientId: string;
+}
+
+/** The body's `appleAuthorizationCode`; a missing, unreadable, non-string or empty one is null. */
+async function appleCodeFrom(request: Request): Promise<string | null> {
+  try {
+    const body = (await request.json()) as { appleAuthorizationCode?: unknown } | null;
+    const code = body?.appleAuthorizationCode;
+    return typeof code === 'string' && code !== '' ? code : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Revokes the person's Sign in with Apple grant. Never throws and never logs the code, secret or
+ * tokens: an Apple failure must not stop someone deleting their account.
+ */
+async function revokeApple(deps: HandlerDeps, code: string): Promise<void> {
+  const apple = deps.apple;
+  if (!apple) {
+    console.error('apple revoke skipped: not configured');
+    return;
+  }
+  try {
+    const clientSecret = await appleClientSecret({ ...apple, nowSeconds: deps.nowSeconds });
+    const result = await revokeAppleAuthorization(
+      { fetch: deps.fetch },
+      { authorizationCode: code, clientId: apple.clientId, clientSecret },
+    );
+    if (result !== 'revoked')
+      console.error(`apple revoke failed: ${result.failed.replace(':', ' ')}`);
+  } catch {
+    console.error('apple revoke failed: error');
+  }
 }
 
 const json = (body: unknown, status = 200) =>
@@ -135,8 +180,8 @@ function jwtPayload(authorization: string): unknown {
 }
 
 /**
- * The whole delete-account request: who is calling, a fresh sign-in code, then storage files and
- * the auth user. Always answers JSON. A network error anywhere is a 500 `delete_failed` (nothing
+ * The whole delete-account request: who is calling, a fresh sign-in code, the Apple revoke (when
+ * the body carries an authorization code), then storage files and the auth user. Always answers JSON. A network error anywhere is a 500 `delete_failed` (nothing
  * is lost; the person can try again).
  */
 export async function handleDeleteAccount(request: Request, deps: HandlerDeps): Promise<Response> {
@@ -162,6 +207,9 @@ export async function handleDeleteAccount(request: Request, deps: HandlerDeps): 
     if (!isFreshSignIn(jwtPayload(authorization), deps.nowSeconds)) {
       return json({ error: 'reauth_required' }, 403);
     }
+
+    const appleCode = await appleCodeFrom(request);
+    if (appleCode !== null) await revokeApple(deps, appleCode);
 
     const configured = { fetch: deps.fetch, url, serviceKey };
     await removeUserFiles(configured, userId);

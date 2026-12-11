@@ -2,7 +2,7 @@
 // Run with: node --test scripts/*.test.mjs
 import assert from 'node:assert/strict';
 import { dirname, join, resolve } from 'node:path';
-import { describe, test } from 'node:test';
+import { before, describe, test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -263,6 +263,158 @@ describe('handleDeleteAccount', () => {
     );
     assert.equal(ok.status, 200);
     assert.deepEqual(await ok.json(), { deleted: true });
+  });
+});
+
+describe('handleDeleteAccount with Apple revoke', () => {
+  const CODE = 'c1234.secret-authorization-code.xyz';
+  const token = (payload) => `h.${Buffer.from(JSON.stringify(payload)).toString('base64url')}.s`;
+  const req = (body, rawBody) =>
+    new Request('http://fn/delete-account', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token(payloadAt(5))}` },
+      body: rawBody ?? (body === undefined ? undefined : JSON.stringify(body)),
+    });
+  let privateKeyPem;
+  before(async () => {
+    const pair = await globalThis.crypto.subtle.generateKey(
+      { name: 'ECDSA', namedCurve: 'P-256' },
+      true,
+      ['sign', 'verify'],
+    );
+    const der = Buffer.from(await globalThis.crypto.subtle.exportKey('pkcs8', pair.privateKey));
+    privateKeyPem = `-----BEGIN PRIVATE KEY-----\n${der.toString('base64')}\n-----END PRIVATE KEY-----\n`;
+  });
+  const setup = (apple, appleStatus = { token: 200, revoke: 200 }) => {
+    const calls = [];
+    const fetch = async (url, init) => {
+      const u = new URL(url);
+      calls.push(`${init?.method ?? 'GET'} ${u.host}${u.pathname}`);
+      if (u.host === 'appleid.apple.com') {
+        return u.pathname === '/auth/token'
+          ? respond(appleStatus.token, { refresh_token: 'rt-secret' })
+          : respond(appleStatus.revoke, {});
+      }
+      if (u.pathname === '/auth/v1/user') return respond(200, { id: 'u1' });
+      return respond(200, []);
+    };
+    return {
+      calls,
+      deps: { fetch, url: 'http://x', serviceKey: 'k', nowSeconds: NOW, apple },
+    };
+  };
+  const apple = () => ({
+    teamId: 'TEAM123456',
+    keyId: 'KEY1234567',
+    privateKeyPem,
+    clientId: 'app.finalmeal',
+  });
+  const captureLogs = async (run) => {
+    const lines = [];
+    const saved = { log: console.log, error: console.error, warn: console.warn };
+    for (const k of Object.keys(saved)) console[k] = (...a) => lines.push(a.map(String).join(' '));
+    try {
+      return { result: await run(), lines };
+    } finally {
+      Object.assign(console, saved);
+    }
+  };
+
+  test('revokes after the fresh-sign-in check and before the storage sweep', async () => {
+    const { handleDeleteAccount } = await load();
+    const { calls, deps } = setup(apple());
+    const { result, lines } = await captureLogs(() =>
+      handleDeleteAccount(req({ appleAuthorizationCode: CODE }), deps),
+    );
+    assert.equal(result.status, 200);
+    const iToken = calls.indexOf('POST appleid.apple.com/auth/token');
+    const iRevoke = calls.indexOf('POST appleid.apple.com/auth/revoke');
+    const iSweep = calls.findIndex((c) => c.includes('/storage/v1/object/list/'));
+    assert.ok(iToken > 0 && iRevoke > iToken && iSweep > iRevoke, calls.join('\n'));
+    assert.ok(
+      calls.some((c) => c.startsWith('DELETE x')) ||
+        calls.includes('DELETE x/auth/v1/admin/users/u1'),
+    );
+    assert.ok(lines.every((l) => !l.includes(CODE) && !l.includes('rt-secret')));
+  });
+
+  test('a stale sign-in revokes nothing', async () => {
+    const { handleDeleteAccount } = await load();
+    const { calls, deps } = setup(apple());
+    const stale = new Request('http://fn/delete-account', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token(payloadAt(5000))}` },
+      body: JSON.stringify({ appleAuthorizationCode: CODE }),
+    });
+    const res = await handleDeleteAccount(stale, deps);
+    assert.equal(res.status, 403);
+    assert.ok(!calls.some((c) => c.includes('appleid.apple.com')));
+  });
+
+  test('a failed revoke logs the stage and status, and the deletion continues', async () => {
+    const { handleDeleteAccount } = await load();
+    for (const [status, expected] of [
+      [{ token: 400, revoke: 200 }, 'apple revoke failed: exchange 400'],
+      [{ token: 200, revoke: 503 }, 'apple revoke failed: revoke 503'],
+    ]) {
+      const { calls, deps } = setup(apple(), status);
+      const { result, lines } = await captureLogs(() =>
+        handleDeleteAccount(req({ appleAuthorizationCode: CODE }), deps),
+      );
+      assert.equal(result.status, 200);
+      assert.deepEqual(await result.json(), { deleted: true });
+      assert.ok(calls.includes('DELETE x/auth/v1/admin/users/u1'));
+      assert.ok(lines.includes(expected), lines.join('|'));
+      assert.ok(lines.every((l) => !l.includes(CODE)));
+    }
+  });
+
+  test('a network error from Apple also continues the deletion', async () => {
+    const { handleDeleteAccount } = await load();
+    const { calls, deps } = setup(apple());
+    const inner = deps.fetch;
+    deps.fetch = async (url, init) => {
+      if (new URL(url).host === 'appleid.apple.com') throw new TypeError('fetch failed');
+      return inner(url, init);
+    };
+    const { result, lines } = await captureLogs(() =>
+      handleDeleteAccount(req({ appleAuthorizationCode: CODE }), deps),
+    );
+    assert.equal(result.status, 200);
+    assert.ok(calls.includes('DELETE x/auth/v1/admin/users/u1'));
+    assert.ok(lines.every((l) => !l.includes(CODE)));
+  });
+
+  test('a code without Apple configured logs a skip and deletes', async () => {
+    const { handleDeleteAccount } = await load();
+    const { calls, deps } = setup(undefined);
+    const { result, lines } = await captureLogs(() =>
+      handleDeleteAccount(req({ appleAuthorizationCode: CODE }), deps),
+    );
+    assert.equal(result.status, 200);
+    assert.ok(lines.includes('apple revoke skipped: not configured'));
+    assert.ok(!calls.some((c) => c.includes('appleid.apple.com')));
+    assert.ok(lines.every((l) => !l.includes(CODE)));
+  });
+
+  test('no code, a bad body, an empty body or a non-string code all mean no code', async () => {
+    const { handleDeleteAccount } = await load();
+    const bodies = [
+      req(undefined),
+      req(undefined, 'not json'),
+      req(undefined, ''),
+      req({}),
+      req({ appleAuthorizationCode: 42 }),
+      req({ appleAuthorizationCode: '' }),
+      req(undefined, 'null'),
+    ];
+    for (const request of bodies) {
+      const { calls, deps } = setup(apple());
+      const { result, lines } = await captureLogs(() => handleDeleteAccount(request, deps));
+      assert.equal(result.status, 200);
+      assert.ok(!calls.some((c) => c.includes('appleid.apple.com')));
+      assert.deepEqual(lines, []);
+    }
   });
 });
 
