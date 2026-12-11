@@ -181,13 +181,22 @@ export async function run(sql, parsed, deletion) {
       return console.log(`Trust sweep done: ${row.promoted} promoted to trusted.`);
     }
     case 'delete-account': {
-      const [account] = await sql`
+      const found = await sql`
         select u.id, p.username, u.created_at,
                (select count(*) from public.picks k where k.user_id = u.id)::int as picks
         from auth.users u
         left join public.profiles p on p.id = u.id
         where lower(u.email) = lower(${args[0]})
-        limit 1`;
+        limit 2`;
+      if (found.length > 1) {
+        console.log('More than one account matches that email.');
+        console.log(
+          `Matches: ${found.map((r) => (r.username ? `@${r.username}` : '(no profile)')).join(', ')}`,
+        );
+        process.exitCode = 1;
+        return;
+      }
+      const account = found[0];
       if (!account) {
         console.log('No account with that email.');
         process.exitCode = 1;
@@ -201,6 +210,17 @@ export async function run(sql, parsed, deletion) {
           ),
         ).href
       );
+      // The API must be the same project as the database: refuse unless it knows this account.
+      const known = await deletion.fetch(`${deletion.url}/auth/v1/admin/users/${account.id}`, {
+        headers: { apikey: deletion.serviceKey, Authorization: `Bearer ${deletion.serviceKey}` },
+      });
+      if (known.status !== 200) {
+        console.log(
+          'The API at SUPABASE_URL does not have this account; check SUPABASE_URL matches DATABASE_URL.',
+        );
+        process.exitCode = 1;
+        return;
+      }
       const who = account.username ? `@${account.username}` : '(no profile)';
       if (!parsed.confirm) {
         const files = await countUserFiles(deletion, account.id);
@@ -212,6 +232,14 @@ export async function run(sql, parsed, deletion) {
       }
       await removeUserFiles(deletion, account.id);
       await deleteAuthUser(deletion, account.id);
+      const [still] = await sql`select 1 as present from auth.users where id = ${account.id}`;
+      if (still) {
+        console.log(
+          'The account is still in the database after deleting it. Nothing more was done.',
+        );
+        process.exitCode = 1;
+        return;
+      }
       // An upload in flight may have landed after the first sweep. Best effort, as in the app.
       try {
         await removeUserFiles(deletion, account.id);

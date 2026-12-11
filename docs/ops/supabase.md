@@ -504,7 +504,7 @@ Migration: `20261126100000_shared_lists_reads.sql`; tests: `supabase/tests/datab
 
 The deletion page (`/delete-account`) promises that someone who can't open the app can email hello@finalmeal.app and have the account deleted within 30 days.
 
-1. Check the email came from the address the account signs in with: reply from that address and ask the person to confirm they want the account deleted. If they can't reply from the sign-in address, do nothing else.
+1. Write a new message to the address given (not Reply; ignore any Reply-To) asking them to confirm they want the account deleted. Act only on a confirmation that arrives from that address, then run the command with exactly that address. If none arrives, do nothing else.
 2. Dry run: `DATABASE_URL=... SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... pnpm mod -- --remote delete-account <email>`. It prints the account (`@username`, creation date, pick count, storage files) and never the email. Check it is the right person. Email matching is case-insensitive. `No account with that email.` (exit 1) means the address isn't an account.
 3. Delete: run the same command with `--confirm`. It removes the person's files in both buckets, then the auth user (the database rows cascade), then sweeps the files once more (best effort), exactly like the `delete-account` Edge Function. It prints `Deleted @username.`. Locally (`pnpm mod -- delete-account <email> [--confirm]`) it reads the API URL and service key from `supabase status`; against a remote database it needs `--remote` plus `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`, and names the one that is missing.
 4. This does not revoke Apple sign-in (there is no authorization code to use). Reply to confirm. Do all of it within 30 days of the request.

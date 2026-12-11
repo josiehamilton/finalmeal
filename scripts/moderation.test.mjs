@@ -182,7 +182,7 @@ const ACCOUNT = {
 };
 
 // A fake fetch that records "METHOD path" per call and answers storage and auth requests.
-function fakeFetch({ files = 3, failSecondSweep = false } = {}) {
+function fakeFetch({ files = 3, failSecondSweep = false, authStatus = 200 } = {}) {
   const calls = [];
   let remaining = files;
   let userDeleted = false;
@@ -190,6 +190,9 @@ function fakeFetch({ files = 3, failSecondSweep = false } = {}) {
   const doFetch = async (url, init = {}) => {
     const path = new URL(url).pathname;
     calls.push(`${init.method ?? 'GET'} ${path}`);
+    if (init.method === undefined && path.includes('/auth/v1/admin/users/')) {
+      return reply({}, authStatus);
+    }
     if (path.includes('/object/list/')) {
       if (failSecondSweep && userDeleted) return reply({}, 500);
       const { offset } = JSON.parse(init.body);
@@ -205,7 +208,7 @@ function fakeFetch({ files = 3, failSecondSweep = false } = {}) {
       remaining = 0;
       return reply(Array.from({ length: n }, () => ({})));
     }
-    if (path.includes('/auth/v1/admin/users/')) userDeleted = true;
+    if (init.method === 'DELETE' && path.includes('/auth/v1/admin/users/')) userDeleted = true;
     return reply({});
   };
   return { doFetch, calls };
@@ -243,14 +246,14 @@ test('delete-account dry run prints the account, never the email, and deletes no
   assert.ok(!lines.join('\n').toLowerCase().includes('example.com'));
   assert.match(queries[0], /lower\(u\.email\) = lower\(/);
   assert.ok(
-    calls.every((c) => c.startsWith('POST ')),
+    calls.every((c) => c.startsWith('POST ') || c.startsWith('GET ')),
     calls.join(','),
   );
-  assert.ok(!calls.some((c) => c.includes('/auth/')));
+  assert.ok(!calls.some((c) => c.startsWith('DELETE ')));
 });
 
 test('delete-account --confirm sweeps storage, deletes the user, then sweeps again', async () => {
-  const { sql } = fakeSql([[ACCOUNT]]);
+  const { sql } = fakeSql([[ACCOUNT], []]);
   const { doFetch, calls } = fakeFetch({ files: 2 });
   const lines = await captureLog(() =>
     runCommand(sql, { command: 'delete-account', args: [EMAIL], confirm: true }, deps(doFetch)),
@@ -268,7 +271,7 @@ test('delete-account --confirm sweeps storage, deletes the user, then sweeps aga
 });
 
 test('delete-account still succeeds when the second sweep fails', async () => {
-  const { sql } = fakeSql([[ACCOUNT]]);
+  const { sql } = fakeSql([[ACCOUNT], []]);
   const { doFetch } = fakeFetch({ files: 1, failSecondSweep: true });
   const errors = [];
   const origErr = console.error;
@@ -316,4 +319,47 @@ test('deletionDeps: remote needs both variables and names the missing one', () =
     SERVICE_ROLE_KEY: 'k',
   }));
   assert.equal(local.url, 'http://127.0.0.1:54321');
+});
+
+test('delete-account with several matching accounts refuses and deletes nothing', async () => {
+  const { sql } = fakeSql([[ACCOUNT, { ...ACCOUNT, id: 'u2', username: 'sam2' }]]);
+  const { doFetch, calls } = fakeFetch();
+  const before = process.exitCode;
+  const lines = await captureLog(() =>
+    runCommand(sql, { command: 'delete-account', args: [EMAIL], confirm: true }, deps(doFetch)),
+  );
+  assert.equal(lines[0], 'More than one account matches that email.');
+  assert.ok(!lines.join('\n').toLowerCase().includes('example.com'));
+  assert.equal(process.exitCode, 1);
+  process.exitCode = before;
+  assert.equal(calls.length, 0);
+});
+
+for (const confirm of [false, true]) {
+  test(`delete-account refuses when the API does not know the account (confirm=${confirm})`, async () => {
+    const { sql } = fakeSql([[ACCOUNT], []]);
+    const { doFetch, calls } = fakeFetch({ authStatus: 404 });
+    const before = process.exitCode;
+    const lines = await captureLog(() =>
+      runCommand(sql, { command: 'delete-account', args: [EMAIL], confirm }, deps(doFetch)),
+    );
+    assert.match(lines[0], /does not have this account/);
+    assert.ok(!lines.join('\n').includes('KEYSECRET'));
+    assert.equal(process.exitCode, 1);
+    process.exitCode = before;
+    assert.deepEqual(calls, ['GET /auth/v1/admin/users/u1']);
+  });
+}
+
+test('delete-account does not say Deleted when the row is still in the database', async () => {
+  const { sql } = fakeSql([[ACCOUNT], [{ present: 1 }]]);
+  const { doFetch } = fakeFetch({ files: 1 });
+  const before = process.exitCode;
+  const lines = await captureLog(() =>
+    runCommand(sql, { command: 'delete-account', args: [EMAIL], confirm: true }, deps(doFetch)),
+  );
+  assert.ok(!lines.some((l) => l.startsWith('Deleted')));
+  assert.match(lines[0], /still in the database/);
+  assert.equal(process.exitCode, 1);
+  process.exitCode = before;
 });
