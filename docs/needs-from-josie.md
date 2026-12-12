@@ -26,7 +26,7 @@ A running list, newest needs added as they come up. Nothing here blocks today's 
 
 | # | What | Needed by |
 |---|---|---|
-| 10 | **Final app icon and splash image.** The app uses a placeholder ember skull for now. Give Claude the source art and it re-runs `pnpm brand:assets`. | Phase 8 |
+| 10 | **Final app icon and splash image.** The app uses a placeholder ember skull for now. **Josie is working on this.** What Claude needs: (1) **App icon:** a 1024 × 1024 square image with no transparency (the iPhone rounds the corners itself). (2) **Splash** (the screen that shows for a second or two while the app opens: a plain background colour with the logo in the middle): the logo on its own with a transparent background, plus the background colour you want behind it (today the ember skull on near-black). An SVG is best, or a large PNG. Claude makes every size the phones and the web need with `pnpm brand:assets`. | Phase 8 (before the stores) |
 
 ## Decisions
 
