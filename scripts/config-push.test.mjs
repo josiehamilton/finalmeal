@@ -9,6 +9,7 @@ import {
   missingVariables,
   run,
   REQUIRED_VARIABLES,
+  siteUrlIsLocal,
 } from './config-push.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -26,6 +27,7 @@ const SAMPLE = [
   '',
 ].join('\n');
 
+const PROD_SAMPLE = SAMPLE + '[auth]\nsite_url = "https://finalmeal.app"\n';
 const fullEnv = () => Object.fromEntries(REQUIRED_VARIABLES.map((n) => [n, 'secret-value']));
 
 test('enableProviders flips exactly the Apple and Google enabled lines', () => {
@@ -43,8 +45,14 @@ test('enableProviders flips exactly the Apple and Google enabled lines', () => {
 test('enableProviders works on the real config.toml', () => {
   const text = fs.readFileSync(path.join(root, 'supabase/config.toml'), 'utf8');
   const out = enableProviders(text);
-  assert.equal(out.split('\n').length, text.split('\n').length);
-  assert.notEqual(out, text);
+  const a = text.split('\n');
+  const b = out.split('\n');
+  assert.equal(b.length, a.length);
+  const changed = a.map((l, i) => (l === b[i] ? -1 : i)).filter((i) => i >= 0);
+  assert.equal(changed.length, 2);
+  for (const i of changed) assert.match(b[i], /^\s*enabled\s*=\s*true\b/);
+  assert.match(out, /\[auth\.external\.apple\]\nenabled = true/);
+  assert.match(out, /\[auth\.external\.google\]\nenabled = true/);
 });
 
 test('enableProviders throws when a table or its enabled line is missing', () => {
@@ -88,6 +96,29 @@ test('run refuses without a ref or variables, and does not call the CLI', () => 
   assert.doesNotMatch(text, /topsecret/);
 });
 
+test('siteUrlIsLocal spots a loopback site_url in [auth]', () => {
+  const toml = (url) => `[api]\nsite_url = "http://127.0.0.1:1"\n[auth]\nsite_url = "${url}"\n`;
+  assert.equal(siteUrlIsLocal(toml('http://127.0.0.1:3000')), true);
+  assert.equal(siteUrlIsLocal(toml('http://localhost:3000')), true);
+  assert.equal(siteUrlIsLocal(toml('http://[::1]:3000')), true);
+  assert.equal(siteUrlIsLocal(toml('https://finalmeal.app')), false);
+});
+
+test('run refuses a config.toml that still has the local site_url', () => {
+  const calls = [];
+  const logs = [];
+  const code = run({
+    argv: ['--project-ref', 'r'],
+    env: fullEnv(),
+    exec: (...a) => (calls.push(a), 0),
+    log: (m) => logs.push(m),
+    configText: SAMPLE + '[auth]\nsite_url = "http://127.0.0.1:3000"\n',
+  });
+  assert.notEqual(code, 0);
+  assert.equal(calls.length, 0);
+  assert.match(logs.join('\n'), /Before the first production push/);
+});
+
 test('run pushes from an enabled temporary copy and removes it', () => {
   let seen;
   const exec = (args, opts) => {
@@ -105,6 +136,7 @@ test('run pushes from an enabled temporary copy and removes it', () => {
     env: fullEnv(),
     exec,
     log() {},
+    configText: PROD_SAMPLE,
   });
   assert.equal(code, 0);
   assert.deepEqual(seen.args.slice(0, 4), ['exec', 'supabase', 'config', 'push']);
@@ -125,7 +157,14 @@ test('run removes the copy when the CLI call throws or fails', () => {
     throw new Error('boom');
   };
   assert.throws(
-    () => run({ argv: ['--project-ref', 'r'], env: fullEnv(), exec: throwing, log() {} }),
+    () =>
+      run({
+        argv: ['--project-ref', 'r'],
+        env: fullEnv(),
+        exec: throwing,
+        log() {},
+        configText: PROD_SAMPLE,
+      }),
     /boom/,
   );
   assert.ok(!fs.existsSync(dir));
@@ -133,6 +172,15 @@ test('run removes the copy when the CLI call throws or fails', () => {
     dir = args[args.indexOf('--workdir') + 1];
     return 3;
   };
-  assert.equal(run({ argv: ['--project-ref', 'r'], env: fullEnv(), exec: failing, log() {} }), 3);
+  assert.equal(
+    run({
+      argv: ['--project-ref', 'r'],
+      env: fullEnv(),
+      exec: failing,
+      log() {},
+      configText: PROD_SAMPLE,
+    }),
+    3,
+  );
   assert.ok(!fs.existsSync(dir));
 });

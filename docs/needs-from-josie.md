@@ -120,7 +120,7 @@ A running list, newest needs added as they come up. Nothing here blocks today's 
 
 ## Phase 8 decisions
 
-Josie approved P8-1 to P8-16 at their defaults on 2026-12-08 ("Approved let's do it") and P8-17 (the word filter) on 2026-12-12, so all 17 are approved; P8-18 (new copy, built as described) is listed below for review. Plan: `docs/superpowers/plans/2026-12-08-phase-8-launch.md`, "Decisions for Josie". Say if any should change and Claude updates the plan or the app. P8-N is Decision N in the plan.
+Josie approved P8-1 to P8-16 at their defaults on 2026-12-08 ("Approved let's do it") and P8-17 (the word filter) on 2026-12-12, so all 17 are approved; P8-18 and P8-19 (new copy, built as described) are listed below for review. Plan: `docs/superpowers/plans/2026-12-08-phase-8-launch.md`, "Decisions for Josie". Say if any should change and Claude updates the plan or the app. P8-N is Decision N in the plan.
 
 | # | Decision | Default (approved 2026-12-08) |
 |---|---|---|
@@ -142,6 +142,7 @@ Josie approved P8-1 to P8-16 at their defaults on 2026-12-08 ("Approved let's do
 | P8-16 | New copy not on the canvas | `That didn’t work. Try again, or use your email.`; `Sign-in method` values `Email`, `Apple`, `Google`; `You’re offline. Showing what you saw last.`; `About`, `Credits` and the credit lines; the four web pages' titles and text (P8-8); `Production builds need the production Supabase URL.` (developers only) |
 | P8-17 | **Word filter** (guideline 1.2): block slurs and hate speech only; ordinary swearing stays allowed. Copy: error `That includes a word we don’t allow on Final Meal.`; Terms line `No hate speech, slurs or harassment. We remove it and may close the account.` | Approved 2026-12-12, as described. The Terms text changed on 12 December 2026 (zero-tolerance line); the earlier approval of the drafts covers the rest. |
 | P8-18 | **Refused name at sign-up.** The name and handle are saved together on the username step, so a name the word filter refuses shows its message beside the handle. New copy: text button `Change your name` under the message, shown only on that refusal; it goes back to the Name step with the name kept. | Built as described (2026-12-12). Not on the canvas yet. |
+| P8-19 | **iPhone permission messages for the camera and photos** now mention dish photos as well as the profile photo (Apple rejects a purpose message that doesn't cover every use). | Camera: `Final Meal uses your camera to take your profile photo and photos of your dishes.` Photos: `Final Meal uses your photos so you can choose your profile photo and photos of your dishes.` |
 
 ## Done
 

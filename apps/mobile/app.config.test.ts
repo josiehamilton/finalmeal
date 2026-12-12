@@ -31,6 +31,16 @@ describe('app config', () => {
     expect(build().ios?.infoPlist?.NSLocationDefaultAccuracyReduced).toBe(true);
   });
 
+  it('words the camera and photo messages to cover profile and dish photos', () => {
+    const plist = build().ios?.infoPlist;
+    expect(plist?.NSCameraUsageDescription).toBe(
+      'Final Meal uses your camera to take your profile photo and photos of your dishes.',
+    );
+    expect(plist?.NSPhotoLibraryUsageDescription).toBe(
+      'Final Meal uses your photos so you can choose your profile photo and photos of your dishes.',
+    );
+  });
+
   it('declares that the app uses no non-exempt encryption', () => {
     expect(build().ios?.config?.usesNonExemptEncryption).toBe(false);
   });
@@ -52,9 +62,9 @@ describe('app config', () => {
       );
       expect(reasons).toEqual({
         NSPrivacyAccessedAPICategoryUserDefaults: ['CA92.1'],
-        NSPrivacyAccessedAPICategoryFileTimestamp: ['C617.1', '0A2A.1'],
+        NSPrivacyAccessedAPICategoryFileTimestamp: ['C617.1'],
         NSPrivacyAccessedAPICategorySystemBootTime: ['35F9.1'],
-        NSPrivacyAccessedAPICategoryDiskSpace: ['E174.1', '85F4.1'],
+        NSPrivacyAccessedAPICategoryDiskSpace: ['E174.1'],
       });
     });
 
@@ -256,13 +266,35 @@ describe('Google sign-in on iPhone', () => {
     }
   });
 
-  it('accepts both together', () => {
+  it('accepts both together on a development build', () => {
     expect(() =>
       build({
         GOOGLE_IOS_CLIENT_ID: 'ios-id',
         GOOGLE_IOS_URL_SCHEME: 'com.googleusercontent.apps.x',
       }),
     ).not.toThrow();
+  });
+
+  describe('needs Sign in with Apple beside it on release builds (App Review 4.8)', () => {
+    const google = {
+      GOOGLE_IOS_CLIENT_ID: 'ios-id',
+      GOOGLE_IOS_URL_SCHEME: 'com.googleusercontent.apps.x',
+      EXPO_PUBLIC_SUPABASE_URL: PROD_URL,
+    };
+
+    it.each(['preview', 'production'])('refuses %s without APPLE_SIGN_IN=on', (APP_VARIANT) => {
+      expect(() => build({ ...google, APP_VARIANT })).toThrow(
+        'Google sign-in on iPhone needs Sign in with Apple too: set APPLE_SIGN_IN=on',
+      );
+    });
+
+    it.each(['preview', 'production'])('accepts %s with APPLE_SIGN_IN=on', (APP_VARIANT) => {
+      expect(() => build({ ...google, APP_VARIANT, APPLE_SIGN_IN: 'on' })).not.toThrow();
+    });
+
+    it('leaves a development build alone', () => {
+      expect(() => build(google)).not.toThrow();
+    });
   });
 
   describe('crash reports', () => {

@@ -58,6 +58,8 @@ Set these in EAS (expo.dev, the project, Environment variables, or `pnpm dlx eas
 | `SENTRY_ORG`, `SENTRY_PROJECT`           | plain text        | no          | yes     | yes        | [`sentry.md`](./sentry.md), the app project                                     |
 | `SENTRY_AUTH_TOKEN`                      | **secret**        | no          | yes     | yes        | Step 8                                                                          |
 
+Google sign-in on iPhone needs Sign in with Apple too (App Review 4.8): a `preview` or `production` build with `GOOGLE_IOS_CLIENT_ID` set fails unless `APPLE_SIGN_IN=on`.
+
 Leave `EXPO_PUBLIC_LINK_ORIGIN` unset on preview and production: the app then uses `https://finalmeal.app`. For a development build that talks to the local stack, `pnpm env:local` writes its own files and nothing needs to go into EAS.
 
 Check what EAS holds, by name and visibility only: `pnpm dlx eas-cli@latest env:list production` (and `preview`).

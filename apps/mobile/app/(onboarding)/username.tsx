@@ -66,7 +66,10 @@ export default function UsernameStep() {
         label="Username"
         prefix="@"
         value={username}
-        onChangeText={(text) => setUsername(text.replace(/^@+/, ''))}
+        onChangeText={(text) => {
+          setUsername(text.replace(/^@+/, ''));
+          setRefused(false);
+        }}
         error={error}
         suffix={status === 'available' ? <AvailableBadge /> : undefined}
         autoCapitalize="none"

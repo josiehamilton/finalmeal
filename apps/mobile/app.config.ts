@@ -6,8 +6,10 @@ import { colors } from '../../packages/ui-tokens/src/colors.ts';
 import { APP_IDS } from '../../packages/core/src/app-ids.ts';
 import { LINK_DOMAIN } from '../../packages/core/src/links.ts';
 
-const CAMERA_USAGE = 'Final Meal uses your camera for your profile photo.';
-const PHOTOS_USAGE = 'Final Meal uses your photos for your profile photo.';
+const CAMERA_USAGE =
+  'Final Meal uses your camera to take your profile photo and photos of your dishes.';
+const PHOTOS_USAGE =
+  'Final Meal uses your photos so you can choose your profile photo and photos of your dishes.';
 const LOCATION_USAGE = 'Final Meal uses your location to find your home city.';
 
 /** Data the app collects, as Apple's privacy manifest names it (same list as the App Privacy table). */
@@ -75,6 +77,10 @@ export function buildConfig(env: NodeJS.ProcessEnv): ExpoConfig {
     // Without its URL scheme the Google SDK raises an exception and crashes on iPhone.
     throw new Error('GOOGLE_IOS_URL_SCHEME is required when GOOGLE_IOS_CLIENT_ID is set.');
   }
+  if (appVariant !== 'development' && env.GOOGLE_IOS_CLIENT_ID && !appleSignIn) {
+    // App Review 4.8: an iPhone app offering Google sign-in must offer Sign in with Apple too.
+    throw new Error('Google sign-in on iPhone needs Sign in with Apple too: set APPLE_SIGN_IN=on.');
+  }
   const google = {
     ...(env.GOOGLE_WEB_CLIENT_ID ? { webClientId: env.GOOGLE_WEB_CLIENT_ID } : {}),
     ...(env.GOOGLE_IOS_CLIENT_ID ? { iosClientId: env.GOOGLE_IOS_CLIENT_ID } : {}),
@@ -129,7 +135,8 @@ export function buildConfig(env: NodeJS.ProcessEnv): ExpoConfig {
       privacyManifests: {
         NSPrivacyTracking: false,
         NSPrivacyTrackingDomains: [],
-        // App-level reasons for the required-reason APIs React Native and Expo use.
+        // App-level reasons for the required-reason APIs React Native and Expo use. Each SDK's own
+        // reasons are merged from its pod's manifest at `pod install`.
         NSPrivacyAccessedAPITypes: [
           {
             NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryUserDefaults',
@@ -137,7 +144,7 @@ export function buildConfig(env: NodeJS.ProcessEnv): ExpoConfig {
           },
           {
             NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryFileTimestamp',
-            NSPrivacyAccessedAPITypeReasons: ['C617.1', '0A2A.1'],
+            NSPrivacyAccessedAPITypeReasons: ['C617.1'],
           },
           {
             NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategorySystemBootTime',
@@ -145,7 +152,7 @@ export function buildConfig(env: NodeJS.ProcessEnv): ExpoConfig {
           },
           {
             NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryDiskSpace',
-            NSPrivacyAccessedAPITypeReasons: ['E174.1', '85F4.1'],
+            NSPrivacyAccessedAPITypeReasons: ['E174.1'],
           },
         ],
         NSPrivacyCollectedDataTypes: COLLECTED_DATA_TYPES.map((type) => ({

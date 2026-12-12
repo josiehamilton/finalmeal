@@ -140,6 +140,16 @@ describe('Username step', () => {
     expect(mockRouter.back).toHaveBeenCalled();
   });
 
+  it('hides Change your name once the handle is edited after a refusal', async () => {
+    mockCreate.mockRejectedValue(new ApiError('blocked', 'blocked_words'));
+    await render(<Username />);
+    await tick(400);
+    await fireEvent.press(cta());
+    expect(screen.getByRole('button', { name: 'Change your name' })).toBeOnTheScreen();
+    await fireEvent.changeText(screen.getByLabelText('Username'), 'josie_h');
+    expect(screen.queryByRole('button', { name: 'Change your name' })).toBeNull();
+  });
+
   it('does not offer Change your name for other errors', async () => {
     mockCreate.mockRejectedValue(new TypeError('Network request failed'));
     await render(<Username />);

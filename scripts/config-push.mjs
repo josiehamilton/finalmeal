@@ -3,8 +3,8 @@
 // and a plain `supabase config push` would turn both providers off. So this copies supabase/ to a
 // temporary folder outside the repo, sets `enabled = true` for those two providers in the copy only,
 // pushes from the copy (`--workdir`), and removes the copy afterwards, even on failure.
-// It refuses to run unless the variables config.toml reads for those providers are set. Messages
-// name variables only, never their values.
+// It refuses to run while `[auth] site_url` is still the local address, and unless the variables
+// config.toml reads for those providers are set. Messages name variables only, never their values.
 import { spawnSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -44,6 +44,28 @@ export function enableProviders(text) {
   return lines.join('\n');
 }
 
+/** True when `[auth] site_url` is a loopback address (the local-stack default). */
+export function siteUrlIsLocal(text) {
+  let inAuth = false;
+  for (const line of text.split('\n')) {
+    const table = /^\s*\[([^\]]+)\]\s*(?:#.*)?$/.exec(line);
+    if (table) {
+      inAuth = table[1].trim() === 'auth';
+      continue;
+    }
+    const m = inAuth ? /^\s*site_url\s*=\s*"([^"]*)"/.exec(line) : null;
+    if (m) {
+      try {
+        const host = new URL(m[1]).hostname;
+        return ['localhost', '127.0.0.1', '[::1]', '0.0.0.0'].includes(host);
+      } catch {
+        return false;
+      }
+    }
+  }
+  return false;
+}
+
 export function parseArgs(argv) {
   const args = argv.filter((a) => a !== '--');
   const i = args.indexOf('--project-ref');
@@ -64,7 +86,14 @@ function defaultExec(args, opts) {
 }
 
 /** Returns the exit code. `exec(args, opts)` runs `pnpm <args>` and returns its exit code. */
-export function run({ argv, env = process.env, exec = defaultExec, log = console.error }) {
+export function run({
+  argv,
+  env = process.env,
+  exec = defaultExec,
+  log = console.error,
+  // Tests pass sample text; by default the repo's own supabase/config.toml is used.
+  configText = readFileSync(join(root, 'supabase', 'config.toml'), 'utf8'),
+}) {
   let ref;
   try {
     ({ ref } = parseArgs(argv));
@@ -77,6 +106,12 @@ export function run({ argv, env = process.env, exec = defaultExec, log = console
     log(`Set these variables before pushing: ${missing.join(', ')}`);
     return 1;
   }
+  if (siteUrlIsLocal(configText)) {
+    log(
+      'supabase/config.toml still has the local site_url; set the production values first (docs/ops/supabase.md, Before the first production push).',
+    );
+    return 1;
+  }
   const copy = mkdtempSync(join(tmpdir(), 'finalmeal-config-'));
   try {
     cpSync(join(root, 'supabase'), join(copy, 'supabase'), {
@@ -87,7 +122,7 @@ export function run({ argv, env = process.env, exec = defaultExec, log = console
       },
     });
     const file = join(copy, 'supabase', 'config.toml');
-    writeFileSync(file, enableProviders(readFileSync(file, 'utf8')));
+    writeFileSync(file, enableProviders(configText));
     return exec(['exec', 'supabase', 'config', 'push', '--project-ref', ref, '--workdir', copy], {
       cwd: root,
       env,
