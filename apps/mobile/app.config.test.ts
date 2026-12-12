@@ -35,6 +35,51 @@ describe('app config', () => {
     expect(build().ios?.config?.usesNonExemptEncryption).toBe(false);
   });
 
+  describe('privacy manifest', () => {
+    const manifest = () => build().ios?.privacyManifests;
+
+    it('declares no tracking', () => {
+      expect(manifest()?.NSPrivacyTracking).toBe(false);
+      expect(manifest()?.NSPrivacyTrackingDomains).toEqual([]);
+    });
+
+    it('declares the required-reason API categories with their reasons', () => {
+      const reasons = Object.fromEntries(
+        (manifest()?.NSPrivacyAccessedAPITypes ?? []).map((t) => [
+          t.NSPrivacyAccessedAPIType,
+          t.NSPrivacyAccessedAPITypeReasons,
+        ]),
+      );
+      expect(reasons).toEqual({
+        NSPrivacyAccessedAPICategoryUserDefaults: ['CA92.1'],
+        NSPrivacyAccessedAPICategoryFileTimestamp: ['C617.1', '0A2A.1'],
+        NSPrivacyAccessedAPICategorySystemBootTime: ['35F9.1'],
+        NSPrivacyAccessedAPICategoryDiskSpace: ['E174.1', '85F4.1'],
+      });
+    });
+
+    it('declares the eight collected data types, linked and not for tracking', () => {
+      const collected = manifest()?.NSPrivacyCollectedDataTypes ?? [];
+      expect(collected.map((c) => c.NSPrivacyCollectedDataType)).toEqual([
+        'NSPrivacyCollectedDataTypeEmailAddress',
+        'NSPrivacyCollectedDataTypeName',
+        'NSPrivacyCollectedDataTypePhotosorVideos',
+        'NSPrivacyCollectedDataTypeOtherUserContent',
+        'NSPrivacyCollectedDataTypeUserID',
+        'NSPrivacyCollectedDataTypeDeviceID',
+        'NSPrivacyCollectedDataTypeCrashData',
+        'NSPrivacyCollectedDataTypeCoarseLocation',
+      ]);
+      for (const c of collected) {
+        expect(c.NSPrivacyCollectedDataTypeLinked).toBe(true);
+        expect(c.NSPrivacyCollectedDataTypeTracking).toBe(false);
+        expect(c.NSPrivacyCollectedDataTypePurposes).toEqual([
+          'NSPrivacyCollectedDataTypePurposeAppFunctionality',
+        ]);
+      }
+    });
+  });
+
   it('opens finalmeal.app list links in the app', () => {
     const c = build();
     expect(c.ios?.associatedDomains).toEqual(['applinks:finalmeal.app']);

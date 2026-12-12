@@ -10,6 +10,18 @@ const CAMERA_USAGE = 'Final Meal uses your camera for your profile photo.';
 const PHOTOS_USAGE = 'Final Meal uses your photos for your profile photo.';
 const LOCATION_USAGE = 'Final Meal uses your location to find your home city.';
 
+/** Data the app collects, as Apple's privacy manifest names it (same list as the App Privacy table). */
+const COLLECTED_DATA_TYPES = [
+  'NSPrivacyCollectedDataTypeEmailAddress',
+  'NSPrivacyCollectedDataTypeName',
+  'NSPrivacyCollectedDataTypePhotosorVideos',
+  'NSPrivacyCollectedDataTypeOtherUserContent',
+  'NSPrivacyCollectedDataTypeUserID',
+  'NSPrivacyCollectedDataTypeDeviceID',
+  'NSPrivacyCollectedDataTypeCrashData',
+  'NSPrivacyCollectedDataTypeCoarseLocation',
+];
+
 const PRODUCTION_URL_MESSAGE = 'Production builds need the production Supabase URL.';
 
 /** Preview and production builds must point at a hosted (https, non-private) Supabase project. */
@@ -112,6 +124,37 @@ export function buildConfig(env: NodeJS.ProcessEnv): ExpoConfig {
             entitlements: { 'com.apple.developer.devicecheck.appattest-environment': 'production' },
           }
         : {}),
+      // Apple's privacy manifest (PrivacyInfo.xcprivacy). It must agree with the App Privacy answers
+      // in docs/store/listing-draft.md: change both together.
+      privacyManifests: {
+        NSPrivacyTracking: false,
+        NSPrivacyTrackingDomains: [],
+        // App-level reasons for the required-reason APIs React Native and Expo use.
+        NSPrivacyAccessedAPITypes: [
+          {
+            NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryUserDefaults',
+            NSPrivacyAccessedAPITypeReasons: ['CA92.1'],
+          },
+          {
+            NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryFileTimestamp',
+            NSPrivacyAccessedAPITypeReasons: ['C617.1', '0A2A.1'],
+          },
+          {
+            NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategorySystemBootTime',
+            NSPrivacyAccessedAPITypeReasons: ['35F9.1'],
+          },
+          {
+            NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryDiskSpace',
+            NSPrivacyAccessedAPITypeReasons: ['E174.1', '85F4.1'],
+          },
+        ],
+        NSPrivacyCollectedDataTypes: COLLECTED_DATA_TYPES.map((type) => ({
+          NSPrivacyCollectedDataType: type,
+          NSPrivacyCollectedDataTypeLinked: true,
+          NSPrivacyCollectedDataTypeTracking: false,
+          NSPrivacyCollectedDataTypePurposes: ['NSPrivacyCollectedDataTypePurposeAppFunctionality'],
+        })),
+      },
       infoPlist: {
         NSCameraUsageDescription: CAMERA_USAGE,
         NSPhotoLibraryUsageDescription: PHOTOS_USAGE,

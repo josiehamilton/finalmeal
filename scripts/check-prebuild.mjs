@@ -66,6 +66,21 @@ export function checkNative(dir) {
     'iOS: bundle identifier missing',
   );
 
+  // The privacy manifest: no tracking, and the app-level required-reason API categories declared.
+  const privacy = read(
+    requireFile(join(dir, 'ios'), (n) => n === 'PrivacyInfo.xcprivacy', 'PrivacyInfo.xcprivacy'),
+  );
+  assert.match(
+    privacy,
+    /<key>NSPrivacyTracking<\/key>\s*<false\/>/,
+    'iOS: privacy manifest does not declare NSPrivacyTracking false',
+  );
+  assert.match(
+    privacy,
+    /NSPrivacyAccessedAPICategoryUserDefaults/,
+    'iOS: privacy manifest is missing the UserDefaults category',
+  );
+
   // Google sign-in's reversed client id is registered as a URL scheme only when it is configured.
   const googleScheme = process.env.GOOGLE_IOS_URL_SCHEME;
   if (googleScheme) {

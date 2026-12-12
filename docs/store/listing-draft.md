@@ -154,6 +154,8 @@ Source: the Privacy Policy, sections 2 to 6. **Tracking: none.** Final Meal does
 | Location: Precise Location | **No** | n/a | n/a | "Use my current location" asks only for approximate location (Android blocks `ACCESS_FINE_LOCATION`, iPhone defaults to reduced accuracy) and the app rounds it to about 2 km before sending it, only to find the nearest city; it is not kept (4). Apple counts data as collected only if kept longer than needed to answer the request (confirm in the console). |
 | Contacts, Health, Financial, Purchases, Browsing history, Search history, Sensitive info, Usage data | No | n/a | n/a | None collected (4) |
 
+**Privacy manifest.** The app's `PrivacyInfo.xcprivacy` (set under `ios.privacyManifests` in `apps/mobile/app.config.ts`) declares the same eight data types as this table, all linked to the account, none used for tracking, all for App Functionality, plus no tracking domains and the required-reason API categories React Native and Expo use. It must change together with this table and the Privacy Policy.
+
 Notes for Josie:
 
 - The app also keeps a copy of what you last saw on the phone for offline use; that stays on the device and is not "collected".
