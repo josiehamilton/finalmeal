@@ -34,6 +34,7 @@ const COPY: Array<[string, string]> = [
   ['profile_unavailable', 'This profile isn’t available.'],
   ['cannot_follow_self', 'Something went wrong. Try again.'],
   ['cannot_block_self', 'Something went wrong. Try again.'],
+  ['blocked_words', 'That includes a word we don’t allow on Final Meal.'],
   ['export_limit', 'You’ve downloaded your data a few times today. Try again tomorrow.'],
   ['reauth_required', 'For your safety, enter a new code first.'],
   ['sign_in_failed', 'That didn’t work. Try again, or use your email.'],

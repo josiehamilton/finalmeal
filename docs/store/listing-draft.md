@@ -200,7 +200,7 @@ Both stores ask how a reviewer signs in. Final Meal signs in with an email code,
 | Apple | Export compliance (answered by the build; confirm on the first upload) | Uses encryption: only standard HTTPS and the operating system's own encryption, so it qualifies for the exemption (confirm the wording in the console) |
 | Apple | Content rights | Contains only content people add themselves and place data under open licences (Overture Maps, GeoNames, OpenStreetMap through OpenFreeMap); credits are in Settings, About |
 | Apple | Sign in with Apple | Offered alongside Google and email, as Apple requires |
-| Apple | User-generated content rules (guideline 1.2) | Report (`More options`), block (Blocked accounts), a contact (`hello@finalmeal.app`) and the Terms are in the app and web. There is no filter before something is posted and no zero-tolerance clause yet (`docs/known-gaps.md`), so decide before submission |
+| Apple | User-generated content rules (guideline 1.2) | Report (`More options`), block (Blocked accounts), a contact (`hello@finalmeal.app`) and the Terms are in the app and web. The database refuses slurs and hate speech in names, bios, notes, tags and list titles (the word filter, `docs/ops/supabase.md`), and the Terms carry the zero-tolerance line (`No hate speech, slurs or harassment. We remove it and may close the account.`). Ordinary swearing is allowed, which Apple permits in an app rated for adults |
 | Both | Ads | None |
 | Both | In-app purchases | None |
 | Google | Government, financial and health apps | None of these |

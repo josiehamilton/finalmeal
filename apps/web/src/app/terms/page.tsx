@@ -23,7 +23,8 @@ export default function TermsPage() {
       <ul>
         <li>Pick real dishes you ate.</li>
         <li>No spam, no fake or paid picks, and no undisclosed owner or staff picks.</li>
-        <li>No harassment, and no sharing other people’s private information.</li>
+        <li>No hate speech, slurs or harassment. We remove it and may close the account.</li>
+        <li>No sharing other people’s private information.</li>
         <li>Follow the law.</li>
       </ul>
 

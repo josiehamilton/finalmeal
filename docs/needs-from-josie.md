@@ -140,9 +140,11 @@ Josie approved all 16 at their defaults on 2026-12-08 ("Approved let's do it"). 
 | P8-14 | Counts | Stay live for testers; batches come before public launch |
 | P8-15 | Left for public launch | App Store and Google Play buttons on the web and `Open in app` trying the app first; over-the-air updates; a confirmation email after deleting an account; server-side photo metadata stripping; remembering the exact onboarding step; caching the preview image; batched counts; the worldwide places import and monthly refresh; phone checks for flagged accounts (all in `docs/known-gaps.md`, "Before public launch") |
 | P8-16 | New copy not on the canvas | `That didn’t work. Try again, or use your email.`; `Sign-in method` values `Email`, `Apple`, `Google`; `You’re offline. Showing what you saw last.`; `About`, `Credits` and the credit lines; the four web pages' titles and text (P8-8); `Production builds need the production Supabase URL.` (developers only) |
+| P8-17 | **Word filter** (guideline 1.2): block slurs and hate speech only; ordinary swearing stays allowed. Copy: error `That includes a word we don’t allow on Final Meal.`; Terms line `No hate speech, slurs or harassment. We remove it and may close the account.` | Done (approved 2026-12-12) | As described |
 
 ## Done
 
+- 2026-12-12: Word filter decision: block slurs and hate speech only, ordinary swearing allowed; error copy and Terms line approved (row P8-17).
 - 2026-12-07: Canvas Privacy board updated: it now carries the newer visibility copy (Phase 7 merged it from your hand edit), drops Muted words and shows Safety (Blocked accounts) and Your data (Download my data, Delete account).
 - 2026-12-05: Restaurant data: switched from Foursquare to Overture Maps (no account or token needed). Foursquare's developer terms treated the data as confidential and let Foursquare use our name in marketing; Overture's licences don't.
 - 2026-12-05: Domain bought: **finalmeal.app** (registered at Cloudflare, which also runs its DNS). The code now uses `finalmeal.app` (swapped in after Phase 6 merged, 2026-12-07). DNS records for the web pages, app links and sign-in email come in Phase 8, with Claude walking Josie through them in Cloudflare. `.app` names only work over HTTPS (browsers enforce it), which the hosting plan already assumes.

@@ -51,6 +51,13 @@ test('the privacy policy names what sign-in providers share and what crash repor
   await expect(page.getByText(/any\s+details the reporter wrote/)).toBeVisible();
 });
 
+test('the Terms carry the zero-tolerance line', async ({ page }) => {
+  await page.goto('/terms');
+  await expect(
+    page.getByText('No hate speech, slurs or harassment. We remove it and may close the account.'),
+  ).toBeVisible();
+});
+
 test('the footer on a list links to Terms and Privacy', async ({ page }) => {
   await stubMap(page);
   await page.goto('/l/josies-vancouver');

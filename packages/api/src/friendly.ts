@@ -31,6 +31,7 @@ const COPY = {
   report_limit: 'You’ve sent a lot of reports today. Try again tomorrow.',
   report_target_unavailable: 'That isn’t available any more.',
   export_limit: 'You’ve downloaded your data a few times today. Try again tomorrow.',
+  blocked_words: 'That includes a word we don’t allow on Final Meal.',
   reauth_required: 'For your safety, enter a new code first.',
   sign_in_failed: 'That didn’t work. Try again, or use your email.',
   network: 'Can’t reach the kitchen right now.',
