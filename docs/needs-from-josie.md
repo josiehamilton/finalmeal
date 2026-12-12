@@ -120,7 +120,7 @@ A running list, newest needs added as they come up. Nothing here blocks today's 
 
 ## Phase 8 decisions
 
-Josie approved all 16 at their defaults on 2026-12-08 ("Approved let's do it"). Plan: `docs/superpowers/plans/2026-12-08-phase-8-launch.md`, "Decisions for Josie". Say if any should change and Claude updates the plan or the app. P8-N is Decision N in the plan.
+Josie approved P8-1 to P8-16 at their defaults on 2026-12-08 ("Approved let's do it") and P8-17 (the word filter) on 2026-12-12, so all 17 are approved. Plan: `docs/superpowers/plans/2026-12-08-phase-8-launch.md`, "Decisions for Josie". Say if any should change and Claude updates the plan or the app. P8-N is Decision N in the plan.
 
 | # | Decision | Default (approved 2026-12-08) |
 |---|---|---|
@@ -140,7 +140,7 @@ Josie approved all 16 at their defaults on 2026-12-08 ("Approved let's do it"). 
 | P8-14 | Counts | Stay live for testers; batches come before public launch |
 | P8-15 | Left for public launch | App Store and Google Play buttons on the web and `Open in app` trying the app first; over-the-air updates; a confirmation email after deleting an account; server-side photo metadata stripping; remembering the exact onboarding step; caching the preview image; batched counts; the worldwide places import and monthly refresh; phone checks for flagged accounts (all in `docs/known-gaps.md`, "Before public launch") |
 | P8-16 | New copy not on the canvas | `That didn’t work. Try again, or use your email.`; `Sign-in method` values `Email`, `Apple`, `Google`; `You’re offline. Showing what you saw last.`; `About`, `Credits` and the credit lines; the four web pages' titles and text (P8-8); `Production builds need the production Supabase URL.` (developers only) |
-| P8-17 | **Word filter** (guideline 1.2): block slurs and hate speech only; ordinary swearing stays allowed. Copy: error `That includes a word we don’t allow on Final Meal.`; Terms line `No hate speech, slurs or harassment. We remove it and may close the account.` | Done (approved 2026-12-12) | As described |
+| P8-17 | **Word filter** (guideline 1.2): block slurs and hate speech only; ordinary swearing stays allowed. Copy: error `That includes a word we don’t allow on Final Meal.`; Terms line `No hate speech, slurs or harassment. We remove it and may close the account.` | Approved 2026-12-12, as described. The Terms text changed on 12 December 2026 (zero-tolerance line); the earlier approval of the drafts covers the rest. |
 
 ## Done
 

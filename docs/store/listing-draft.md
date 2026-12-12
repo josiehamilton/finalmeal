@@ -120,6 +120,8 @@ Apple (App Store Connect, App Information, Age Rating; the questions were reorga
 | Unrestricted web access | No | Links open the app's own pages |
 | Parental controls, age assurance | None | The Terms set a minimum age of 13 |
 
+The profanity or crude humour question should be answered for user-generated content: the app's own content has none, but people can write ordinary swearing in notes, so answer it as the console describes for content that people post, not only for the app's own content.
+
 Expected result: 13+ (confirm in the console). Whatever Apple shows, the Terms' minimum age stays 13.
 
 Google Play (Play Console, Policy and programs, App content, Content rating, an IARC questionnaire; category "social networking" or the closest the console offers):
@@ -200,7 +202,7 @@ Both stores ask how a reviewer signs in. Final Meal signs in with an email code,
 | Apple | Export compliance (answered by the build; confirm on the first upload) | Uses encryption: only standard HTTPS and the operating system's own encryption, so it qualifies for the exemption (confirm the wording in the console) |
 | Apple | Content rights | Contains only content people add themselves and place data under open licences (Overture Maps, GeoNames, OpenStreetMap through OpenFreeMap); credits are in Settings, About |
 | Apple | Sign in with Apple | Offered alongside Google and email, as Apple requires |
-| Apple | User-generated content rules (guideline 1.2) | Report (`More options`), block (Blocked accounts), a contact (`hello@finalmeal.app`) and the Terms are in the app and web. The database refuses slurs and hate speech in names, bios, notes, tags and list titles (the word filter, `docs/ops/supabase.md`), and the Terms carry the zero-tolerance line (`No hate speech, slurs or harassment. We remove it and may close the account.`). Ordinary swearing is allowed, which Apple permits in an app rated for adults |
+| Apple | User-generated content rules (guideline 1.2) | Report (`More options`), block (Blocked accounts), a contact (`hello@finalmeal.app`) and the Terms are in the app and web. The database refuses slurs and hate speech in names, bios, notes, tags and list titles (the word filter, `docs/ops/supabase.md`), and the Terms carry the zero-tolerance line (`No hate speech, slurs or harassment. We remove it and may close the account.`). Ordinary swearing is allowed: Apple allows it in user content alongside filtering, reporting and blocking, and it is reflected in the age rating answers (decided in Part B) |
 | Both | Ads | None |
 | Both | In-app purchases | None |
 | Google | Government, financial and health apps | None of these |
