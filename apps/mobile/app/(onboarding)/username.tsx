@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { Pressable, StyleSheet, Text } from 'react-native';
 import { createMyProfile, friendlyCode, friendlyMessage } from '@finalmeal/api';
 import { isValidUsername, suggestUsername } from '@finalmeal/core';
 import { colors } from '@finalmeal/ui-tokens';
@@ -20,10 +20,13 @@ export default function UsernameStep() {
   const [username, setUsername] = useState(() => suggestUsername(displayName));
   const { status, error, setMessage, reject } = useUsernameAvailability(username);
   const [busy, setBusy] = useState(false);
+  // The word filter refused the name or the handle; the person can't tell which, so offer the name step.
+  const [refused, setRefused] = useState(false);
 
   async function submit() {
     setBusy(true);
     setMessage(null);
+    setRefused(false);
     try {
       await createMyProfile(getSupabase(), { displayName, username });
       router.replace('/city');
@@ -40,6 +43,7 @@ export default function UsernameStep() {
         reject('invalid');
       } else {
         setMessage(friendlyMessage(e));
+        if (code === 'blocked_words') setRefused(true);
       }
       setBusy(false);
     }
@@ -73,10 +77,24 @@ export default function UsernameStep() {
         autoFocus
       />
       <Text style={styles.helper}>Letters, numbers and underscores. You can change it later.</Text>
+      {refused ? (
+        // The Name step stays in the stack with its fields filled, so going back keeps the name.
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Change your name"
+          onPress={() => router.back()}
+          hitSlop={12}
+          style={styles.changeName}
+        >
+          <Text style={styles.changeNameText}>Change your name</Text>
+        </Pressable>
+      ) : null}
     </OnboardingScreen>
   );
 }
 
 const styles = StyleSheet.create({
   helper: { fontFamily: fontFamily.ui, fontSize: 13, color: colors.dim, marginTop: -18 },
+  changeName: { alignSelf: 'flex-start', paddingVertical: 4 },
+  changeNameText: { fontFamily: fontFamily.uiSemiBold, fontSize: 15, color: colors.emberGlow },
 });

@@ -127,6 +127,28 @@ describe('Username step', () => {
     expect(cta()).toBeEnabled();
   });
 
+  it('offers Change your name when the word filter refuses', async () => {
+    mockCreate.mockRejectedValue(new ApiError('blocked', 'blocked_words'));
+    await render(<Username />);
+    await tick(400);
+    expect(screen.queryByRole('button', { name: 'Change your name' })).toBeNull();
+    await fireEvent.press(cta());
+    expect(
+      screen.getByText('That includes a word we don’t allow on Final Meal.'),
+    ).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Change your name' }));
+    expect(mockRouter.back).toHaveBeenCalled();
+  });
+
+  it('does not offer Change your name for other errors', async () => {
+    mockCreate.mockRejectedValue(new TypeError('Network request failed'));
+    await render(<Username />);
+    await tick(400);
+    await fireEvent.press(cta());
+    expect(screen.getByText('Can’t reach the kitchen right now.')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Change your name' })).toBeNull();
+  });
+
   it('moves on when the profile already exists', async () => {
     mockCreate.mockRejectedValue(new ApiError('exists', 'profile_exists'));
     await render(<Username />);

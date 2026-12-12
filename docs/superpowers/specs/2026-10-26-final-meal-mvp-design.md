@@ -138,7 +138,7 @@ All tables use UUID primary keys and `created_at`/`updated_at` timestamps. Row-l
 1. Email.
 2. Email code.
 3. Name.
-4. Username, with a live availability check.
+4. Username, with a live availability check. The profile (name and handle) is created here, so if the word filter refuses either, the message `That includes a word we don’t allow on Final Meal.` shows beside the handle with a `Change your name` text button under it that goes back to the Name step with the name kept.
 5. Home city, chosen from a world cities list (GeoNames, cities over 15,000 people, CC BY 4.0) or from the phone's current location (approximate only: the app asks for approximate location, and rounds it to about 2 km before looking up the nearest city).
 6. Photo (optional).
 
