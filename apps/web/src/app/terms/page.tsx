@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: 'Terms of Service · Final Meal' };
 /** A draft for Josie’s approval (Decision 8). */
 export default function TermsPage() {
   return (
-    <LegalPage title="Terms of Service">
+    <LegalPage title="Terms of Service" updated="2026-12-12">
       <h2>1. Using Final Meal</h2>
       <p>
         You need an account to pick dishes and follow people. Keep your sign-in to yourself, give us

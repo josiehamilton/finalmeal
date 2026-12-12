@@ -32,7 +32,16 @@ export function ContactLink() {
 }
 
 /** A server-rendered text page: wordmark, title, last-updated line, body and the shared footer. */
-export function LegalPage({ title, children }: { title: string; children: ReactNode }) {
+export function LegalPage({
+  title,
+  updated = LEGAL_UPDATED,
+  children,
+}: {
+  title: string;
+  /** A page whose text changed after the shared date shows its own (`2026-12-12`). */
+  updated?: string;
+  children: ReactNode;
+}) {
   return (
     <div className={styles.shell}>
       <div className={styles.top}>
@@ -42,7 +51,7 @@ export function LegalPage({ title, children }: { title: string; children: ReactN
       </div>
       <main className={styles.main}>
         <h1 className={styles.title}>{title}</h1>
-        <p className={styles.updated}>{`Last updated ${longDate(LEGAL_UPDATED)}`}</p>
+        <p className={styles.updated}>{`Last updated ${longDate(updated)}`}</p>
         <div className={styles.body}>{children}</div>
       </main>
       <ListFooter />

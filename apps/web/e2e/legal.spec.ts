@@ -2,18 +2,18 @@ import { expect, test } from '@playwright/test';
 import { stubMap } from './support/stub-map';
 
 const PAGES = [
-  ['/privacy', 'Privacy Policy'],
-  ['/terms', 'Terms of Service'],
-  ['/help', 'Help'],
-  ['/delete-account', 'Delete your Final Meal account'],
+  ['/privacy', 'Privacy Policy', '8 December 2026'],
+  ['/terms', 'Terms of Service', '12 December 2026'],
+  ['/help', 'Help', '8 December 2026'],
+  ['/delete-account', 'Delete your Final Meal account', '8 December 2026'],
 ] as const;
 
-for (const [path, title] of PAGES) {
+for (const [path, title, updated] of PAGES) {
   test(`${path} answers with its title and the draft date`, async ({ page }) => {
     const response = await page.goto(path);
     expect(response?.status()).toBe(200);
     await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
-    await expect(page.getByText('Last updated 8 December 2026')).toBeVisible();
+    await expect(page.getByText(`Last updated ${updated}`)).toBeVisible();
     await expect(page.getByRole('link', { name: 'hello@finalmeal.app' }).first()).toHaveAttribute(
       'href',
       'mailto:hello@finalmeal.app',
