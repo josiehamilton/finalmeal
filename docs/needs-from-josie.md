@@ -120,7 +120,7 @@ A running list, newest needs added as they come up. Nothing here blocks today's 
 
 ## Phase 8 decisions
 
-Josie approved P8-1 to P8-16 at their defaults on 2026-12-08 ("Approved let's do it") P8-17 (the word filter) on 2026-12-12, and P8-18 and P8-19 (new copy) as written on 2026-12-12, so all 19 are approved. Plan: `docs/superpowers/plans/2026-12-08-phase-8-launch.md`, "Decisions for Josie". Say if any should change and Claude updates the plan or the app. P8-N is Decision N in the plan.
+Josie approved P8-1 to P8-16 at their defaults on 2026-12-08 ("Approved let's do it"), P8-17 (the word filter) on 2026-12-12, and P8-18 and P8-19 (new copy) as written on 2026-12-12, so all 19 are approved. Plan: `docs/superpowers/plans/2026-12-08-phase-8-launch.md`, "Decisions for Josie". Say if any should change and Claude updates the plan or the app. P8-N is Decision N in the plan.
 
 | # | Decision | Default (approved 2026-12-08) |
 |---|---|---|
