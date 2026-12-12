@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(103);
+select plan(122);
 
 -- Word filter: slurs and hate speech are refused by triggers on every column other people can
 -- read. The tests use harmless stand-in terms inserted inside this transaction ("zorblax",
@@ -38,7 +38,7 @@ select is(private.has_blocked_term('Z0rbl@x'), true, 'digits and symbols as lett
 select is(private.has_blocked_term('Zórblàx'), true, 'accents');
 select is(private.has_blocked_term('zzzorrrblaaax'), true, 'repeated letters');
 select is(private.has_blocked_term('ZoRbLaX'), true, 'mixed case');
-select is(private.has_blocked_term('zor-blax'), false, 'punctuation inside a word splits it');
+select is(private.has_blocked_term('zor-blax'), true, 'a hyphen inside a word joins it');
 select is(private.has_blocked_term('great...zorblax!!!'), true, 'punctuation around the word');
 select is(private.has_blocked_term('s l u r'), true, 'spaced-out letters');
 select is(private.has_blocked_term('s.l.u.r'), true, 'letters split by dots');
@@ -68,6 +68,31 @@ select is(private.has_blocked_term('zorblax1'), true, 'a digit after a word');
 select is(private.has_blocked_term('zorblax420'), true, 'a number after a word');
 select is(private.has_blocked_term('88zorblax'), true, 'a number before a word');
 select is(private.has_blocked_term('z0rbl4x'), true, 'digit disguises inside a word still block');
+
+-- joining marks inside a word, and more invisible characters
+select is(private.has_blocked_term('zor.blax'), true, 'a dot inside a word');
+select is(private.has_blocked_term('zor_blax'), true, 'an underscore inside a word');
+select is(private.has_blocked_term('z.o.r.b.l.a.x'), true, 'a dot between every letter');
+select is(private.has_blocked_term('zor' || chr(39) || 'blax'), true, 'an apostrophe inside a word');
+select is(private.has_blocked_term('re' || '.' || 'tard'), true, 'a dot inside a shipped term');
+select is(private.has_blocked_term('re' || '_' || 'tard'), true, 'an underscore inside a shipped term');
+select is(private.has_blocked_term('fa' || '.' || 'gg' || '_' || 'ot'), true, 'dots and underscores inside another shipped term');
+select is(private.has_blocked_term('zor' || chr(4447) || 'blax'), true, 'a Hangul filler inside a word');
+select is(private.has_blocked_term('zor' || chr(917569) || 'blax'), true, 'a tag character inside a word');
+select is(private.has_blocked_term('zor' || chr(6155) || 'blax'), true, 'a Mongolian variation selector inside a word');
+select is(private.has_blocked_term('zor' || chr(7616) || 'blax'), true, 'a combining mark from U+1DC0 inside a word');
+select is(private.has_blocked_term('zor' || chr(12644) || 'blax'), true, 'a Hangul filler (U+3164) inside a word');
+select is(private.has_blocked_term(chr(609) || 'loop fnarg'), true, 'a Latin script g look-alike');
+select is(private.has_blocked_term('zorbl' || chr(593) || 'x'), true, 'a Latin alpha look-alike');
+select is(private.has_blocked_term('zor blax'), false, 'a plain space still splits a word');
+
+-- the length cap, and checks that run before the filter
+select is(private.has_blocked_term(repeat('a', 2001)), true, 'text over 2,000 characters is refused');
+select is(private.has_blocked_term(repeat('good ', 400)), false, 'exactly 2,000 characters of clean text passes');
+set local role anon;
+select throws_ok($$insert into public.places (source, name, city, country, location) values ('custom', 'Zorblax Cafe', 'Vancouver', 'CA', 'SRID=4326;POINT(-123.1 49.28)')$$, '42501', null, 'anon is stopped by the table checks before the filter runs');
+reset role;
+select throws_ok($$update public.profiles set bio = repeat('zorblax ', 20) where id = '00000000-0000-4000-8000-000000000001'$$, '23514', null, 'a too-long bio hits its length check first');
 
 -- run-length dominance
 select is(private.has_blocked_term('quibble'), true, 'an equal run matches');

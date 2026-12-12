@@ -16,14 +16,15 @@
 --      keeps its collapsed form (generated, indexed) so a text word is looked up, not scanned.
 --      private.allowed_phrases: real food and place names that contain a listed word, matched
 --      the same way and removed from the text before matching. Neither table is readable by
---      any client role. Terms change only through a new migration, and are never printed (not
---      in logs, errors, tests or docs).
+--      any client role. Terms change only through a new migration. The list lives only in this
+--      migration; tests use stand-in terms.
 --   3. private.has_blocked_term(text): whole words only (never a term inside a longer word),
 --      phrases as consecutive words (each word by the same rule), and spaced-out letters
 --      ("s l u r") joined back together (up to the longest term's length). The text is read
---      twice: once with look-alike digits and symbols as letters ("z0rbl@x"), once with them as
---      separators ("word!!!", "word420", "88word"). Either reading may block.
---   4. private.check_blocked_words(): a before-insert/update trigger that raises exactly
+--      three times: with look-alike digits and symbols as letters ("z0rbl@x"), with them as
+--      separators ("word!!!", "word420", "88word"), and with joining marks deleted ("zor.blax").
+--      Any reading may block. Text over 2,000 characters is refused outright.
+--   4. private.check_blocked_words(): an after-insert/update row trigger that raises exactly
 --      'blocked_words' (no detail, no term) on profiles (display_name, username, bio), dishes
 --      (name), custom places (name, address; imported places are never checked), picks (note),
 --      tags (name) and shared_lists (title, note). On update only a changed column is checked,
@@ -68,8 +69,11 @@ as $$
 $$;
 
 -- ---------------------------------------------------------------- normal form
--- p_symbols true: look-alike digits and symbols are letters. False: they are separators.
-create function private._normalize_filter(p text, p_symbols boolean)
+-- Three readings (p_mode): 1 reads look-alike digits and symbols as letters ("z0rbl@x");
+-- 2 reads them as separators ("word!!!", "word420", "88word"); 3 deletes the joining marks
+-- - . _ ' * / (and the typographic apostrophe) so the pieces join up ("z.o.r.b.l.a.x"), then
+-- reads look-alikes as letters like reading 1. Invisible characters are deleted in all three.
+create function private._normalize_filter(p text, p_mode int)
 returns text
 language sql
 immutable
@@ -77,9 +81,11 @@ as $$
   select case when p is null then null else
     btrim(
       regexp_replace(
-        case when p_symbols
-          then translate(t.s, '@48310!|$5+7', 'aabeioiisstt')
-          else t.s
+        case p_mode
+          when 2 then t.s
+          else translate(
+            case when p_mode = 3 then regexp_replace(t.s, '[-._''*/’]', '', 'g') else t.s end,
+            '@48310!|$5+7', 'aabeioiisstt')
         end,
         '[^a-z]+', ' ', 'g'))
   end
@@ -88,13 +94,16 @@ as $$
       replace(replace(replace(replace(
         translate(
           regexp_replace(
-            regexp_replace(lower(normalize(p, nfkd)), '[̀-ͯ]', '', 'g'),
-            '[­​-‏‪-‮⁠-⁯︀-️﻿᠎]', '', 'g'),
+            regexp_replace(lower(normalize(p, nfkd)),
+              '[\u0300-\u036f\u0483-\u0489\u1ab0-\u1aff\u1dc0-\u1dff\u20d0-\u20ff\ufe20-\ufe2f]',
+              '', 'g'),
+            '[\u00ad\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufe00-\ufe0f\ufeff\ufff9-\ufffb\U0001bca0-\U0001bca3\U0001d173-\U0001d17a\U000e0000-\U000e007f\U000e0100-\U000e01ef]',
+            '', 'g'),
           'øđłıð', 'odlid'),
         'ß', 'ss'), 'æ', 'ae'), 'œ', 'oe'), 'þ', 'th'),
-      -- Cyrillic, then Greek, letters that look like Latin ones
-      'авекмнорстухіјѕαεικνορτυχ',
-      'abekmhopctyxijsaeikvoptux') as s
+      -- Cyrillic, Greek and Latin-extended letters that look like Latin ones
+      'авекмнорстухіјѕαεικνορτυχɡɑɪһԁ',
+      'abekmhopctyxijsaeikvoptuxgaihd') as s
   ) t;
 $$;
 
@@ -104,7 +113,7 @@ returns text
 language sql
 immutable
 as $$
-  select private._normalize_filter(p, true);
+  select private._normalize_filter(p, 1);
 $$;
 
 -- ---------------------------------------------------------------- tables
@@ -232,8 +241,10 @@ begin
 end;
 $$;
 
--- Both readings of look-alike digits and symbols: "z0rbl@x" needs @ and 0 as letters, but
--- "zorblax!!!" and "zorblax420" need them to stay separators. Either reading may block.
+-- Text over 2,000 characters is refused outright (no filtered column is allowed more than 280).
+-- The three readings of look-alike digits, symbols and joining marks: "z0rbl@x" needs @ and 0 as letters, but
+-- "zorblax!!!" and "zorblax420" need them to stay separators, and "zor.blax" needs the dot
+-- deleted. Any reading may block.
 create function private.has_blocked_term(p text)
 returns boolean
 language sql
@@ -241,10 +252,13 @@ stable
 security definer
 set search_path = ''
 as $$
-  select private._has_blocked_text(private._normalize_filter(p, true))
-      or private._has_blocked_text(private._normalize_filter(p, false));
+  select case when char_length(p) > 2000 then true else
+    private._has_blocked_text(private._normalize_filter(p, 1))
+      or private._has_blocked_text(private._normalize_filter(p, 2))
+      or private._has_blocked_text(private._normalize_filter(p, 3))
+  end;
 $$;
-revoke all on function private._normalize_filter(text, boolean) from public;
+revoke all on function private._normalize_filter(text, int) from public;
 revoke all on function private._collapse_letters(text) from public;
 revoke all on function private._run_lengths(text) from public;
 revoke all on function private._word_matches(text, text) from public;
@@ -254,7 +268,9 @@ revoke all on function private._has_blocked_text(text) from public, anon, authen
 revoke all on function private.has_blocked_term(text) from public, anon, authenticated, service_role;
 
 -- ---------------------------------------------------------------- trigger
--- TG_ARGV holds the checked column names. Only a changed column is checked on update.
+-- AFTER ROW, so the table's own checks (row-level security, CHECK constraints) run first and
+-- a client cannot make the filter scan text the table would have refused. TG_ARGV holds the
+-- checked column names. Only a changed column is checked on update.
 create function private.check_blocked_words()
 returns trigger
 language plpgsql
@@ -277,18 +293,18 @@ end;
 $$;
 revoke all on function private.check_blocked_words() from public, anon, authenticated, service_role;
 
-create trigger profiles_blocked_words before insert or update of display_name, username, bio
+create trigger profiles_blocked_words after insert or update of display_name, username, bio
   on public.profiles for each row execute function private.check_blocked_words('display_name', 'username', 'bio');
-create trigger dishes_blocked_words before insert or update of name
+create trigger dishes_blocked_words after insert or update of name
   on public.dishes for each row execute function private.check_blocked_words('name');
-create trigger places_blocked_words before insert or update of name, address
+create trigger places_blocked_words after insert or update of name, address
   on public.places for each row when (new.source = 'custom')
   execute function private.check_blocked_words('name', 'address');
-create trigger picks_blocked_words before insert or update of note
+create trigger picks_blocked_words after insert or update of note
   on public.picks for each row execute function private.check_blocked_words('note');
-create trigger tags_blocked_words before insert or update of name
+create trigger tags_blocked_words after insert or update of name
   on public.tags for each row execute function private.check_blocked_words('name');
-create trigger shared_lists_blocked_words before insert or update of title, note
+create trigger shared_lists_blocked_words after insert or update of title, note
   on public.shared_lists for each row execute function private.check_blocked_words('title', 'note');
 
 -- ---------------------------------------------------------------- allow list
@@ -297,7 +313,6 @@ insert into private.allowed_phrases (phrase)
 select distinct private.normalize_for_filter(t) from unnest(array[
   'faggots and peas', 'faggots peas', 'faggots and gravy', 'faggots in gravy',
   'faggots and mash', 'faggots with peas', 'faggots and chips',
-  'coon cheese',
   'spic and span', 'spic span',
   'chink in the armour', 'chink in the armor', 'chink in his armour', 'chink in his armor',
   'chink in her armour', 'chink in her armor', 'chink in their armour', 'chink in their armor',
@@ -309,7 +324,7 @@ select distinct private.normalize_for_filter(t) from unnest(array[
   'chink of coins',
   -- baking: to retard dough is to slow its proving in the cold
   'retarded dough', 'retarded sourdough', 'retarded bread', 'retarded overnight',
-  'retarded proof', 'retarding the dough', 'retard the dough', 'retard the proof',
+  'retarded proof', 'retard the dough', 'retard the proof',
   'cold retard', 'cold retarded',
   -- a deli name
   'hymie s deli', 'hymie s delicatessen', 'hymies deli', 'hymies delicatessen'
