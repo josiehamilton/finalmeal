@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(70);
+select plan(85);
 
 -- Word filter: slurs and hate speech are refused by triggers on every column other people can
 -- read. The tests use harmless stand-in terms inserted inside this transaction ("zorblax",
@@ -18,8 +18,8 @@ insert into private.allowed_phrases (phrase) values (private.normalize_for_filte
 
 -- ---------------------------------------------------------------- normalisation
 select is(private.normalize_for_filter('  Café,   BAR-ok '), 'cafe bar ok', 'lower-cases, drops punctuation, trims');
-select is(private.normalize_for_filter('niiice'), 'nice', 'collapses a run of the same letter');
-select is(private.normalize_for_filter('Crème Brûlée'), 'creme brule', 'strips accents');
+select is(private.normalize_for_filter('niiice'), 'niiice', 'keeps a run of the same letter');
+select is(private.normalize_for_filter('Crème Brûlée'), 'creme brulee', 'strips accents');
 select is(private.normalize_for_filter('Zörblåx'), 'zorblax', 'strips accents inside a word');
 select is(private.normalize_for_filter('Z0RBL@X'), 'zorblax', 'maps look-alike characters');
 select is(private.normalize_for_filter('$|ur'), 'siur', 'maps $ and | to letters');
@@ -53,6 +53,17 @@ select is(private.has_blocked_term('zorblax pie'), false, 'an allowed phrase is 
 select is(private.has_blocked_term('Zorblax Pie and zorblax'), true, 'a term outside the allowed phrase still blocks');
 select is(private.has_blocked_term('a zorblax pie'), false, 'an allowed phrase mid-sentence');
 select is(private.has_blocked_term('thezorblax pie'), false, 'an allowed phrase does not leave a glued word behind');
+
+-- run-length dominance
+select is(private.has_blocked_term('quibble'), true, 'an equal run matches');
+select is(private.has_blocked_term('quibbbble'), true, 'a longer run matches');
+select is(private.has_blocked_term('qqquuuibbble'), true, 'longer runs everywhere match');
+select is(private.has_blocked_term('quible'), false, 'a shorter run does not match');
+select is(private.has_blocked_term('quibbl'), false, 'a missing letter does not match');
+select is(private.has_blocked_term('very quible'), false, 'a collapsed collision passes in a sentence');
+select is(private.has_blocked_term('gloop fnarg'), true, 'a phrase with equal runs matches');
+select is(private.has_blocked_term('glop fnarg'), false, 'a phrase word with a shorter run does not match');
+select is(private.has_blocked_term('gloooop fnnnarg'), true, 'a phrase with longer runs matches');
 
 -- ---------------------------------------------------------------- the private tables
 select is(has_table_privilege('anon', 'private.blocked_terms', 'select'), false, 'anon cannot read the term list');
@@ -121,11 +132,19 @@ select is(
   (select array_agg(t) from unnest(array[
     'Scunthorpe', 'class', 'assassin', 'cocktail', 'Dickens', 'Sussex', 'therapist', 'Niger',
     'spicy', 'crackers', 'Spotted dick', 'faggots and peas', 'Coon cheese',
-    'Chili con carne', 'Negroni', 'Kaffir lime', 'Pad thai with extra heat', 'Mussels and fries'
+    'Chili con carne', 'Negroni', 'Kaffir lime', 'Pad thai with extra heat', 'Mussels and fries',
+    'Hebb Ave', 'a chink in the armour', 'a chink in the armor', 'a chink of light', 'Niger seed'
   ]) t where private.has_blocked_term(t)),
   null, 'innocent text is never blocked by the shipped list'
 );
-select ok(exists (select 1 from private.allowed_phrases where phrase = 'fagots and peas'), 'the allow list is seeded');
+-- The real spellings block (built from parts, so no term appears in this file).
+select is(private.has_blocked_term('n' || 'ig' || 'ger'), true, 'a restored spelling blocks');
+select is(private.has_blocked_term('n' || 'ig' || 'ge' || 'rs'), true, 'its plural blocks');
+select is(private.has_blocked_term('h' || 'ee' || 'b'), true, 'a restored spelling blocks (2)');
+select is(private.has_blocked_term('ch' || 'in' || 'k'), true, 'a restored spelling blocks (3)');
+select is(private.has_blocked_term('a ch' || 'in' || 'k and a ch' || 'in' || 'k in the armour'), true, 'a bare use blocks even next to an allowed phrase');
+select is(private.has_blocked_term('n' || 'ig' || 'er'), false, 'the one-g spelling is the country');
+select ok(exists (select 1 from private.allowed_phrases where phrase = 'faggots and peas'), 'the allow list is seeded');
 
 select * from finish();
 rollback;

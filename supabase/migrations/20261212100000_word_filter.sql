@@ -5,14 +5,18 @@
 --      decompose), look-alike characters mapped to letters (@ 4 -> a, 8 -> b, 3 -> e,
 --      1 ! | -> i, 0 -> o, 5 $ -> s, 7 + -> t), every other character a space, any run of the
 --      same letter collapsed to one letter. Immutable, so it can back a CHECK constraint.
---   2. private.blocked_terms: the list, in normal form (single words, or words joined by one
---      space for a phrase). Terms are collapsed like the text, so a term that collapses onto
---      an ordinary word must not be listed. private.allowed_phrases: real food and place names
+--   2. private.blocked_terms: the list, in normal form and real spelling (single words, or words
+--      joined by one space for a phrase). A text word matches a term when both have the same
+--      letters once runs are collapsed and every run in the text word is at least as long as
+--      the term's run ("run-length dominance": a stretched spelling matches, a shorter run
+--      does not, so an ordinary word never matches a slur it merely collapses onto).
+--      private.allowed_phrases: real food and place names
 --      that contain a listed word; removed from the text before matching. Neither table is
 --      readable by any client role. Terms change only through a new migration, and are never
 --      printed (not in logs, errors, tests or docs).
 --   3. private.has_blocked_term(text): whole words only (never a term inside a longer word),
---      phrases as consecutive words, and spaced-out letters ("s l u r") joined back together.
+--      phrases as consecutive words (each word by the same rule), and spaced-out letters
+--      ("s l u r") joined back together.
 --   4. private.check_blocked_words(): a before-insert/update trigger that raises exactly
 --      'blocked_words' (no detail, no term) on profiles (display_name, username, bio), dishes
 --      (name), custom places (name, address; imported places are never checked), picks (note),
@@ -30,13 +34,11 @@ as $$
   select case when p is null then null else
     btrim(
       regexp_replace(
-        regexp_replace(
-          case when p_symbols
-            then translate(t.s, '@48310!|$5+7', 'aabeioiisstt')
-            else translate(t.s, '4831057', 'abeiost')
-          end,
-          '[^a-z]+', ' ', 'g'),
-        '([a-z])\1+', '\1', 'g'))
+        case when p_symbols
+          then translate(t.s, '@48310!|$5+7', 'aabeioiisstt')
+          else translate(t.s, '4831057', 'abeiost')
+        end,
+        '[^a-z]+', ' ', 'g'))
   end
   from (
     select replace(replace(replace(replace(
@@ -72,6 +74,64 @@ revoke all on table private.blocked_terms from public, anon, authenticated, serv
 revoke all on table private.allowed_phrases from public, anon, authenticated, service_role;
 
 -- ---------------------------------------------------------------- matcher
+-- Letters with every run of the same letter cut to one.
+create function private._collapse_letters(w text)
+returns text
+language sql
+immutable
+set search_path = ''
+as $$
+  select regexp_replace(w, '([a-z])\1+', '\1', 'g');
+$$;
+
+-- The length of each run of the same letter, in order.
+create function private._run_lengths(w text)
+returns int[]
+language sql
+immutable
+set search_path = ''
+as $$
+  select coalesce(array_agg(char_length(r.m[1]) order by r.i), '{}')
+  from regexp_matches(w, '(([a-z])\2*)', 'g') with ordinality as r(m, i);
+$$;
+
+-- Run-length dominance: the text word w matches the term t when both have the same letters
+-- once runs are collapsed and every run in w is at least as long as t's matching run.
+create function private._word_matches(w text, t text)
+returns boolean
+language sql
+immutable
+set search_path = ''
+as $$
+  select private._collapse_letters(w) = private._collapse_letters(t)
+     and not exists (
+       select 1 from unnest(private._run_lengths(w), private._run_lengths(t)) as r(a, b)
+       where r.a < r.b
+     );
+$$;
+
+-- True when the words from position p_at match the phrase's words one for one.
+create function private._phrase_at(p_words text[], p_at int, p_phrase text[])
+returns boolean
+language plpgsql
+immutable
+set search_path = ''
+as $$
+declare
+  v_k int;
+begin
+  if p_at + array_length(p_phrase, 1) - 1 > coalesce(array_length(p_words, 1), 0) then
+    return false;
+  end if;
+  for v_k in 1 .. array_length(p_phrase, 1) loop
+    if not private._word_matches(p_words[p_at + v_k - 1], p_phrase[v_k]) then
+      return false;
+    end if;
+  end loop;
+  return true;
+end;
+$$;
+
 -- Matches text that is already normalised.
 create function private._has_blocked_text(p_text text)
 returns boolean
@@ -81,42 +141,45 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_text text := p_text;
-  v_phrase text;
   v_words text[];
   v_cands text[];
   v_run text[] := '{}';
+  v_phrase text;
+  v_pw text[];
+  v_term text;
   v_w text;
   v_i int;
   v_j int;
-  v_before text;
 begin
-  if v_text is null or v_text = '' then
+  if p_text is null or p_text = '' then
     return false;
   end if;
+  v_words := string_to_array(p_text, ' ');
 
-  -- Real food and place names that contain a listed word come out first (whole words only);
-  -- ' ## ' keeps the neighbours from joining up. Repeat so adjacent copies all go.
-  v_text := ' ' || v_text || ' ';
+  -- Real food and place names that contain a listed word come out first (whole consecutive
+  -- words, same matching rule); '##' keeps the neighbours from joining up.
   for v_phrase in select phrase from private.allowed_phrases loop
-    loop
-      v_before := v_text;
-      v_text := replace(v_text, ' ' || v_phrase || ' ', ' ## ');
-      exit when v_text = v_before;
+    v_pw := string_to_array(v_phrase, ' ');
+    for v_i in 1 .. array_length(v_words, 1) loop
+      if private._phrase_at(v_words, v_i, v_pw) then
+        for v_j in v_i .. v_i + array_length(v_pw, 1) - 1 loop
+          v_words[v_j] := '##';
+        end loop;
+      end if;
     end loop;
   end loop;
-  v_text := btrim(v_text);
 
-  -- Phrases: consecutive whole words (padded with spaces, so a term never matches inside a word).
-  if exists (
-    select 1 from private.blocked_terms
-    where term like '% %' and (' ' || v_text || ' ') like '%' || ' ' || term || ' ' || '%'
-  ) then
-    return true;
-  end if;
+  -- Phrases: consecutive whole words.
+  for v_term in select term from private.blocked_terms where term like '% %' loop
+    v_pw := string_to_array(v_term, ' ');
+    for v_i in 1 .. array_length(v_words, 1) loop
+      if private._phrase_at(v_words, v_i, v_pw) then
+        return true;
+      end if;
+    end loop;
+  end loop;
 
   -- Single words, plus every join of 2 or more neighbouring single letters ("s l u r").
-  v_words := string_to_array(v_text, ' ');
   v_cands := v_words;
   foreach v_w in array v_words || array['##'] loop
     if char_length(v_w) = 1 then
@@ -125,8 +188,7 @@ begin
       if coalesce(array_length(v_run, 1), 0) >= 2 then
         for v_i in 1 .. array_length(v_run, 1) - 1 loop
           for v_j in v_i + 1 .. least(array_length(v_run, 1), v_i + 24) loop
-            v_cands := v_cands
-              || regexp_replace(array_to_string(v_run[v_i:v_j], ''), '([a-z])\1+', '\1', 'g');
+            v_cands := v_cands || array_to_string(v_run[v_i:v_j], '');
           end loop;
         end loop;
       end if;
@@ -135,7 +197,11 @@ begin
   end loop;
 
   return exists (
-    select 1 from private.blocked_terms t where t.term = any (v_cands) and t.term not like '% %'
+    select 1
+    from unnest(v_cands) as c(w)
+    join private.blocked_terms t
+      on t.term not like '% %' and left(t.term, 1) = left(c.w, 1)
+    where private._word_matches(c.w, t.term)
   );
 end;
 $$;
@@ -153,6 +219,10 @@ as $$
       or private._has_blocked_text(private._normalize_filter(p, false));
 $$;
 revoke all on function private._normalize_filter(text, boolean) from public;
+revoke all on function private._collapse_letters(text) from public;
+revoke all on function private._run_lengths(text) from public;
+revoke all on function private._word_matches(text, text) from public;
+revoke all on function private._phrase_at(text[], int, text[]) from public;
 revoke all on function private.normalize_for_filter(text) from public;
 revoke all on function private._has_blocked_text(text) from public, anon, authenticated, service_role;
 revoke all on function private.has_blocked_term(text) from public, anon, authenticated, service_role;
@@ -202,23 +272,26 @@ select distinct private.normalize_for_filter(t) from unnest(array[
   'faggots and peas', 'faggots peas', 'faggots and gravy', 'faggots in gravy',
   'faggots and mash', 'faggots with peas', 'faggots and chips',
   'coon cheese',
-  'spic and span', 'spic span'
+  'spic and span', 'spic span',
+  'chink in the armour', 'chink in the armor', 'chink in his armour', 'chink in his armor',
+  'chink in her armour', 'chink in her armor', 'chink in their armour', 'chink in their armor',
+  'chinks in the armour', 'chinks in the armor', 'chink of light', 'chinks of light'
 ]) as t;
 
 -- ---------------------------------------------------------------- term list
 -- Slurs aimed at people for race, ethnicity, nationality, religion, sexuality, gender identity
 -- or disability, and explicit hate phrases. Ordinary profanity is not here, and a word with a
 -- common innocent meaning is left out. Every entry goes through normalize_for_filter, so it
--- is stored collapsed and lower-case.
+-- is stored lower-case in its real spelling (runs of the same letter kept).
 insert into private.blocked_terms (term)
 select distinct private.normalize_for_filter(t) from unnest(array[
   -- anti-Black
-  'nigga', 'niggas', 'niggah', 'niggaz', 'niggers', 'niglet', 'niglets', 'sandnigger', 'sandniggers',
+  'nigger', 'nigga', 'niggas', 'niggah', 'niggaz', 'niggers', 'niglet', 'niglets', 'sandnigger', 'sandniggers',
   'jigaboo', 'jigaboos', 'jiggaboo', 'spearchucker', 'spearchuckers', 'porch monkey',
   'jungle bunny', 'junglebunny', 'darkie', 'darkies', 'darky', 'pickaninny', 'piccaninny',
   'golliwog', 'gollywog', 'wog', 'wogs',
   -- anti-Asian
-  'chinky', 'ching chong', 'chinaman', 'chinamen', 'gook', 'gooks', 'zipperhead', 'zipperheads',
+  'chink', 'chinks', 'chinky', 'ching chong', 'chinaman', 'chinamen', 'gook', 'gooks', 'zipperhead', 'zipperheads',
   'slant eye', 'slant eyes', 'slanteye',
   -- anti-Latino and anti-immigrant
   'wetback', 'wetbacks', 'spic', 'spics', 'greaseball', 'greaseballs', 'border hopper',
@@ -226,7 +299,7 @@ select distinct private.normalize_for_filter(t) from unnest(array[
   'raghead', 'ragheads', 'towelhead', 'towelheads', 'sand monkey', 'sandmonkey', 'camel jockey',
   'curry muncher', 'muzzie', 'muzzies', 'paki', 'pakis', 'dirty muslim', 'dirty muslims',
   -- anti-Jewish
-  'kike', 'kikes', 'kyke', 'yid', 'yids', 'hymie', 'hymies', 'sheeny',
+  'kike', 'kikes', 'kyke', 'yid', 'yids', 'heeb', 'heebs', 'hymie', 'hymies', 'sheeny',
   'christ killer', 'christ killers', 'jew boy', 'jewboy', 'dirty jew', 'dirty jews',
   'filthy jew', 'filthy jews',
   -- anti-Italian, anti-Polish, anti-Indigenous, anti-Traveller and mixed heritage
