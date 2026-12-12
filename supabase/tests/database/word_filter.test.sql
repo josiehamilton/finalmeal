@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(85);
+select plan(103);
 
 -- Word filter: slurs and hate speech are refused by triggers on every column other people can
 -- read. The tests use harmless stand-in terms inserted inside this transaction ("zorblax",
@@ -25,7 +25,8 @@ select is(private.normalize_for_filter('Z0RBL@X'), 'zorblax', 'maps look-alike c
 select is(private.normalize_for_filter('$|ur'), 'siur', 'maps $ and | to letters');
 select is(private.normalize_for_filter('ＺＯＲＢＬＡＸ'), 'zorblax', 'folds full-width letters');
 select is(private.normalize_for_filter(null), null, 'null in, null out');
-select is(private.normalize_for_filter('a' || chr(8203) || 'b'), 'a b', 'other characters become one space');
+select is(private.normalize_for_filter('a' || chr(8203) || 'b'), 'ab', 'an invisible character is deleted, not turned into a space');
+select is(private.normalize_for_filter('a-b'), 'a b', 'other characters become one space');
 select is(private.normalize_for_filter('quibble'), private.normalize_for_filter('QUIBBLE'), 'normal form is stable');
 
 -- ---------------------------------------------------------------- has_blocked_term
@@ -53,6 +54,20 @@ select is(private.has_blocked_term('zorblax pie'), false, 'an allowed phrase is 
 select is(private.has_blocked_term('Zorblax Pie and zorblax'), true, 'a term outside the allowed phrase still blocks');
 select is(private.has_blocked_term('a zorblax pie'), false, 'an allowed phrase mid-sentence');
 select is(private.has_blocked_term('thezorblax pie'), false, 'an allowed phrase does not leave a glued word behind');
+
+-- invisible characters and look-alike letters from other scripts
+select is(private.has_blocked_term('zor' || chr(8203) || 'blax'), true, 'a zero-width space inside a word');
+select is(private.has_blocked_term('zor' || chr(173) || 'blax'), true, 'a soft hyphen inside a word');
+select is(private.has_blocked_term('zor' || chr(65279) || 'blax'), true, 'a byte-order mark inside a word');
+select is(private.has_blocked_term('z' || chr(1086) || 'rblax'), true, 'a Cyrillic o inside a word');
+select is(private.has_blocked_term('zorbl' || chr(1072) || 'x'), true, 'a Cyrillic a inside a word');
+select is(private.has_blocked_term('z' || chr(959) || 'rblax'), true, 'a Greek omicron inside a word');
+select is(private.has_blocked_term('Z' || chr(1054) || 'RBLAX'), true, 'a capital Cyrillic O inside a word');
+-- a digit glued on
+select is(private.has_blocked_term('zorblax1'), true, 'a digit after a word');
+select is(private.has_blocked_term('zorblax420'), true, 'a number after a word');
+select is(private.has_blocked_term('88zorblax'), true, 'a number before a word');
+select is(private.has_blocked_term('z0rbl4x'), true, 'digit disguises inside a word still block');
 
 -- run-length dominance
 select is(private.has_blocked_term('quibble'), true, 'an equal run matches');
@@ -137,6 +152,25 @@ select is(
   ]) t where private.has_blocked_term(t)),
   null, 'innocent text is never blocked by the shipped list'
 );
+-- Real names and idioms the shipped list must pass (spellings built from parts where they
+-- contain a listed word), and the bare term still blocks next to them.
+select is(
+  (select array_agg(t) from unnest(array[
+    'Les' || 'bos ouzo', 'Les' || 'bos olive oil', 'Les' || 'bos style salad', 'Les' || 'bos feta',
+    'a ch' || 'ink in my armour', 'a ch' || 'ink in your armor', 'a ch' || 'ink in its armour',
+    'a ch' || 'ink in our armor', 'the ch' || 'ink of glasses', 'the ch' || 'ink of ice',
+    'cold re' || 'tarded dough', 'cold re' || 'tarded sourdough', 'cold re' || 'tard',
+    're' || 'tarded overnight', 're' || 'tarded proof', 're' || 'tarding the dough',
+    'H' || 'ymie' || chr(39) || 's Deli'
+  ]) t where private.has_blocked_term(t)),
+  null, 'the new allow-list phrases pass'
+);
+select is(private.has_blocked_term('les' || 'bo'), true, 'the singular still blocks');
+select is(private.has_blocked_term('re' || 'tard'), true, 'the bare verb-form term still blocks');
+select is(private.has_blocked_term('re' || 'tarded'), true, 'the bare adjective-form term still blocks');
+select is(private.has_blocked_term('H' || 'ymie'), true, 'the bare nickname term still blocks');
+select is(private.has_blocked_term('that ch' || 'ink of light and a ch' || 'ink'), true, 'a bare term blocks next to an allowed phrase');
+
 -- The real spellings block (built from parts, so no term appears in this file).
 select is(private.has_blocked_term('n' || 'ig' || 'ger'), true, 'a restored spelling blocks');
 select is(private.has_blocked_term('n' || 'ig' || 'ge' || 'rs'), true, 'its plural blocks');

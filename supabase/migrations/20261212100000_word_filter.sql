@@ -1,22 +1,28 @@
 -- Word filter: no slurs or hate speech in anything other people can read (Apple guideline 1.2).
 --
---   1. private.normalize_for_filter(text): the one normal form text is matched in. Lower-case,
+--   1. private.normalize_for_filter(text): the one normal form text is matched in. Lower-case;
 --      accents and full-width forms stripped (Unicode NFKD plus a few letters that do not
---      decompose), look-alike characters mapped to letters (@ 4 -> a, 8 -> b, 3 -> e,
---      1 ! | -> i, 0 -> o, 5 $ -> s, 7 + -> t), every other character a space, any run of the
---      same letter collapsed to one letter. Immutable, so it can back a CHECK constraint.
+--      decompose); invisible format characters (soft hyphen, zero-width characters, direction
+--      marks, variation selectors, byte-order mark) deleted; common Cyrillic and Greek
+--      look-alike letters mapped to Latin; look-alike digits and symbols mapped to letters
+--      (@ 4 -> a, 8 -> b, 3 -> e, 1 ! | -> i, 0 -> o, 5 $ -> s, 7 + -> t); every other
+--      character a space. Runs of the same letter are kept. Immutable, so it can back a CHECK
+--      constraint.
 --   2. private.blocked_terms: the list, in normal form and real spelling (single words, or words
 --      joined by one space for a phrase). A text word matches a term when both have the same
 --      letters once runs are collapsed and every run in the text word is at least as long as
 --      the term's run ("run-length dominance": a stretched spelling matches, a shorter run
---      does not, so an ordinary word never matches a slur it merely collapses onto).
---      private.allowed_phrases: real food and place names
---      that contain a listed word; removed from the text before matching. Neither table is
---      readable by any client role. Terms change only through a new migration, and are never
---      printed (not in logs, errors, tests or docs).
+--      does not, so an ordinary word never matches a slur it merely collapses onto). Each row
+--      keeps its collapsed form (generated, indexed) so a text word is looked up, not scanned.
+--      private.allowed_phrases: real food and place names that contain a listed word, matched
+--      the same way and removed from the text before matching. Neither table is readable by
+--      any client role. Terms change only through a new migration, and are never printed (not
+--      in logs, errors, tests or docs).
 --   3. private.has_blocked_term(text): whole words only (never a term inside a longer word),
 --      phrases as consecutive words (each word by the same rule), and spaced-out letters
---      ("s l u r") joined back together.
+--      ("s l u r") joined back together (up to the longest term's length). The text is read
+--      twice: once with look-alike digits and symbols as letters ("z0rbl@x"), once with them as
+--      separators ("word!!!", "word420", "88word"). Either reading may block.
 --   4. private.check_blocked_words(): a before-insert/update trigger that raises exactly
 --      'blocked_words' (no detail, no term) on profiles (display_name, username, bio), dishes
 --      (name), custom places (name, address; imported places are never checked), picks (note),
@@ -24,62 +30,15 @@
 --      so an old row that would fail now can still change its other columns. Reports and
 --      home_place_text are not checked.
 
--- ---------------------------------------------------------------- normal form
-create function private._normalize_filter(p text, p_symbols boolean)
-returns text
-language sql
-immutable
-set search_path = ''
-as $$
-  select case when p is null then null else
-    btrim(
-      regexp_replace(
-        case when p_symbols
-          then translate(t.s, '@48310!|$5+7', 'aabeioiisstt')
-          else translate(t.s, '4831057', 'abeiost')
-        end,
-        '[^a-z]+', ' ', 'g'))
-  end
-  from (
-    select replace(replace(replace(replace(
-      translate(
-        regexp_replace(lower(normalize(p, nfkd)), '[\u0300-\u036f]', '', 'g'),
-        'øđłıð', 'odlid'),
-      'ß', 'ss'), 'æ', 'ae'), 'œ', 'oe'), 'þ', 'th') as s
-  ) t;
-$$;
+-- ---------------------------------------------------------------- pure helpers
+-- No `set search_path` on these: they only call pg_catalog functions, and a function with a
+-- `set` clause cannot be inlined.
 
--- The stored form: every look-alike (digits and symbols) read as a letter.
-create function private.normalize_for_filter(p text)
-returns text
-language sql
-immutable
-set search_path = ''
-as $$
-  select private._normalize_filter(p, true);
-$$;
-
--- ---------------------------------------------------------------- tables
-create table private.blocked_terms (
-  term text primary key,
-  check (term = private.normalize_for_filter(term) and term <> '')
-);
-create table private.allowed_phrases (
-  phrase text primary key,
-  check (phrase = private.normalize_for_filter(phrase) and phrase <> '')
-);
-alter table private.blocked_terms enable row level security;
-alter table private.allowed_phrases enable row level security;
-revoke all on table private.blocked_terms from public, anon, authenticated, service_role;
-revoke all on table private.allowed_phrases from public, anon, authenticated, service_role;
-
--- ---------------------------------------------------------------- matcher
 -- Letters with every run of the same letter cut to one.
 create function private._collapse_letters(w text)
 returns text
 language sql
 immutable
-set search_path = ''
 as $$
   select regexp_replace(w, '([a-z])\1+', '\1', 'g');
 $$;
@@ -89,7 +48,6 @@ create function private._run_lengths(w text)
 returns int[]
 language sql
 immutable
-set search_path = ''
 as $$
   select coalesce(array_agg(char_length(r.m[1]) order by r.i), '{}')
   from regexp_matches(w, '(([a-z])\2*)', 'g') with ordinality as r(m, i);
@@ -101,7 +59,6 @@ create function private._word_matches(w text, t text)
 returns boolean
 language sql
 immutable
-set search_path = ''
 as $$
   select private._collapse_letters(w) = private._collapse_letters(t)
      and not exists (
@@ -110,12 +67,70 @@ as $$
      );
 $$;
 
+-- ---------------------------------------------------------------- normal form
+-- p_symbols true: look-alike digits and symbols are letters. False: they are separators.
+create function private._normalize_filter(p text, p_symbols boolean)
+returns text
+language sql
+immutable
+as $$
+  select case when p is null then null else
+    btrim(
+      regexp_replace(
+        case when p_symbols
+          then translate(t.s, '@48310!|$5+7', 'aabeioiisstt')
+          else t.s
+        end,
+        '[^a-z]+', ' ', 'g'))
+  end
+  from (
+    select translate(
+      replace(replace(replace(replace(
+        translate(
+          regexp_replace(
+            regexp_replace(lower(normalize(p, nfkd)), '[̀-ͯ]', '', 'g'),
+            '[­​-‏‪-‮⁠-⁯︀-️﻿᠎]', '', 'g'),
+          'øđłıð', 'odlid'),
+        'ß', 'ss'), 'æ', 'ae'), 'œ', 'oe'), 'þ', 'th'),
+      -- Cyrillic, then Greek, letters that look like Latin ones
+      'авекмнорстухіјѕαεικνορτυχ',
+      'abekmhopctyxijsaeikvoptux') as s
+  ) t;
+$$;
+
+-- The stored form: every look-alike (digits and symbols) read as a letter.
+create function private.normalize_for_filter(p text)
+returns text
+language sql
+immutable
+as $$
+  select private._normalize_filter(p, true);
+$$;
+
+-- ---------------------------------------------------------------- tables
+create table private.blocked_terms (
+  term text primary key,
+  collapsed text generated always as (private._collapse_letters(term)) stored,
+  check (term = private.normalize_for_filter(term) and term <> '')
+);
+create table private.allowed_phrases (
+  phrase text primary key,
+  collapsed text generated always as (private._collapse_letters(phrase)) stored,
+  check (phrase = private.normalize_for_filter(phrase) and phrase <> '')
+);
+create index blocked_terms_collapsed on private.blocked_terms (collapsed);
+create index allowed_phrases_collapsed on private.allowed_phrases (collapsed);
+alter table private.blocked_terms enable row level security;
+alter table private.allowed_phrases enable row level security;
+revoke all on table private.blocked_terms from public, anon, authenticated, service_role;
+revoke all on table private.allowed_phrases from public, anon, authenticated, service_role;
+
+-- ---------------------------------------------------------------- matcher
 -- True when the words from position p_at match the phrase's words one for one.
 create function private._phrase_at(p_words text[], p_at int, p_phrase text[])
 returns boolean
 language plpgsql
 immutable
-set search_path = ''
 as $$
 declare
   v_k int;
@@ -132,7 +147,9 @@ begin
 end;
 $$;
 
--- Matches text that is already normalised.
+-- Matches text that is already normalised. Each word's collapsed form is computed once, then
+-- every window of neighbouring words is looked up by its collapsed form in the indexed tables;
+-- only the few hits go through the exact run-length check.
 create function private._has_blocked_text(p_text text)
 returns boolean
 language plpgsql
@@ -142,72 +159,81 @@ set search_path = ''
 as $$
 declare
   v_words text[];
-  v_cands text[];
-  v_run text[] := '{}';
-  v_phrase text;
+  v_col text[];
+  v_pre int[];
+  n int;
+  v_max_allow int;
+  v_max_term int;
+  v_max_len int;
+  v_hit record;
   v_pw text[];
-  v_term text;
-  v_w text;
-  v_i int;
   v_j int;
 begin
   if p_text is null or p_text = '' then
     return false;
   end if;
   v_words := string_to_array(p_text, ' ');
+  n := array_length(v_words, 1);
+  select array_agg(private._collapse_letters(w) order by i) into v_col
+    from unnest(v_words) with ordinality as u(w, i);
+
+  select coalesce(max(cardinality(string_to_array(phrase, ' '))), 1) into v_max_allow
+    from private.allowed_phrases;
+  select coalesce(max(cardinality(string_to_array(term, ' '))), 1),
+         coalesce(max(char_length(term)) filter (where term not like '% %'), 1)
+    into v_max_term, v_max_len
+    from private.blocked_terms;
 
   -- Real food and place names that contain a listed word come out first (whole consecutive
   -- words, same matching rule); '##' keeps the neighbours from joining up.
-  for v_phrase in select phrase from private.allowed_phrases loop
-    v_pw := string_to_array(v_phrase, ' ');
-    for v_i in 1 .. array_length(v_words, 1) loop
-      if private._phrase_at(v_words, v_i, v_pw) then
-        for v_j in v_i .. v_i + array_length(v_pw, 1) - 1 loop
-          v_words[v_j] := '##';
-        end loop;
-      end if;
-    end loop;
-  end loop;
-
-  -- Phrases: consecutive whole words.
-  for v_term in select term from private.blocked_terms where term like '% %' loop
-    v_pw := string_to_array(v_term, ' ');
-    for v_i in 1 .. array_length(v_words, 1) loop
-      if private._phrase_at(v_words, v_i, v_pw) then
-        return true;
-      end if;
-    end loop;
-  end loop;
-
-  -- Single words, plus every join of 2 or more neighbouring single letters ("s l u r").
-  v_cands := v_words;
-  foreach v_w in array v_words || array['##'] loop
-    if char_length(v_w) = 1 then
-      v_run := v_run || v_w;
-    else
-      if coalesce(array_length(v_run, 1), 0) >= 2 then
-        for v_i in 1 .. array_length(v_run, 1) - 1 loop
-          for v_j in v_i + 1 .. least(array_length(v_run, 1), v_i + 24) loop
-            v_cands := v_cands || array_to_string(v_run[v_i:v_j], '');
-          end loop;
-        end loop;
-      end if;
-      v_run := '{}';
+  for v_hit in
+    select a.phrase, w.i
+    from (select i, array_to_string(v_col[i:i + m - 1], ' ') as win
+          from generate_series(1, n) i, generate_series(1, v_max_allow) m
+          where i + m - 1 <= n) w
+    join private.allowed_phrases a on a.collapsed = w.win
+  loop
+    v_pw := string_to_array(v_hit.phrase, ' ');
+    if private._phrase_at(v_words, v_hit.i, v_pw) then
+      for v_j in v_hit.i .. v_hit.i + array_length(v_pw, 1) - 1 loop
+        v_words[v_j] := '##';
+        v_col[v_j] := '##';
+      end loop;
     end if;
   end loop;
 
+  -- Single words and phrases: consecutive whole words.
+  for v_hit in
+    select t.term, w.i
+    from (select i, array_to_string(v_col[i:i + m - 1], ' ') as win
+          from generate_series(1, n) i, generate_series(1, v_max_term) m
+          where i + m - 1 <= n) w
+    join private.blocked_terms t on t.collapsed = w.win
+  loop
+    if private._phrase_at(v_words, v_hit.i, string_to_array(v_hit.term, ' ')) then
+      return true;
+    end if;
+  end loop;
+
+  -- Spaced-out letters ("s l u r"): every join of 2 or more neighbouring single-letter words,
+  -- up to the longest single-word term.
+  v_pre := array_fill(0, array[n + 1]);
+  for v_j in 1 .. n loop
+    v_pre[v_j + 1] := v_pre[v_j] + case when char_length(v_words[v_j]) = 1 then 1 else 0 end;
+  end loop;
   return exists (
     select 1
-    from unnest(v_cands) as c(w)
-    join private.blocked_terms t
-      on t.term not like '% %' and left(t.term, 1) = left(c.w, 1)
-    where private._word_matches(c.w, t.term)
+    from (select array_to_string(v_words[i:j], '') as joined
+          from generate_series(1, n - 1) i, generate_series(i + 1, least(n, i + v_max_len - 1)) j
+          where v_pre[j + 1] - v_pre[i] = j - i + 1) s
+    join private.blocked_terms t on t.collapsed = private._collapse_letters(s.joined)
+    where t.term not like '% %' and private._word_matches(s.joined, t.term)
   );
 end;
 $$;
 
--- Both readings of look-alike symbols: "z0rbl@x" needs @ as a letter, but "zorblax!!!" needs
--- the ! to stay punctuation. Either reading may block.
+-- Both readings of look-alike digits and symbols: "z0rbl@x" needs @ and 0 as letters, but
+-- "zorblax!!!" and "zorblax420" need them to stay separators. Either reading may block.
 create function private.has_blocked_term(p text)
 returns boolean
 language sql
@@ -275,7 +301,18 @@ select distinct private.normalize_for_filter(t) from unnest(array[
   'spic and span', 'spic span',
   'chink in the armour', 'chink in the armor', 'chink in his armour', 'chink in his armor',
   'chink in her armour', 'chink in her armor', 'chink in their armour', 'chink in their armor',
-  'chinks in the armour', 'chinks in the armor', 'chink of light', 'chinks of light'
+  'chinks in the armour', 'chinks in the armor', 'chink of light', 'chinks of light',
+  'chink in my armour', 'chink in my armor', 'chink in your armour', 'chink in your armor',
+  'chink in its armour', 'chink in its armor', 'chink in our armour', 'chink in our armor',
+  -- the sound of glasses, ice and cutlery
+  'chink of glasses', 'chink of glass', 'chink of ice', 'chink of cutlery', 'chink of plates',
+  'chink of coins',
+  -- baking: to retard dough is to slow its proving in the cold
+  'retarded dough', 'retarded sourdough', 'retarded bread', 'retarded overnight',
+  'retarded proof', 'retarding the dough', 'retard the dough', 'retard the proof',
+  'cold retard', 'cold retarded',
+  -- a deli name
+  'hymie s deli', 'hymie s delicatessen', 'hymies deli', 'hymies delicatessen'
 ]) as t;
 
 -- ---------------------------------------------------------------- term list
@@ -307,7 +344,7 @@ select distinct private.normalize_for_filter(t) from unnest(array[
   'pikey', 'pikeys', 'half breed', 'halfbreed',
   -- anti-gay and anti-lesbian
   'faggot', 'faggots', 'faggy', 'poofter', 'poofters', 'fudgepacker', 'fudge packer',
-  'carpet muncher', 'batty boy', 'sodomite', 'sodomites', 'lesbo', 'lesbos', 'lezzie', 'lezzies',
+  'carpet muncher', 'batty boy', 'sodomite', 'sodomites', 'lesbo', 'lezzie', 'lezzies',
   'lezzy', 'bulldyke', 'bull dyke',
   -- anti-trans
   'tranny', 'trannies', 'shemale', 'shemales', 'she male',
