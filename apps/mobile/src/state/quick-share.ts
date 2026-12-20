@@ -48,8 +48,11 @@ export function useQuickShare(): QuickShareControl {
       setError(null);
       try {
         const client = getSupabase();
-        const lists = await getMyLists(client).catch(() => [] as OwnedList[]);
-        const existing = lists.find((l) => l.isActive && listFiltersEqual(l.filter, filter));
+        const lists = await getMyLists(client);
+        // The server re-uses the oldest matching list, so its title is the one to keep.
+        const existing = lists
+          .filter((l) => l.isActive && listFiltersEqual(l.filter, filter))
+          .sort((a, b) => a.createdAt.localeCompare(b.createdAt))[0];
         const title =
           existing?.title ??
           defaultListTitle(

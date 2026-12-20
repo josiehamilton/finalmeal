@@ -65,6 +65,32 @@ describe('useQuickShare', () => {
     );
   });
 
+  it('keeps the title of the oldest active list when several match', async () => {
+    mockGetLists.mockResolvedValue([
+      { ...LIST, title: 'Newer', filter: FIVE, isActive: true, createdAt: '2026-12-02T00:00:00Z' },
+      { ...LIST, title: 'Older', filter: FIVE, isActive: true, createdAt: '2026-12-01T00:00:00Z' },
+    ]);
+    const { result } = await renderHook(() => useQuickShare());
+    await act(async () => {
+      await result.current.share(FIVE);
+    });
+    expect(mockShareList).toHaveBeenCalledWith(
+      { fake: 'client' },
+      { filter: FIVE, title: 'Older' },
+    );
+  });
+
+  it('does not share when the lists lookup fails', async () => {
+    mockGetLists.mockRejectedValue(new ApiError('limit', 'list_limit'));
+    const { result } = await renderHook(() => useQuickShare());
+    await act(async () => {
+      await result.current.share(FIVE);
+    });
+    expect(mockShareList).not.toHaveBeenCalled();
+    expect(sheet).not.toHaveBeenCalled();
+    expect(result.current.error).toBe('You’ve made a lot of lists today. Try again tomorrow.');
+  });
+
   it('ignores a second press while one is in flight', async () => {
     let finish: (l: OwnedList) => void = () => undefined;
     mockShareList.mockReturnValue(new Promise<OwnedList>((r) => (finish = r)));
