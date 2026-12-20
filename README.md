@@ -89,7 +89,7 @@ Sign-in codes expire after 10 minutes, and you can ask for a new one every 30 se
 
 **Sharing and the web (Phase 6)**
 
-1. Sign in as `josiehamilton@example.com`. The share icon in the You header (and `Share a list`) opens the Share hub: `Your five`, everything, each city, food type and tag. Tap one (for example `Vancouver`) to see its name, the groups and `Copy link` / `Send`. Links are made from the list name (`josies-vancouver`) and stay live: new picks that match join automatically.
+1. Sign in as `josiehamilton@example.com`. The share icon in the You header (and `Share a list`) opens the Share hub: `Your five`, everything, each city, food type and tag. The cities under `Your picks by city` open the phone's share sheet straight away. `Your five`, `Everything`, a food type or a tag opens Share a list, with its name, the groups and `Copy link` / `Send`. Links are made from the list name (`josies-vancouver`) and stay live: new picks that match join automatically.
 2. Open the list on the web: `http://localhost:3000/l/josies-vancouver`. It shows the list, a `Map` view, and a link preview image. Saving, following and `Join free` open a small web sign-up (email, code, name, handle) that finishes the save or follow.
 3. Open a link in the app: `xcrun simctl openurl booted "finalmeal://l/josies-vancouver"` on iOS, or `adb shell am start -W -a android.intent.action.VIEW -d "finalmeal://l/josies-vancouver" app.finalmeal` on Android. The owner sees `Edit list` (rename, add a note, turn the link off and on); anyone else can save dishes one by one, `Save all`, or follow the owner.
 4. You › Your lists has a `Shared links` section at the top, then the city, food-type and tag cards. Discover › Search finds public lists under `Shared lists`.
@@ -186,7 +186,7 @@ Not yet run on a device: the Phase 6 build was checked by the unit, database, AP
 **iPhone 17**
 
 1. You: the header share icon and `Share a list` open the Share hub with `Your five`, `17 picks · 7 cities`, the city, food-type and tag chips.
-2. Tap `Vancouver`: Share a list shows `Josie’s Vancouver`, the three groups and the `+ Miku…` line; `Copy link` reads `Copied`; `Send` opens the share sheet.
+2. Tap `Sushi` (or `Your five`): Share a list shows the name, the three groups and the `+ Miku…` line; `Copy link` reads `Copied`; `Send` opens the share sheet. (A city such as `Vancouver` now opens the share sheet straight away and never shows this screen. That tap still makes the `josies-vancouver` list that steps 3 and 4 use, because its default name is `Josie’s Vancouver`.)
 3. In the simulator's Safari, open `http://localhost:3000/l/josies-vancouver`: the list, the tag row, `Map` with pins on the dark map, `Save` opens the sign-up sheet.
 4. Open the list in the app: `xcrun simctl openurl booted "finalmeal://l/josies-vancouver"`. The owner view shows `Edit list` and `Share`. Edit: rename, add a note, turn the link off; reload Safari: `This list isn’t available.`; turn it back on.
 5. Your lists: `Shared links`, the city, food-type and tag cards, a card's Your list with List / Map.
@@ -272,6 +272,9 @@ Not yet run on a device: the easier-sharing changes were checked by the unit tes
 3. **Share New York from Home in two taps.** Tap the share icon in the Home header, then the New York chip under `Your picks by city`. The phone's share sheet opens with the link.
 4. **Share from a city chip on the You tab.** Pick a city chip and tap `Share your {City} picks`. The share sheet opens in one tap.
 5. **Share your five.** On the You tab, tap the share icon on the Final Meal section (`Share your Final Meal`). The share sheet opens in one tap.
+6. **A long city name.** Add or pick a city with a long name, such as `North Vancouver`, and select it on the You tab (List and Map). `Share your North Vancouver picks` stays on one line and the summary beside it shrinks first; the row reads well.
+7. **A stray link can't open the prompt.** In the simulator, run `xcrun simctl openurl booted "finalmeal://share/city-prompt?city=Paris%7CIDF%7CFR&name=Hello"`. Nothing appears, or the screen closes at once, because Paris is not one of your cities.
+8. **After logging out.** Log out and sign back in as the same person, then save a pick in a city that already has three or more. The prompt appears again (logging out clears the memory of which cities were offered).
 
 ## Mobile end-to-end (Maestro)
 

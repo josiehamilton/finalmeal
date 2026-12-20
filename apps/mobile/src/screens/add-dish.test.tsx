@@ -105,7 +105,11 @@ async function settle() {
 }
 
 describe('Add a dish form', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    await AsyncStorage.clear();
+    // A save in this city could invite a share after a delay and leak into the next test; say it
+    // was already offered. The invitation tests clear this.
+    await AsyncStorage.setItem('share-prompted:u1', JSON.stringify(['Vancouver|BC|CA']));
     jest.clearAllMocks();
     resetPickChanges();
     mockParams = {};

@@ -376,6 +376,14 @@ describe('Delete account', () => {
     expect(mockForget).toHaveBeenCalledWith('user-1');
   });
 
+  it('forgets which cities were offered for sharing, even when signing out fails', async () => {
+    mockSignOut.mockRejectedValue(new TypeError('Network request failed'));
+    await AsyncStorage.setItem('share-prompted:user-1', '["Vancouver|BC|CA"]');
+    await reachConfirmation();
+    await act(async () => alertButton('Delete your account for good?', 'Delete').onPress?.());
+    expect(await AsyncStorage.getItem('share-prompted:user-1')).toBeNull();
+  });
+
   it('clears the saved copies even when signing out fails after the deletion', async () => {
     await AsyncStorage.setItem('cache:v1:u1:profile', '{}');
     mockSignOut.mockRejectedValue(new TypeError('Network request failed'));

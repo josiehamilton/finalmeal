@@ -1,5 +1,5 @@
 import { usePathname, useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { friendlyMessage, getMyPicks } from '@finalmeal/api';
@@ -37,6 +37,8 @@ export default function ShareHub() {
   const [tries, setTries] = useState(0);
   const quick = useQuickShare();
   const [sharingKey, setSharingKey] = useState<string | null>(null);
+  // Set the moment a share starts, so a second tap in the same frame cannot move the spinner.
+  const starting = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -79,9 +81,12 @@ export default function ShareHub() {
 
   const shareCity = useCallback(
     (option: ChipOption, key: string, filter: ListFilter | null) => {
-      if (!filter || quick.busy) return;
+      if (!filter || starting.current || quick.busy) return;
+      starting.current = true;
       setSharingKey(key);
-      void quick.share(filter, { city: option.label });
+      void quick.share(filter, { city: option.label }).finally(() => {
+        starting.current = false;
+      });
     },
     [quick],
   );

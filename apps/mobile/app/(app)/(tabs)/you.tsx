@@ -315,7 +315,9 @@ export default function You() {
                     style={styles.shareThese}
                   >
                     <Icon name="share" size={15} color={colors.emberGlow} />
-                    <Text style={styles.shareTheseText}>{shareLabel}</Text>
+                    <Text style={styles.shareTheseText} numberOfLines={1}>
+                      {shareLabel}
+                    </Text>
                   </Pressable>
                 ) : null}
               </View>
@@ -420,8 +422,19 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
   summary: { flexShrink: 1, fontFamily: fontFamily.ui, fontSize: 13, color: colors.smoke },
-  shareThese: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  shareTheseText: { fontFamily: fontFamily.uiBold, fontSize: 13, color: colors.emberGlow },
+  shareThese: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flexShrink: 0,
+    maxWidth: '65%',
+  },
+  shareTheseText: {
+    flexShrink: 1,
+    fontFamily: fontFamily.uiBold,
+    fontSize: 13,
+    color: colors.emberGlow,
+  },
   panel: { gap: 16, paddingHorizontal: 20, paddingTop: 20 },
   empty: {
     paddingTop: 24,

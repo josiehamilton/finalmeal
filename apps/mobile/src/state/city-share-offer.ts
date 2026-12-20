@@ -24,13 +24,27 @@ export interface CityOffer {
 /** The cities already offered to this person on this phone; throws if storage fails. */
 async function readOffered(userId: string): Promise<string[]> {
   const raw = await AsyncStorage.getItem(keyFor(userId));
-  const parsed: unknown = raw ? JSON.parse(raw) : [];
+  let parsed: unknown = [];
+  try {
+    parsed = raw ? JSON.parse(raw) : [];
+  } catch {
+    // A damaged value counts as nothing offered yet; the next remember overwrites it.
+  }
   return Array.isArray(parsed) ? parsed.filter((c): c is string => typeof c === 'string') : [];
 }
 
+/** Forgets which cities were offered to this person (sign-out and account deletion). Never throws. */
+export async function clearCityOffers(userId: string): Promise<void> {
+  try {
+    await AsyncStorage.removeItem(keyFor(userId));
+  } catch {
+    // Nothing more to do; the entry is only a list of city names.
+  }
+}
+
 /**
- * Decides whether to invite the person to share the city of a pick they just saved: yes the first
- * time that city reaches three of their picks. It only looks; call `rememberCityOffer` once the
+ * Decides whether to invite the person to share the city of a pick they just saved: yes once per
+ * city, when that city has three or more of their picks and has not been offered. It only looks; call `rememberCityOffer` once the
  * invitation has been opened. Any failure (picks, storage) means no offer; it never throws.
  */
 export async function offerCityShare(

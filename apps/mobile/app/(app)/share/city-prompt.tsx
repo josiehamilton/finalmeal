@@ -1,28 +1,50 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { filterForChip } from '@finalmeal/core';
+import { getMyPicks } from '@finalmeal/api';
+import { chipOptions, filterForChip } from '@finalmeal/core';
+import type { ChipOption } from '@finalmeal/core';
 import { colors } from '@finalmeal/ui-tokens';
 import { PrimaryButton } from '../../../src/components/PrimaryButton';
 import { SkullMark } from '../../../src/components/SkullMark';
 import { fontFamily } from '../../../src/lib/fonts';
+import { getSupabase } from '../../../src/lib/supabase';
 import { useQuickShare } from '../../../src/state/quick-share';
 
 /**
- * Offered once, the first time a city has three of your picks: send that city's list to someone.
- * Shares the same city list (and link) as the Share hub's city chip.
+ * Offered once per city, after a save when that city has three or more of your picks: send that
+ * city's list to someone. Shares the same city list (and link) as the Share hub's city chip.
+ * A link can open this screen with any text, so it first checks the city is one of the signed-in
+ * person's own city chips, and shows nothing until it knows.
  */
 export default function CityPrompt() {
   const router = useRouter();
-  const { city, name } = useLocalSearchParams<{ city?: string; name?: string }>();
+  const { city } = useLocalSearchParams<{ city?: string; name?: string }>();
   const quick = useQuickShare();
-  const label = name || city?.split('|')[0] || '';
-  const missing = !city || !label;
+  const missing = !city;
+  // undefined: still checking; null: not one of this person's cities.
+  const [chip, setChip] = useState<ChipOption | null | undefined>(undefined);
   useEffect(() => {
-    if (missing) router.dismiss();
-  }, [missing, router]);
-  if (missing) return null;
+    if (!city) return;
+    let cancelled = false;
+    getMyPicks(getSupabase())
+      .then((picks) => {
+        if (cancelled) return;
+        setChip(chipOptions(picks).find((o) => o.kind === 'city' && o.value === city) ?? null);
+      })
+      .catch(() => {
+        if (!cancelled) setChip(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [city]);
+  useEffect(() => {
+    if (missing || chip === null) router.dismiss();
+  }, [missing, chip, router]);
+  if (missing || !chip) return <View style={styles.screen} />;
+  const label = chip.label;
 
   async function share() {
     if (quick.busy) return;
@@ -53,7 +75,14 @@ export default function CityPrompt() {
           onPress={() => void share()}
           busy={quick.busy}
         />
-        <PrimaryButton label="Not now" variant="ghost" onPress={() => router.dismiss()} />
+        <PrimaryButton
+          label="Not now"
+          variant="ghost"
+          disabled={quick.busy}
+          onPress={() => {
+            if (!quick.busy) router.dismiss();
+          }}
+        />
       </View>
     </SafeAreaView>
   );

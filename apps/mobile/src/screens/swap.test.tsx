@@ -1,4 +1,5 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { Text } from 'react-native';
 import { ApiError, addPick, getMyPicks, getPick, promotePick, updatePick } from '@finalmeal/api';
 import Swap from '../../app/(app)/add/swap';
@@ -48,8 +49,18 @@ async function settle() {
 }
 const row = (dish: string) => screen.getByRole('radio', { name: new RegExp(dish) });
 
+/** Longer than the 350 ms the city invitation waits for the modal to close. */
+const pastInvitationDelay = () =>
+  act(async () => {
+    await new Promise<void>((resolve) => setTimeout(resolve, 450));
+  });
+
 describe('Swap', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    await AsyncStorage.clear();
+    // The five finals share one city, so a save would invite a share after a delay and leak into
+    // the next test; say it was already offered. The invitation tests clear this.
+    await AsyncStorage.setItem('share-prompted:u1', JSON.stringify(['Vancouver|BC|CA']));
     jest.clearAllMocks();
     resetPickChanges();
     mockParams = {};
@@ -57,6 +68,66 @@ describe('Swap', () => {
     mockAddPick.mockResolvedValue({ pick: makePick({ slot: 4 }), photoFailed: false });
     mockPromote.mockResolvedValue(makePick({ slot: 4 }));
     mockUpdate.mockResolvedValue(makePick({ slot: 4 }));
+  });
+
+  describe('the city share invitation', () => {
+    beforeEach(async () => {
+      await AsyncStorage.clear();
+    });
+    const replaceDish2 = async () => {
+      await fireEvent.press(row('Dish 2'));
+      await fireEvent.press(screen.getByRole('button', { name: 'Replace Dish 2' }));
+      await settle();
+    };
+
+    it('opens after a swap save when the city has three or more picks', async () => {
+      await render(withDraft(<Swap />, READY));
+      await settle();
+      await replaceDish2();
+      expect(mockRouter.dismissTo).toHaveBeenCalledWith('/(app)/you');
+      await waitFor(() =>
+        expect(mockRouter.push).toHaveBeenCalledWith({
+          pathname: '/share/city-prompt',
+          params: { city: 'Vancouver|BC|CA', name: 'Vancouver' },
+        }),
+      );
+    });
+
+    it('does not open when an honorable pick is promoted into the five', async () => {
+      mockParams = { promote: 'h1' };
+      mockGetPicks.mockResolvedValue([
+        ...makeFinals(5),
+        makePick({ id: 'h1', tier: 'honorable', slot: null, dish: { id: 'hd', name: 'Gyoza' } }),
+      ]);
+      await render(withDraft(<Swap />));
+      await settle();
+      await replaceDish2();
+      expect(mockPromote).toHaveBeenCalledWith(CLIENT, 'h1', 2);
+      await pastInvitationDelay();
+      expect(mockRouter.push).not.toHaveBeenCalled();
+    });
+
+    it('does not open when the dish already on the list is promoted instead', async () => {
+      const honorable = makePick({
+        id: 'h9',
+        tier: 'honorable',
+        slot: null,
+        dish: { id: 'd1', name: 'Tonkotsu Ramen' },
+      });
+      mockAddPick.mockRejectedValue(
+        new ApiError('duplicate', 'duplicate_pick', { id: 'h9', tier: 'honorable' }),
+      );
+      mockGetPick.mockResolvedValue(honorable);
+      mockGetPicks.mockResolvedValue([...makeFinals(5), honorable]);
+      await render(withDraft(<Swap />, READY));
+      await settle();
+      await replaceDish2();
+      await fireEvent.press(screen.getByRole('button', { name: 'Make it a Final Meal instead' }));
+      await settle();
+      expect(mockPromote).toHaveBeenCalledWith(CLIENT, 'h9', 2);
+      await pastInvitationDelay();
+      expect(mockRouter.push).not.toHaveBeenCalled();
+    });
   });
 
   describe('where Add was opened from', () => {

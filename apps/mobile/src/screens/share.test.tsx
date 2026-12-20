@@ -1,5 +1,5 @@
 import * as Clipboard from 'expo-clipboard';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { Share } from 'react-native';
 import { ApiError, friendlyMessage, getMyLists, getMyPicks, shareList } from '@finalmeal/api';
 import type { OwnedList } from '@finalmeal/api';
@@ -158,6 +158,29 @@ describe('Share hub', () => {
       expect.objectContaining({ filter: VANCOUVER, title: expect.stringContaining('Vancouver') }),
     );
     expect(mockRouter.push).not.toHaveBeenCalled();
+  });
+
+  it('spins only the chip whose share started when two are tapped in the same moment', async () => {
+    let finish: () => void = () => undefined;
+    jest
+      .mocked(Share.share)
+      .mockReturnValue(
+        new Promise((r) => (finish = () => r({ action: 'sharedAction', activityType: undefined }))),
+      );
+    await render(<ShareHub />);
+    const vancouver = await screen.findByRole('button', { name: 'Vancouver 8' });
+    const tokyo = screen.getByRole('button', { name: 'Tokyo 3' });
+    await act(async () => {
+      fireEvent.press(vancouver);
+      fireEvent.press(tokyo);
+    });
+    await waitFor(() => expect(Share.share).toHaveBeenCalled());
+    expect(mockShare).toHaveBeenCalledTimes(1);
+    expect(
+      within(screen.getByRole('button', { name: /^Vancouver/ })).getByTestId('share-chip-busy'),
+    ).toBeOnTheScreen();
+    expect(screen.getAllByTestId('share-chip-busy')).toHaveLength(1);
+    await act(async () => finish());
   });
 
   it('shows a friendly error under the city section when a city share fails', async () => {

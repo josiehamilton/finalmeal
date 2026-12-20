@@ -21,6 +21,7 @@ import { fontFamily } from '../../../src/lib/fonts';
 import { useBlockBack, useBlockSwipeBack } from '../../../src/lib/use-block-back';
 import { forgetAttestation } from '../../../src/lib/attestation';
 import { clearCached } from '../../../src/lib/offline-cache';
+import { clearCityOffers } from '../../../src/state/city-share-offer';
 import { appleAuthorizationCodeForDeletion } from '../../../src/lib/social-sign-in';
 import { getSupabase } from '../../../src/lib/supabase';
 import { useSession } from '../../../src/providers/SessionProvider';
@@ -95,6 +96,7 @@ export default function DeleteAccount() {
     // the phone, or an offline launch could open the Feed from them.
     await clearCached();
     if (userId) await forgetAttestation(userId);
+    if (userId) await clearCityOffers(userId);
     try {
       await signOut(getSupabase(), 'local');
       return true;

@@ -165,6 +165,17 @@ describe('Settings', () => {
     expect(mockForget).toHaveBeenCalledWith('user-1');
   });
 
+  it('forgets which cities were offered for sharing when signing out', async () => {
+    jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    await AsyncStorage.setItem('share-prompted:user-1', '["Vancouver|BC|CA"]');
+    await render(<Settings />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Log out' }));
+    await confirmButtons()
+      .find((b) => b.text === 'Log out')
+      ?.onPress?.();
+    expect(await AsyncStorage.getItem('share-prompted:user-1')).toBeNull();
+  });
+
   it('clears what was saved for offline viewing when signing out', async () => {
     jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     await AsyncStorage.setItem('cache:v1:u1:feed', '{}');

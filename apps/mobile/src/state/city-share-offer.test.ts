@@ -1,7 +1,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getMyPicks } from '@finalmeal/api';
 import type { Pick, Place } from '@finalmeal/api';
-import { closeAddFlowWithOffer, offerCityShare, rememberCityOffer } from './city-share-offer';
+import {
+  clearCityOffers,
+  closeAddFlowWithOffer,
+  offerCityShare,
+  rememberCityOffer,
+} from './city-share-offer';
 
 jest.mock('@finalmeal/api', () => ({
   ...jest.requireActual('@finalmeal/api'),
@@ -33,6 +38,16 @@ const picks = (n: number, p: Place) =>
 beforeEach(async () => {
   await AsyncStorage.clear();
   jest.clearAllMocks();
+});
+
+describe('a damaged stored value', () => {
+  it('is treated as an empty list, and the next remember overwrites it', async () => {
+    mockGetPicks.mockResolvedValue(picks(3, NYC));
+    await AsyncStorage.setItem('share-prompted:u1', '{not json');
+    expect(await offerCityShare('u1', NYC)).toEqual({ key: 'New York|NY|US', name: 'New York' });
+    await rememberCityOffer('u1', 'New York|NY|US');
+    expect(await AsyncStorage.getItem('share-prompted:u1')).toBe('["New York|NY|US"]');
+  });
 });
 
 describe('offerCityShare', () => {
@@ -81,6 +96,15 @@ describe('offerCityShare', () => {
     expect(await offerCityShare('u1', NYC)).toBeNull();
     get.mockRestore();
     expect(await offerCityShare(undefined, NYC)).toBeNull();
+  });
+});
+
+describe('clearCityOffers', () => {
+  it('forgets one person’s offered cities and leaves others alone', async () => {
+    await rememberCityOffer('u1', 'New York|NY|US');
+    await rememberCityOffer('u2', 'New York|NY|US');
+    await clearCityOffers('u1');
+    expect(await AsyncStorage.getAllKeys()).toEqual(['share-prompted:u2']);
   });
 });
 
