@@ -263,6 +263,16 @@ Not yet run on a device: Part A of Phase 8 (launch readiness) was checked by the
 7. **Maestro.** Run the three flows (see "Mobile end-to-end" below) and check each passes.
 8. **Home city, "Use my current location".** iPhone shows the approximate-location prompt (precise off by default); the Pixel offers approximate only.
 
+### Device checklist (Easier sharing, pending an idle Mac)
+
+Not yet run on a device: the easier-sharing changes were checked by the unit tests only. Use the iPhone 17 simulator and the Pixel 10 emulator, take a screenshot of every step, and tell Claude about anything that looks wrong.
+
+1. **Add a third pick in a city.** Add picks until a city has three (Final Meals and Honorable Mentions together). The prompt `Your {City} picks` appears once, with `Share your {City} picks` and `Not now`. It shouldn't appear again for that city.
+2. **The prompt opens cleanly.** Check that it opens a moment after the Add screen closes, with no flicker or stuck screen (iPhone 17 and Pixel 10).
+3. **Share New York from Home in two taps.** Tap the share icon in the Home header, then the New York chip under `Your picks by city`. The phone's share sheet opens with the link.
+4. **Share from a city chip on the You tab.** Pick a city chip and tap `Share your {City} picks`. The share sheet opens in one tap.
+5. **Share your five.** On the You tab, tap the share icon on the Final Meal section (`Share your Final Meal`). The share sheet opens in one tap.
+
 ## Mobile end-to-end (Maestro)
 
 Three Maestro flows in `apps/mobile/.maestro/` drive the real app on a development build: `sign-up.yaml` (Welcome, email, code, name, username, city, photo and first pick skipped, then the feed), `add-dish-swap.yaml` (a dish at Marutama, then a swap when the five are full) and `share-open-web.yaml` (share `Your five`, copy the link, open it in the browser). They run on Josie's Mac only, after a clean `pnpm db:reset </dev/null && pnpm env:local`, with `pnpm dev` running (the share flow opens the web at http://localhost:3000; on the Android emulator add `-e WEB_ORIGIN=http://10.0.2.2:3000`) and the Edge Functions served.

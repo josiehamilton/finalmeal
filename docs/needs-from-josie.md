@@ -120,7 +120,7 @@ A running list, newest needs added as they come up. Nothing here blocks today's 
 
 ## Phase 8 decisions
 
-Josie approved P8-1 to P8-16 at their defaults on 2026-12-08 ("Approved let's do it"), P8-17 (the word filter) on 2026-12-12, and P8-18 and P8-19 (new copy) as written on 2026-12-12, so all 19 are approved. Plan: `docs/superpowers/plans/2026-12-08-phase-8-launch.md`, "Decisions for Josie". Say if any should change and Claude updates the plan or the app. P8-N is Decision N in the plan.
+Josie approved P8-1 to P8-16 at their defaults on 2026-12-08 ("Approved let's do it"), P8-17 (the word filter) on 2026-12-12, P8-18 and P8-19 (new copy) as written on 2026-12-12, and P8-20 (easier sharing copy) as written on 2026-12-20 ("Yes nice"), so all 20 are approved. Plan: `docs/superpowers/plans/2026-12-08-phase-8-launch.md`, "Decisions for Josie". Say if any should change and Claude updates the plan or the app. P8-N is Decision N in the plan.
 
 | # | Decision | Default (approved 2026-12-08) |
 |---|---|---|
@@ -143,6 +143,7 @@ Josie approved P8-1 to P8-16 at their defaults on 2026-12-08 ("Approved let's do
 | P8-17 | **Word filter** (guideline 1.2): block slurs and hate speech only; ordinary swearing stays allowed. Copy: error `That includes a word we don’t allow on Final Meal.`; Terms line `No hate speech, slurs or harassment. We remove it and may close the account.` | Approved 2026-12-12, as described. The Terms text changed on 12 December 2026 (zero-tolerance line); the earlier approval of the drafts covers the rest. |
 | P8-18 | **Refused name at sign-up.** The name and handle are saved together on the username step, so a name the word filter refuses shows its message beside the handle. New copy: text button `Change your name` under the message, shown only on that refusal; it goes back to the Name step with the name kept. | Built as described (2026-12-12). Not on the canvas yet. |
 | P8-19 | **iPhone permission messages for the camera and photos** now mention dish photos as well as the profile photo (Apple rejects a purpose message that doesn't cover every use). | Camera: `Final Meal uses your camera to take your profile photo and photos of your dishes.` Photos: `Final Meal uses your photos so you can choose your profile photo and photos of your dishes.` |
+| P8-20 | **Easier sharing, new copy** (approved by Josie 2026-12-20, "Yes nice"). Sharing your picks in a city (Final Meals and Honorable Mentions together) is now a main action: a share icon in the Home header, one-tap city chips, a one-tap button on the You tab, and a prompt the first time a city reaches 3 picks. | Home header share icon, accessibility label `Share a list`. Share hub heading `Your picks by city` (replaces `By city`, now first). You tab button for a city chip `Share your {City} picks` (other chips keep `Share these`). Share icon on the You tab's Final Meal section, accessibility label `Share your Final Meal`. Prompt at 3 picks in a city: title `Your {City} picks`, body `Know someone heading to {City}? Send them where to eat.`, button `Share your {City} picks`, text button `Not now`. Built as described. The draft canvas boards cover the new order, the prompt and the icons. |
 
 ## Done
 
