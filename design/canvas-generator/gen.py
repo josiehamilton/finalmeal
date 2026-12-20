@@ -725,13 +725,15 @@ out('ShareHub.dc.html', share_hub())
 
 def city_prompt():
     return screen('Share — 3 picks in a city (draft)', f'''
-<div style="flex: 1; display: flex; flex-direction: column; justify-content: flex-end; background: rgba(0,0,0,0.55)">
-<div style="display: flex; flex-direction: column; gap: 14px; padding: 28px 24px 40px; border-radius: 24px 24px 0 0; background: {SURF}; border-top: 1px solid {LINE}">
-<span style="display: flex; justify-content: center">{skull(34, EMBER_T)}</span>
+<div style="flex: 1; display: flex; flex-direction: column; padding: 0 24px 40px">
+<div style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px">
+{skull(44, EMBER_T)}
 <h2 style="margin: 0; text-align: center; font-family: {SERIF}; font-style: italic; font-weight: 300; font-size: 30px; line-height: 1.1">Your New York picks</h2>
-<p style="margin: 0 0 6px; text-align: center; font-size: 15px; line-height: 1.5; color: {MUTED}">Know someone heading to New York? Send them where to eat.</p>
-{btn("Share your New York picks", "ShareList.dc.html", ic="share")}
-<a href="Feed.dc.html" style="align-self: center; padding: 10px; font-size: 14px; font-weight: 700; color: {MUTED}">Not now</a>
+<p style="margin: 0; text-align: center; font-size: 16px; line-height: 1.45; color: {MUTED}">Know someone heading to New York? Send them where to eat.</p>
+</div>
+<div style="display: flex; flex-direction: column; gap: 10px">
+{btn("Share your New York picks", "ShareList.dc.html")}
+{btn("Not now", "Feed.dc.html", kind="ghost")}
 </div></div>''')
 out('CityPrompt.dc.html', city_prompt())
 
