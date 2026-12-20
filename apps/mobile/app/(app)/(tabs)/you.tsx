@@ -36,6 +36,7 @@ import { useCachedLoad } from '../../../src/lib/offline-cache';
 import { getSupabase } from '../../../src/lib/supabase';
 import { useSession } from '../../../src/providers/SessionProvider';
 import { usePicksVersion } from '../../../src/state/pick-changes';
+import { useQuickShare } from '../../../src/state/quick-share';
 
 type ProfileTab = 'final' | 'honorable' | 'map';
 
@@ -156,6 +157,8 @@ export default function You() {
     router.push({ pathname: '/share/list', params: { f: encodeListFilter(shareFilter) } });
   }
 
+  const quick = useQuickShare();
+
   function openPick(pick: Pick) {
     router.push(`/pick/${pick.id}`);
   }
@@ -261,7 +264,29 @@ export default function You() {
               </Pressable>
             );
           })}
+          {tab === 'final' && finals.length > 0 ? (
+            <View style={styles.tabAction}>
+              {quick.busy ? (
+                <ActivityIndicator testID="quick-share-busy" color={colors.emberGlow} />
+              ) : (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Share your Final Meal"
+                  onPress={() => void quick.share({ scope: 'final_five' })}
+                  hitSlop={8}
+                  style={styles.iconButton}
+                >
+                  <Icon name="share" size={20} color={colors.emberGlow} />
+                </Pressable>
+              )}
+            </View>
+          ) : null}
         </View>
+        {tab === 'final' && quick.error ? (
+          <Text style={styles.error} accessibilityRole="alert">
+            {quick.error}
+          </Text>
+        ) : null}
         {options.length > 0 ? (
           <View style={styles.filters}>
             <FilterChips options={options} selected={chip} onSelect={setChosenChip} />
@@ -367,6 +392,7 @@ const styles = StyleSheet.create({
     borderBottomColor: 'transparent',
     marginBottom: -1,
   },
+  tabAction: { marginLeft: 'auto', justifyContent: 'center' },
   tabOn: { borderBottomColor: colors.emberGlow },
   tabText: { fontFamily: fontFamily.uiBold, fontSize: 14, color: colors.dim },
   tabTextOn: { color: colors.bone },
