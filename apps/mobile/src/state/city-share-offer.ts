@@ -1,0 +1,66 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import type { Href } from 'expo-router';
+import { getMyPicks } from '@finalmeal/api';
+import type { Place } from '@finalmeal/api';
+import { chipOptions, cityKey } from '@finalmeal/core';
+import { getSupabase } from '../lib/supabase';
+import { closeAddFlow } from './add-flow-base';
+
+/** A city is offered for sharing once it has this many of the person's picks. */
+const OFFER_AT = 3;
+
+const keyFor = (userId: string) => `share-prompted:${userId}`;
+
+export interface CityOffer {
+  /** The city as the filter chips key it (`city|region|country`). */
+  key: string;
+  /** The city's name as the chips show it. */
+  name: string;
+}
+
+/**
+ * Decides whether to invite the person to share the city of a pick they just saved: yes the first
+ * time that city reaches three of their picks. The city is remembered as offered (per person, on
+ * this phone) before this resolves, so it is offered once. Any failure (picks, storage) means no
+ * offer; it never throws.
+ */
+export async function offerCityShare(
+  userId: string | undefined,
+  place: Place | null | undefined,
+): Promise<CityOffer | null> {
+  if (!userId || !place) return null;
+  try {
+    const key = cityKey(place);
+    const picks = await getMyPicks(getSupabase());
+    const chip = chipOptions(picks).find((o) => o.kind === 'city' && o.value === key);
+    if (!chip || chip.count < OFFER_AT) return null;
+    const raw = await AsyncStorage.getItem(keyFor(userId));
+    const parsed: unknown = raw ? JSON.parse(raw) : [];
+    const offered = Array.isArray(parsed) ? parsed.filter((c) => typeof c === 'string') : [];
+    if (offered.includes(key)) return null;
+    await AsyncStorage.setItem(keyFor(userId), JSON.stringify([...offered, key]));
+    return { key, name: chip.label };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Closes the Add flow after a save and, when the saved pick's city has just reached three picks,
+ * opens the share invitation on top of the screen Add returned to.
+ */
+export async function closeAddFlowWithOffer(
+  router: { dismissTo: (href: Href) => void; push: (href: Href) => void },
+  from: string | undefined,
+  userId: string | undefined,
+  place: Place | null | undefined,
+): Promise<void> {
+  const offer = await offerCityShare(userId, place);
+  closeAddFlow(router, from);
+  if (offer) {
+    router.push({
+      pathname: '/share/city-prompt',
+      params: { city: offer.key, name: offer.name },
+    } as Href);
+  }
+}

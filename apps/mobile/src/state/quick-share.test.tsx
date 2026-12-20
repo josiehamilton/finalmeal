@@ -95,7 +95,7 @@ describe('useQuickShare', () => {
     let finish: (l: OwnedList) => void = () => undefined;
     mockShareList.mockReturnValue(new Promise<OwnedList>((r) => (finish = r)));
     const { result } = await renderHook(() => useQuickShare());
-    let first: Promise<void> = Promise.resolve();
+    let first: Promise<boolean> = Promise.resolve(true);
     await act(async () => {
       first = result.current.share(FIVE);
     });

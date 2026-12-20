@@ -29,6 +29,9 @@ jest.mock('@finalmeal/api', () => ({
   promotePick: jest.fn(),
   updatePick: jest.fn(),
 }));
+jest.mock('../providers/SessionProvider', () => ({
+  useSession: () => ({ session: { user: { id: 'u1' } } }),
+}));
 jest.mock('../lib/supabase', () => ({ getSupabase: () => ({ fake: 'client' }) }));
 jest.mock('../lib/prepare-pick-photo', () => ({ preparePickPhoto: jest.fn() }));
 

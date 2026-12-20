@@ -21,6 +21,8 @@ import { fontFamily } from '../../../src/lib/fonts';
 import { getSupabase } from '../../../src/lib/supabase';
 import { useBlockBack, useBlockSwipeBack, useModalSwipe } from '../../../src/lib/use-block-back';
 import { closeAddFlow } from '../../../src/state/add-flow-base';
+import { closeAddFlowWithOffer } from '../../../src/state/city-share-offer';
+import { useSession } from '../../../src/providers/SessionProvider';
 import { draftHasContent, useAddDish } from '../../../src/state/add-dish';
 import { announcePicksChanged } from '../../../src/state/pick-changes';
 import { promoteWithDraft } from '../../../src/state/promote-with-draft';
@@ -39,6 +41,7 @@ interface Incoming {
  */
 export default function Swap() {
   const router = useRouter();
+  const { session } = useSession();
   const { promote, from } = useLocalSearchParams<{ promote?: string; from?: string }>();
   const { draft } = useAddDish();
   const { busy: saving, save } = useSavePick();
@@ -111,7 +114,7 @@ export default function Swap() {
     if (!outcome) return;
     if (outcome.status === 'saved') {
       announcePicksChanged({ photoFailed: outcome.photoFailed });
-      closeAddFlow(router, from);
+      await closeAddFlowWithOffer(router, from, session?.user?.id, draft.place);
     } else {
       setError(friendlyMessage(outcome.error));
       const e = outcome.error;

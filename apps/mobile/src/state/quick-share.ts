@@ -15,8 +15,8 @@ export async function sendListSheet(list: Pick<OwnedList, 'slug' | 'title'>): Pr
 }
 
 export interface QuickShareControl {
-  /** Makes (or re-uses) the list for this filter and opens the system share sheet. Never rejects. */
-  share: (filter: ListFilter, labels?: { city?: string }) => Promise<void>;
+  /** Makes (or re-uses) the list for this filter and opens the system share sheet. Never rejects; resolves true once the sheet has been shown, false on a failure. */
+  share: (filter: ListFilter, labels?: { city?: string }) => Promise<boolean>;
   /** A share is in flight; a second press is ignored until it ends. */
   busy: boolean;
   /** Friendly copy for the last failure, cleared by the next try. */
@@ -42,7 +42,7 @@ export function useQuickShare(): QuickShareControl {
 
   const share = useCallback(
     async (filter: ListFilter, labels: { city?: string } = {}) => {
-      if (inFlight.current) return;
+      if (inFlight.current) return false;
       inFlight.current = true;
       setBusy(true);
       setError(null);
@@ -62,8 +62,10 @@ export function useQuickShare(): QuickShareControl {
           );
         const list = await shareList(client, { filter, title });
         await sendListSheet(list);
+        return true;
       } catch (e) {
         if (mounted.current) setError(friendlyMessage(e));
+        return false;
       } finally {
         inFlight.current = false;
         if (mounted.current) setBusy(false);
