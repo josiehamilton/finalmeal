@@ -1,4 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { filterForChip } from '@finalmeal/core';
@@ -17,7 +18,11 @@ export default function CityPrompt() {
   const { city, name } = useLocalSearchParams<{ city?: string; name?: string }>();
   const quick = useQuickShare();
   const label = name || city?.split('|')[0] || '';
-  if (!city || !label) return null;
+  const missing = !city || !label;
+  useEffect(() => {
+    if (missing) router.dismiss();
+  }, [missing, router]);
+  if (missing) return null;
 
   async function share() {
     if (quick.busy) return;

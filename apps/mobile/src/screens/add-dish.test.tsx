@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Alert, Text } from 'react-native';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import {
   ApiError,
   addPick,
@@ -204,10 +204,12 @@ describe('Add a dish form', () => {
       await fireEvent.press(cta('Add to Final Meal'));
       await settle();
       expect(mockRouter.dismissTo).toHaveBeenCalledWith('/(app)/you');
-      expect(mockRouter.push).toHaveBeenCalledWith({
-        pathname: '/share/city-prompt',
-        params: { city: 'Vancouver|BC|CA', name: 'Vancouver' },
-      });
+      await waitFor(() =>
+        expect(mockRouter.push).toHaveBeenCalledWith({
+          pathname: '/share/city-prompt',
+          params: { city: 'Vancouver|BC|CA', name: 'Vancouver' },
+        }),
+      );
       expect(mockRouter.dismissTo.mock.invocationCallOrder[0]).toBeLessThan(
         mockRouter.push.mock.invocationCallOrder[0]!,
       );

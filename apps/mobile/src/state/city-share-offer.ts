@@ -9,6 +9,9 @@ import { closeAddFlow } from './add-flow-base';
 /** A city is offered for sharing once it has this many of the person's picks. */
 const OFFER_AT = 3;
 
+/** About as long as the modal takes to slide away. */
+const CLOSE_ANIMATION_MS = 350;
+
 const keyFor = (userId: string) => `share-prompted:${userId}`;
 
 export interface CityOffer {
@@ -18,11 +21,17 @@ export interface CityOffer {
   name: string;
 }
 
+/** The cities already offered to this person on this phone; throws if storage fails. */
+async function readOffered(userId: string): Promise<string[]> {
+  const raw = await AsyncStorage.getItem(keyFor(userId));
+  const parsed: unknown = raw ? JSON.parse(raw) : [];
+  return Array.isArray(parsed) ? parsed.filter((c): c is string => typeof c === 'string') : [];
+}
+
 /**
  * Decides whether to invite the person to share the city of a pick they just saved: yes the first
- * time that city reaches three of their picks. The city is remembered as offered (per person, on
- * this phone) before this resolves, so it is offered once. Any failure (picks, storage) means no
- * offer; it never throws.
+ * time that city reaches three of their picks. It only looks; call `rememberCityOffer` once the
+ * invitation has been opened. Any failure (picks, storage) means no offer; it never throws.
  */
 export async function offerCityShare(
   userId: string | undefined,
@@ -34,14 +43,22 @@ export async function offerCityShare(
     const picks = await getMyPicks(getSupabase());
     const chip = chipOptions(picks).find((o) => o.kind === 'city' && o.value === key);
     if (!chip || chip.count < OFFER_AT) return null;
-    const raw = await AsyncStorage.getItem(keyFor(userId));
-    const parsed: unknown = raw ? JSON.parse(raw) : [];
-    const offered = Array.isArray(parsed) ? parsed.filter((c) => typeof c === 'string') : [];
-    if (offered.includes(key)) return null;
-    await AsyncStorage.setItem(keyFor(userId), JSON.stringify([...offered, key]));
+    if ((await readOffered(userId)).includes(key)) return null;
     return { key, name: chip.label };
   } catch {
     return null;
+  }
+}
+
+/** Records that the city was offered, so it is offered once per person on this phone. Never throws. */
+export async function rememberCityOffer(userId: string, key: string): Promise<void> {
+  try {
+    const offered = await readOffered(userId);
+    if (!offered.includes(key)) {
+      await AsyncStorage.setItem(keyFor(userId), JSON.stringify([...offered, key]));
+    }
+  } catch {
+    // The worst case is being offered this city once more.
   }
 }
 
@@ -55,12 +72,15 @@ export async function closeAddFlowWithOffer(
   userId: string | undefined,
   place: Place | null | undefined,
 ): Promise<void> {
-  const offer = await offerCityShare(userId, place);
+  // Close first: the lookup can be slow, and the form must not sit there open to a second tap.
   closeAddFlow(router, from);
-  if (offer) {
-    router.push({
-      pathname: '/share/city-prompt',
-      params: { city: offer.key, name: offer.name },
-    } as Href);
-  }
+  const offer = await offerCityShare(userId, place);
+  if (!offer || !userId) return;
+  // Let the modal finish closing, so the invitation is not presented under it.
+  await new Promise<void>((resolve) => setTimeout(resolve, CLOSE_ANIMATION_MS));
+  router.push({
+    pathname: '/share/city-prompt',
+    params: { city: offer.key, name: offer.name },
+  } as Href);
+  await rememberCityOffer(userId, offer.key);
 }

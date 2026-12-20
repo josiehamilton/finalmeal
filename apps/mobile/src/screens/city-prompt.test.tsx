@@ -67,5 +67,6 @@ describe('City share prompt', () => {
     mockParams = {};
     await render(<CityPrompt />);
     expect(screen.queryByText(/Your .* picks/)).not.toBeOnTheScreen();
+    expect(mockRouter.dismiss).toHaveBeenCalled();
   });
 });
