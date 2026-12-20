@@ -1,5 +1,5 @@
 import { usePathname, useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { friendlyMessage, getMyPicks } from '@finalmeal/api';
@@ -15,12 +15,15 @@ import { ShareOptionChip } from '../../../src/components/ShareOptionChip';
 import { SkullMark } from '../../../src/components/SkullMark';
 import { fontFamily } from '../../../src/lib/fonts';
 import { getSupabase } from '../../../src/lib/supabase';
+import { useQuickShare } from '../../../src/state/quick-share';
 
 const byCountThenName = (a: ChipOption, b: ChipOption) =>
   b.count - a.count || a.label.localeCompare(b.label);
 
 interface Section {
   title: string;
+  /** City chips share in one tap; the others open the Share a list screen. */
+  direct?: boolean;
   options: ChipOption[];
   shown: number;
 }
@@ -32,6 +35,10 @@ export default function ShareHub() {
   const [picks, setPicks] = useState<Pick[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tries, setTries] = useState(0);
+  const quick = useQuickShare();
+  const [sharingKey, setSharingKey] = useState<string | null>(null);
+  // Set the moment a share starts, so a second tap in the same frame cannot move the spinner.
+  const starting = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -58,7 +65,7 @@ export default function ShareHub() {
       .filter((o) => o.kind === 'tag' && o.tagKind !== 'food_type')
       .sort(byCountThenName);
     return [
-      { title: 'By city', options: cities, shown: 3 },
+      { title: 'Your picks by city', direct: true, options: cities, shown: 6 },
       { title: 'By food type', options: food, shown: 4 },
       { title: 'By tag', options: tags, shown: 3 },
     ].filter((s) => s.options.length > 0);
@@ -71,6 +78,61 @@ export default function ShareHub() {
     },
     [router],
   );
+
+  const shareCity = useCallback(
+    (option: ChipOption, key: string, filter: ListFilter | null) => {
+      if (!filter || starting.current || quick.busy) return;
+      starting.current = true;
+      setSharingKey(key);
+      void quick.share(filter, { city: option.label }).finally(() => {
+        starting.current = false;
+      });
+    },
+    [quick],
+  );
+
+  const renderSection = (section: Section, loaded: Pick[]) => {
+    const shown = section.options.slice(0, section.shown);
+    const more = section.options.length - shown.length;
+    return (
+      <View key={section.title} style={styles.section}>
+        <View style={styles.sectionHead}>
+          <Text style={styles.label}>{section.title}</Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`See all, ${section.title}`}
+            onPress={() => router.push('/lists')}
+            hitSlop={8}
+          >
+            <Text style={styles.seeAll}>See all</Text>
+          </Pressable>
+        </View>
+        <View style={styles.chips}>
+          {shown.map((option) => {
+            const key = `${option.kind}:${option.tagKind ?? ''}:${option.value}`;
+            const filter = filterForChip(option, loaded);
+            return (
+              <ShareOptionChip
+                key={key}
+                name={option.label}
+                count={option.count}
+                busy={section.direct && quick.busy && sharingKey === key}
+                onPress={() => (section.direct ? shareCity(option, key, filter) : openList(filter))}
+              />
+            );
+          })}
+          {more > 0 ? (
+            <ShareOptionChip name={`+${more} more`} onPress={() => router.push('/lists')} />
+          ) : null}
+        </View>
+        {section.direct && quick.error ? (
+          <Text style={styles.problem} accessibilityRole="alert">
+            {quick.error}
+          </Text>
+        ) : null}
+      </View>
+    );
+  };
 
   return (
     <SafeAreaView edges={['top']} style={styles.screen}>
@@ -106,6 +168,7 @@ export default function ShareHub() {
           </View>
         ) : (
           <>
+            {sections.filter((x) => x.direct).map((section) => renderSection(section, picks))}
             <View style={styles.cards}>
               <ShareOptionCard
                 mark={<SkullMark size={22} color={colors.emberGlow} />}
@@ -120,41 +183,7 @@ export default function ShareHub() {
                 onPress={() => openList({ scope: 'everything' })}
               />
             </View>
-            {sections.map((section) => {
-              const shown = section.options.slice(0, section.shown);
-              const more = section.options.length - shown.length;
-              return (
-                <View key={section.title} style={styles.section}>
-                  <View style={styles.sectionHead}>
-                    <Text style={styles.label}>{section.title}</Text>
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={`See all, ${section.title}`}
-                      onPress={() => router.push('/lists')}
-                      hitSlop={8}
-                    >
-                      <Text style={styles.seeAll}>See all</Text>
-                    </Pressable>
-                  </View>
-                  <View style={styles.chips}>
-                    {shown.map((option) => (
-                      <ShareOptionChip
-                        key={`${option.kind}:${option.tagKind ?? ''}:${option.value}`}
-                        name={option.label}
-                        count={option.count}
-                        onPress={() => openList(filterForChip(option, picks))}
-                      />
-                    ))}
-                    {more > 0 ? (
-                      <ShareOptionChip
-                        name={`+${more} more`}
-                        onPress={() => router.push('/lists')}
-                      />
-                    ) : null}
-                  </View>
-                </View>
-              );
-            })}
+            {sections.filter((x) => !x.direct).map((section) => renderSection(section, picks))}
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Build a custom list"

@@ -36,6 +36,7 @@ import { useCachedLoad } from '../../../src/lib/offline-cache';
 import { getSupabase } from '../../../src/lib/supabase';
 import { useSession } from '../../../src/providers/SessionProvider';
 import { usePicksVersion } from '../../../src/state/pick-changes';
+import { useQuickShare } from '../../../src/state/quick-share';
 
 type ProfileTab = 'final' | 'honorable' | 'map';
 
@@ -151,8 +152,18 @@ export default function You() {
     () => (chip ? filterForChip(chip, picks ?? []) : null),
     [chip, picks],
   );
+  // A second instance, so a city share never spins or errors on the five's icon.
+  const cityShare = useQuickShare();
+  const quick = useQuickShare();
+  // A city chip shares straight to the system sheet; other chips open Share a list.
+  const cityName = chip?.kind === 'city' ? chip.label : null;
+  const shareLabel = cityName ? `Share your ${cityName} picks` : 'Share these';
   function shareThese() {
     if (!shareFilter) return;
+    if (cityName) {
+      void cityShare.share(shareFilter, { city: cityName });
+      return;
+    }
     router.push({ pathname: '/share/list', params: { f: encodeListFilter(shareFilter) } });
   }
 
@@ -261,7 +272,34 @@ export default function You() {
               </Pressable>
             );
           })}
+          {tab === 'final' && finals.length > 0 ? (
+            <View style={styles.tabAction}>
+              {quick.busy ? (
+                <ActivityIndicator testID="quick-share-busy" color={colors.emberGlow} />
+              ) : (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Share your Final Meal"
+                  onPress={() => void quick.share({ scope: 'final_five' })}
+                  hitSlop={8}
+                  style={styles.iconButton}
+                >
+                  <Icon name="share" size={20} color={colors.emberGlow} />
+                </Pressable>
+              )}
+            </View>
+          ) : null}
         </View>
+        {tab === 'final' && quick.error ? (
+          <Text style={styles.error} accessibilityRole="alert">
+            {quick.error}
+          </Text>
+        ) : null}
+        {cityName && cityShare.error ? (
+          <Text style={styles.error} accessibilityRole="alert">
+            {cityShare.error}
+          </Text>
+        ) : null}
         {options.length > 0 ? (
           <View style={styles.filters}>
             <FilterChips options={options} selected={chip} onSelect={setChosenChip} />
@@ -271,13 +309,15 @@ export default function You() {
                 {shareFilter ? (
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel="Share these"
+                    accessibilityLabel={shareLabel}
                     onPress={shareThese}
                     hitSlop={8}
                     style={styles.shareThese}
                   >
                     <Icon name="share" size={15} color={colors.emberGlow} />
-                    <Text style={styles.shareTheseText}>Share these</Text>
+                    <Text style={styles.shareTheseText} numberOfLines={1}>
+                      {shareLabel}
+                    </Text>
                   </Pressable>
                 ) : null}
               </View>
@@ -299,6 +339,7 @@ export default function You() {
               onOpenPick={(id) => router.push(`/pick/${id}`)}
               onScrollLock={setMapTouched}
               onShareThese={shareFilter ? shareThese : undefined}
+              shareLabel={shareLabel}
             />
           ) : tab === 'final' ? (
             <FinalMealList
@@ -367,6 +408,7 @@ const styles = StyleSheet.create({
     borderBottomColor: 'transparent',
     marginBottom: -1,
   },
+  tabAction: { marginLeft: 'auto', justifyContent: 'center' },
   tabOn: { borderBottomColor: colors.emberGlow },
   tabText: { fontFamily: fontFamily.uiBold, fontSize: 14, color: colors.dim },
   tabTextOn: { color: colors.bone },
@@ -380,8 +422,19 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
   summary: { flexShrink: 1, fontFamily: fontFamily.ui, fontSize: 13, color: colors.smoke },
-  shareThese: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  shareTheseText: { fontFamily: fontFamily.uiBold, fontSize: 13, color: colors.emberGlow },
+  shareThese: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flexShrink: 0,
+    maxWidth: '65%',
+  },
+  shareTheseText: {
+    flexShrink: 1,
+    fontFamily: fontFamily.uiBold,
+    fontSize: 13,
+    color: colors.emberGlow,
+  },
   panel: { gap: 16, paddingHorizontal: 20, paddingTop: 20 },
   empty: {
     paddingTop: 24,

@@ -1,5 +1,5 @@
 import * as Clipboard from 'expo-clipboard';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { Share } from 'react-native';
 import { ApiError, friendlyMessage, getMyLists, getMyPicks, shareList } from '@finalmeal/api';
 import type { OwnedList } from '@finalmeal/api';
@@ -90,16 +90,18 @@ describe('Share hub', () => {
     expect(await screen.findByRole('button', { name: 'Vancouver 8' })).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Tokyo 3' })).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'New York 2' })).toBeOnTheScreen();
-    expect(screen.queryByRole('button', { name: 'Portland 1' })).toBeNull();
+    // Up to six cities, busiest first; the seventh is behind +1 more.
+    expect(screen.getByRole('button', { name: 'Portland 1' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: '+1 more' })).toBeOnTheScreen();
     // Cities, food types and tags each have more than they show.
     expect(screen.getAllByRole('button', { name: /^\+\d+ more$/ })).toHaveLength(3);
-    expect(screen.getAllByRole('button', { name: '+4 more' })).toHaveLength(2);
+    expect(screen.getByRole('button', { name: '+4 more' })).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Sushi 4' })).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Noodles 3' })).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Thai 2' })).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Bakery 1' })).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Gluten-free 6' })).toBeOnTheScreen();
-    expect(screen.getByText('By city')).toBeOnTheScreen();
+    expect(screen.getByText('Your picks by city')).toBeOnTheScreen();
     expect(screen.getByText('By food type')).toBeOnTheScreen();
     expect(screen.getByText('By tag')).toBeOnTheScreen();
   });
@@ -126,11 +128,6 @@ describe('Share hub', () => {
       pathname: '/share/list',
       params: { f: f({ scope: 'everything' }) },
     });
-    await fireEvent.press(screen.getByRole('button', { name: 'Vancouver 8' }));
-    expect(mockRouter.push).toHaveBeenLastCalledWith({
-      pathname: '/share/list',
-      params: { f: f(VANCOUVER) },
-    });
     const sushi = filterForChip(
       { kind: 'tag', value: 'sushi', label: 'Sushi', count: 4, tagKind: 'food_type' },
       seedPicks(),
@@ -140,6 +137,58 @@ describe('Share hub', () => {
       pathname: '/share/list',
       params: { f: f(sushi) },
     });
+  });
+
+  it('shows your picks by city first, above the Final Meal and Everything cards', async () => {
+    await render(<ShareHub />);
+    const heading = await screen.findByText('Your picks by city');
+    expect(screen.queryByText('By city')).toBeNull();
+    const text = JSON.stringify(screen.toJSON());
+    expect(text.indexOf('Your picks by city')).toBeLessThan(text.indexOf('Your five'));
+    expect(text.indexOf('Your picks by city')).toBeLessThan(text.indexOf('Everything'));
+    expect(heading).toBeOnTheScreen();
+  });
+
+  it('shares a city chip in one tap: the system sheet opens and no screen does', async () => {
+    await render(<ShareHub />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Vancouver 8' }));
+    await waitFor(() => expect(Share.share).toHaveBeenCalled());
+    expect(mockShare).toHaveBeenCalledWith(
+      { fake: 'client' },
+      expect.objectContaining({ filter: VANCOUVER, title: expect.stringContaining('Vancouver') }),
+    );
+    expect(mockRouter.push).not.toHaveBeenCalled();
+  });
+
+  it('spins only the chip whose share started when two are tapped in the same moment', async () => {
+    let finish: () => void = () => undefined;
+    jest
+      .mocked(Share.share)
+      .mockReturnValue(
+        new Promise((r) => (finish = () => r({ action: 'sharedAction', activityType: undefined }))),
+      );
+    await render(<ShareHub />);
+    const vancouver = await screen.findByRole('button', { name: 'Vancouver 8' });
+    const tokyo = screen.getByRole('button', { name: 'Tokyo 3' });
+    await act(async () => {
+      fireEvent.press(vancouver);
+      fireEvent.press(tokyo);
+    });
+    await waitFor(() => expect(Share.share).toHaveBeenCalled());
+    expect(mockShare).toHaveBeenCalledTimes(1);
+    expect(
+      within(screen.getByRole('button', { name: /^Vancouver/ })).getByTestId('share-chip-busy'),
+    ).toBeOnTheScreen();
+    expect(screen.getAllByTestId('share-chip-busy')).toHaveLength(1);
+    await act(async () => finish());
+  });
+
+  it('shows a friendly error under the city section when a city share fails', async () => {
+    mockShare.mockRejectedValue(new ApiError('network', 'down'));
+    await render(<ShareHub />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Vancouver 8' }));
+    expect(await screen.findByRole('alert')).toBeOnTheScreen();
+    expect(Share.share).not.toHaveBeenCalled();
   });
 
   it('opens a custom list from Build a custom list', async () => {
@@ -159,7 +208,7 @@ describe('Share hub', () => {
       seedPicks().map((p) => ({ ...p, tags: p.tags.filter((t) => t.kind === 'food_type') })),
     );
     await render(<ShareHub />);
-    await screen.findByText('By city');
+    await screen.findByText('Your picks by city');
     expect(screen.queryByText('By tag')).toBeNull();
   });
 

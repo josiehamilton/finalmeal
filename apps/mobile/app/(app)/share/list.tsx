@@ -1,15 +1,7 @@
 import * as Clipboard from 'expo-clipboard';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  ScrollView,
-  Share,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { friendlyMessage, getMyLists, getMyPicks, sortPicks } from '@finalmeal/api';
 import type { OwnedList, Pick, Tag } from '@finalmeal/api';
@@ -53,6 +45,7 @@ import {
   useShareList,
 } from '../../../src/state/share-list';
 import type { ShareDraft } from '../../../src/state/share-list';
+import { sendListSheet } from '../../../src/state/quick-share';
 
 const PREVIEW_GROUPS = 3;
 const COPIED_MS = 2000;
@@ -203,9 +196,8 @@ export default function ShareList() {
     const list = await makeList();
     setPending(null);
     if (!list) return;
-    const link = listUrl(origin, list.slug);
     try {
-      await Share.share({ message: `${list.title} on Final Meal: ${link}`, url: link });
+      await sendListSheet(list);
     } catch (e) {
       setActionError(friendlyMessage(e));
     }

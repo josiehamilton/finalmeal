@@ -17,6 +17,8 @@ jest.mock('@finalmeal/api', () => ({
   ...jest.requireActual('@finalmeal/api'),
   getMyPicks: jest.fn(),
 }));
+const mockQuick = { share: jest.fn(), busy: false, error: null as string | null };
+jest.mock('../state/quick-share', () => ({ useQuickShare: () => mockQuick }));
 jest.mock('../lib/supabase', () => ({ getSupabase: () => ({ fake: 'client' }) }));
 const mockGetPicks = jest.mocked(getMyPicks);
 const mockRefresh = jest.fn();
@@ -49,6 +51,34 @@ describe('You tab', () => {
     mockProfile = makeProfile();
     mockSessionError = null;
     mockLoading = false;
+    mockQuick.share.mockReset();
+    mockQuick.busy = false;
+    mockQuick.error = null;
+  });
+
+  describe('Share your Final Meal', () => {
+    it('is hidden with no Final picks', async () => {
+      await render(<You />);
+      await screen.findByTestId('seat-1');
+      expect(screen.queryByRole('button', { name: 'Share your Final Meal' })).toBeNull();
+    });
+
+    it('shares the five in one tap when there are Final picks', async () => {
+      mockGetPicks.mockResolvedValue(makeFinals(2));
+      await render(<You />);
+      await fireEvent.press(await screen.findByRole('button', { name: 'Share your Final Meal' }));
+      expect(mockQuick.share).toHaveBeenCalledWith({ scope: 'final_five' });
+    });
+
+    it('shows a spinner while busy and the friendly error under the row', async () => {
+      mockGetPicks.mockResolvedValue(makeFinals(1));
+      mockQuick.busy = true;
+      mockQuick.error = 'Something went wrong.';
+      await render(<You />);
+      expect(await screen.findByTestId('quick-share-busy')).toBeOnTheScreen();
+      expect(screen.queryByRole('button', { name: 'Share your Final Meal' })).toBeNull();
+      expect(screen.getByText('Something went wrong.')).toBeOnTheScreen();
+    });
   });
 
   it('shows the profile: name, handle, bio, city and stats', async () => {
@@ -229,6 +259,22 @@ describe('You tab', () => {
       }
       await fireEvent.press(chip('All'));
       expect(screen.queryByText('Share these')).toBeNull();
+    });
+
+    it('offers Share your {City} picks for a city chip and shares straight to the sheet', async () => {
+      await render(<You />);
+      await screen.findByText('Pork Gyro');
+      await fireEvent.press(chip('New York'));
+      const ny = filterForChip(
+        { kind: 'city', value: 'New York|NY|US', label: 'New York', count: 2 },
+        seedPicks(),
+      )!;
+      expect(screen.queryByText('Share these')).toBeNull();
+      mockRouter.push.mockClear();
+      mockQuick.share.mockClear();
+      await fireEvent.press(screen.getByText('Share your New York picks'));
+      expect(mockQuick.share).toHaveBeenCalledWith(ny, { city: 'New York' });
+      expect(mockRouter.push).not.toHaveBeenCalled();
     });
 
     it('dims the finals that do not match, keeping them and their slot numbers', async () => {

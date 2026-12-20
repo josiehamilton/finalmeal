@@ -15,6 +15,7 @@ import { forgetAttestation } from '../../../src/lib/attestation';
 import { unregisterPushOnSignOut } from '../../../src/lib/push';
 import { getSupabase } from '../../../src/lib/supabase';
 import { clearCached } from '../../../src/lib/offline-cache';
+import { clearCityOffers } from '../../../src/state/city-share-offer';
 import { useSession } from '../../../src/providers/SessionProvider';
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -46,6 +47,8 @@ export default function Settings() {
       if (userId) await forgetAttestation(userId);
       // Nothing saved for offline viewing outlives the sign-in it belongs to.
       await clearCached();
+      // Nor which cities were offered for sharing.
+      if (userId) await clearCityOffers(userId);
     } catch (e) {
       setError(friendlyMessage(e));
     }

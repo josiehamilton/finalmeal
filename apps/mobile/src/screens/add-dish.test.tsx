@@ -1,5 +1,6 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Alert, Text } from 'react-native';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import {
   ApiError,
   addPick,
@@ -51,7 +52,7 @@ jest.mock('../lib/pick-photo', () => ({ pickPhoto: jest.fn() }));
 jest.mock('../lib/prepare-pick-photo', () => ({ preparePickPhoto: jest.fn() }));
 jest.mock('../providers/SessionProvider', () => ({
   useSession: () => ({
-    session: {},
+    session: { user: { id: 'u1' } },
     profile: jest.requireActual('../test-support/profile').makeProfile(),
     loading: false,
     error: null,
@@ -104,7 +105,11 @@ async function settle() {
 }
 
 describe('Add a dish form', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    await AsyncStorage.clear();
+    // A save in this city could invite a share after a delay and leak into the next test; say it
+    // was already offered. The invitation tests clear this.
+    await AsyncStorage.setItem('share-prompted:u1', JSON.stringify(['Vancouver|BC|CA']));
     jest.clearAllMocks();
     resetPickChanges();
     mockParams = {};
@@ -186,6 +191,53 @@ describe('Add a dish form', () => {
       photo: undefined,
     });
     expect(mockRouter.dismissTo).toHaveBeenCalledWith('/(app)/you');
+  });
+
+  describe('the city share invitation', () => {
+    beforeEach(async () => {
+      await AsyncStorage.clear();
+      mockAddPick.mockResolvedValue({ photoFailed: false } as never);
+    });
+    const inCity = (n: number) =>
+      Array.from({ length: n }, (_, i) => ({ ...pickAt('honorable', null, `c${i}`) }));
+
+    it('opens after the Add flow closes when the city reaches three picks', async () => {
+      mockGetPicks.mockResolvedValue(inCity(3));
+      await render(withDraft(<AddDish />, READY));
+      await settle();
+      await fireEvent.press(cta('Add to Final Meal'));
+      await settle();
+      expect(mockRouter.dismissTo).toHaveBeenCalledWith('/(app)/you');
+      await waitFor(() =>
+        expect(mockRouter.push).toHaveBeenCalledWith({
+          pathname: '/share/city-prompt',
+          params: { city: 'Vancouver|BC|CA', name: 'Vancouver' },
+        }),
+      );
+      expect(mockRouter.dismissTo.mock.invocationCallOrder[0]).toBeLessThan(
+        mockRouter.push.mock.invocationCallOrder[0]!,
+      );
+    });
+
+    it('does not open on the second pick in a city', async () => {
+      mockGetPicks.mockResolvedValue(inCity(2));
+      await render(withDraft(<AddDish />, READY));
+      await settle();
+      await fireEvent.press(cta('Add to Final Meal'));
+      await settle();
+      expect(mockRouter.dismissTo).toHaveBeenCalledWith('/(app)/you');
+      expect(mockRouter.push).not.toHaveBeenCalled();
+    });
+
+    it('still closes when the picks cannot be counted', async () => {
+      mockGetPicks.mockRejectedValue(new Error('offline'));
+      await render(withDraft(<AddDish />, READY));
+      await settle();
+      await fireEvent.press(cta('Add to Final Meal'));
+      await settle();
+      expect(mockRouter.dismissTo).toHaveBeenCalledWith('/(app)/you');
+      expect(mockRouter.push).not.toHaveBeenCalled();
+    });
   });
 
   it('adds an honorable pick with the chosen suggestion, tags and prepared photo', async () => {

@@ -10,7 +10,7 @@ import { Icon } from './Icon';
 import { SkullMark } from './SkullMark';
 
 /**
- * The top of the Feed tab (and of First landing): the skull and wordmark, Search and the
+ * The top of the Feed tab (and of First landing): the skull and wordmark, Share a list, Search and the
  * Notifications bell, which shows a dot while anything is unread. The count reloads when the
  * screen regains focus and when a notification arrives.
  */
@@ -59,6 +59,14 @@ export function FeedHeader() {
           Final Meal
         </Text>
       </View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Share a list"
+        onPress={() => router.push('/share')}
+        style={styles.round}
+      >
+        <Icon name="share" size={21} color={colors.bone} />
+      </Pressable>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Search"

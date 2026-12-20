@@ -19,15 +19,18 @@ import { TierChooser } from '../../../src/components/TierChooser';
 import { fontFamily } from '../../../src/lib/fonts';
 import { getSupabase } from '../../../src/lib/supabase';
 import { useBlockBack, useModalSwipe } from '../../../src/lib/use-block-back';
-import { closeAddFlow, swapHref } from '../../../src/state/add-flow-base';
 import { ctaFor, draftHasContent, useAddDish } from '../../../src/state/add-dish';
+import { closeAddFlow, swapHref } from '../../../src/state/add-flow-base';
+import { closeAddFlowWithOffer } from '../../../src/state/city-share-offer';
 import { announcePicksChanged } from '../../../src/state/pick-changes';
 import { promoteWithDraft } from '../../../src/state/promote-with-draft';
 import { useSavePick } from '../../../src/state/save-pick';
+import { useSession } from '../../../src/providers/SessionProvider';
 
 /** Add a dish: photo, dish, restaurant, which list, a note and optional tags, in one sheet. */
 export default function AddDish() {
   const router = useRouter();
+  const { session } = useSession();
   // Where Add was opened from; a save lands back there.
   const { from } = useLocalSearchParams<{ from?: string }>();
   const { draft, dispatch } = useAddDish();
@@ -84,7 +87,7 @@ export default function AddDish() {
     if (!outcome) return;
     if (outcome.status === 'saved') {
       announcePicksChanged({ photoFailed: outcome.photoFailed });
-      done();
+      await closeAddFlowWithOffer(router, from, session?.user?.id, draft.place);
       return;
     }
     const e = outcome.error;

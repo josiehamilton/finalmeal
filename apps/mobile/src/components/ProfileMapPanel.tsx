@@ -86,8 +86,10 @@ interface ProfileMapPanelProps {
   onOpenPick: (id: string) => void;
   /** The screen's ScrollView stops scrolling while this is true (a finger is on the map). */
   onScrollLock?: (locked: boolean) => void;
-  /** Adds `Share these` to the summary row (a chip is selected); opens Share a list for it. */
+  /** Adds the share link to the summary row (a chip is selected): a city chip shares straight away, otherwise it opens Share a list. */
   onShareThese?: () => void;
+  /** The row's text; `Share these` unless a city chip is selected. */
+  shareLabel?: string;
 }
 
 /** The Map tab of a profile (the ProfileMap board): a summary, the map, and a footer or a pin's card. */
@@ -98,6 +100,7 @@ export function ProfileMapPanel({
   onOpenPick,
   onScrollLock,
   onShareThese,
+  shareLabel = 'Share these',
 }: ProfileMapPanelProps) {
   const [tapped, setTapped] = useState<string | null>(null);
   const pins = useMemo(() => pinsForPicks(picks), [picks]);
@@ -131,13 +134,15 @@ export function ProfileMapPanel({
         {onShareThese ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Share these"
+            accessibilityLabel={shareLabel}
             onPress={onShareThese}
             hitSlop={8}
             style={styles.share}
           >
             <Icon name="share" size={15} color={colors.emberGlow} />
-            <Text style={styles.shareText}>Share these</Text>
+            <Text style={styles.shareText} numberOfLines={1}>
+              {shareLabel}
+            </Text>
           </Pressable>
         ) : null}
       </View>
@@ -193,8 +198,14 @@ const styles = StyleSheet.create({
     gap: 12,
     paddingHorizontal: 20,
   },
-  share: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  shareText: { fontFamily: fontFamily.uiBold, fontSize: 13, color: colors.emberGlow },
+  // The label stays on one line; the summary beside it shrinks first.
+  share: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 0, maxWidth: '65%' },
+  shareText: {
+    flexShrink: 1,
+    fontFamily: fontFamily.uiBold,
+    fontSize: 13,
+    color: colors.emberGlow,
+  },
   summary: {
     flexShrink: 1,
     fontFamily: fontFamily.ui,

@@ -46,6 +46,12 @@ describe('FeedHeader', () => {
     expect(screen.getByRole('button', { name: 'Notifications' })).toBeOnTheScreen();
   });
 
+  it('opens the Share hub from the share icon', async () => {
+    await show();
+    await fireEvent.press(screen.getByRole('button', { name: 'Share a list' }));
+    expect(mockRouter.push).toHaveBeenCalledWith('/share');
+  });
+
   it('opens Search', async () => {
     await show();
     await fireEvent.press(screen.getByRole('button', { name: 'Search' }));
