@@ -509,7 +509,7 @@ def feed_card(u, dk, kind, slot, when, note, lists, h=230, has_photo=True):
 </div></article>'''
 
 def feed_header():
-    return f'''<header style="display: flex; align-items: center; gap: 8px; height: 60px; padding: 0 16px; flex-shrink: 0"><span style="display: flex; align-items: center; gap: 10px; flex: 1">{skull(22, EMBER)}{wordmark(20)}</span>{iconbtn("search", "Search.dc.html", "Search")}{iconbtn("bell", "Notifications.dc.html", "Notifications", dot=True)}</header>'''
+    return f'''<header style="display: flex; align-items: center; gap: 8px; height: 60px; padding: 0 16px; flex-shrink: 0"><span style="display: flex; align-items: center; gap: 10px; flex: 1">{skull(22, EMBER)}{wordmark(20)}</span>{iconbtn("share", "ShareHub.dc.html", "Share a list")}{iconbtn("search", "Search.dc.html", "Search")}{iconbtn("bell", "Notifications.dc.html", "Notifications", dot=True)}</header>'''
 
 def seg(items, active, extra=''):
     return f'<div role="tablist" style="display: flex; gap: 24px; padding: 0 20px; border-bottom: 1px solid {LINE}; flex-shrink: 0; {extra}">' + ''.join(
@@ -709,19 +709,31 @@ def optchip(name, n, href=HASH):
 def share_hub():
     big = lambda href, mark, t, sub: f'<a href="{href}" style="display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 18px; background: {SURF}; border: 1px solid {LINE}; color: {TEXT}">{mark}<span style="display: flex; flex-direction: column; gap: 2px"><span style="font-family: {SERIF}; font-size: 22px; line-height: 1.1">{t}</span><span style="font-size: 12px; color: {MUTED}">{sub}</span></span></a>'
     sec = lambda t, body: f'<div style="display: flex; flex-direction: column; gap: 10px"><div style="display: flex; justify-content: space-between; align-items: baseline">{label(t)}<a href="MyLists.dc.html" style="font-size: 13px; font-weight: 700; color: {EMBER_T}">See all</a></div><div style="display: flex; flex-wrap: wrap; gap: 8px">{body}</div></div>'
-    cities = optchip("Vancouver", 8, "ShareList.dc.html") + optchip("Tokyo", 3) + optchip("New York", 2) + optchip("+4 more", "")
+    cities = optchip("Vancouver", 8, "ShareList.dc.html") + optchip("Tokyo", 3) + optchip("New York", 2) + optchip("Portland", 1) + optchip("Saskatoon", 1) + optchip("Mexico City", 1)
     food = optchip("Sushi", 4, "ShareImage.dc.html") + optchip("Noodles", 3) + optchip("Tacos", 1) + optchip("Bakery", 1)
     tg = optchip("Gluten-free", 6) + optchip("Vegan", 2) + optchip("Low-FODMAP", 2)
     return screen('Share hub', topbar('Share', 'Profile.dc.html') + f'''
 <div style="flex: 1; display: flex; flex-direction: column; gap: 22px; padding: 4px 20px 0">
 <div style="display: flex; flex-direction: column; gap: 8px"><h2 style="margin: 0; font-family: {SERIF}; font-style: italic; font-weight: 300; font-size: 34px; line-height: 1.1">What are you sharing?</h2><p style="margin: 0; font-size: 14px; line-height: 1.5; color: {MUTED}">Send a link to the list that fits. Links stay live, so new picks show up for whoever has it.</p></div>
+{sec("Your picks by city", cities)}
 <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">{big("ShareCard.dc.html", skull(22, EMBER_T), "Final Meal", "Your five")}{big("ShareList.dc.html", icon("list", 22, EMBER_T), "Everything", "17 picks · 7 cities")}</div>
-{sec("By city", cities)}
 {sec("By food type", food)}
 {sec("By tag", tg)}
 <a href="ShareList.dc.html" style="display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 16px; border: 1px dashed {LINE2}; color: {TEXT}">{icon("sliders", 20, EMBER_T)}<span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 15px; font-weight: 700">Build a custom list</span><span style="font-size: 12px; color: {MUTED}">Mix a city, food type and tags, e.g. vegan in Tokyo</span></span>{icon("chev", 18, DIM)}</a>
 </div>''')
 out('ShareHub.dc.html', share_hub())
+
+def city_prompt():
+    return screen('Share — 3 picks in a city (draft)', f'''
+<div style="flex: 1; display: flex; flex-direction: column; justify-content: flex-end; background: rgba(0,0,0,0.55)">
+<div style="display: flex; flex-direction: column; gap: 14px; padding: 28px 24px 40px; border-radius: 24px 24px 0 0; background: {SURF}; border-top: 1px solid {LINE}">
+<span style="display: flex; justify-content: center">{skull(34, EMBER_T)}</span>
+<h2 style="margin: 0; text-align: center; font-family: {SERIF}; font-style: italic; font-weight: 300; font-size: 30px; line-height: 1.1">Your New York picks</h2>
+<p style="margin: 0 0 6px; text-align: center; font-size: 15px; line-height: 1.5; color: {MUTED}">Know someone heading to New York? Send them where to eat.</p>
+{btn("Share your New York picks", "ShareList.dc.html", ic="share")}
+<a href="Feed.dc.html" style="align-self: center; padding: 10px; font-size: 14px; font-weight: 700; color: {MUTED}">Not now</a>
+</div></div>''')
+out('CityPrompt.dc.html', city_prompt())
 
 def fmt_toggle(active):
     def b(t, on):
@@ -1006,13 +1018,13 @@ def lists_bar(active='All', own=True, chips=None):
     see = f'<a href="MyLists.dc.html" style="font-size: 13px; font-weight: 700; color: {EMBER_T}">See all lists</a>' if own else ''
     return f'<div style="display: flex; flex-direction: column; gap: 10px; padding: 0 0 12px; flex-shrink: 0"><div style="display: flex; justify-content: space-between; align-items: baseline; padding: 0 20px">{label("Lists" if own else "Her lists")}{see}</div><div style="display: flex; gap: 8px; padding: 0 20px; overflow: hidden">{row}</div></div>'
 
-def pfilters(active='All', chips=None, summary=None, share_href='ShareList.dc.html'):
+def pfilters(active='All', chips=None, summary=None, share_href='ShareList.dc.html', share_label='Share these'):
     chips = chips or [('All', 'Profile.dc.html'), ('Vancouver', 'ProfileHM.dc.html'), ('Sushi', 'ProfileMap.dc.html'), ('Tokyo', HASH), ('Gluten-free', HASH), ('Vegan', HASH)]
     row = ''.join(f'<a href="{h}" aria-current="{"true" if n == active else "false"}" style="display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 600; white-space: nowrap; flex-shrink: 0; box-sizing: border-box; {"background: rgba(192,75,40,0.14); color: " + TEXT + "; border: 1.5px solid " + EMBER_T + ";" if n == active else "background: transparent; color: " + MUTED + "; border: 1px solid " + LINE2 + ";"}">{icon("check", 13, EMBER_T, 2.5) if n == active and n != "All" else ""}{n}</a>' for n, h in chips)
     filt_btn = f'<button type="button" aria-label="More filters" style="width: 32px; height: 32px; border-radius: 50%; border: 1px solid {LINE2}; background: transparent; color: {MUTED}; display: flex; align-items: center; justify-content: center; flex-shrink: 0">{icon("sliders", 15)}</button>'
     line = ''
     if summary:
-        line = f'<div style="display: flex; justify-content: space-between; align-items: center; padding: 0 20px"><span style="font-size: 13px; color: {MUTED}">{summary}</span><a href="{share_href}" style="display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: {EMBER_T}">{icon("share", 15)}Share these</a></div>'
+        line = f'<div style="display: flex; justify-content: space-between; align-items: center; padding: 0 20px"><span style="font-size: 13px; color: {MUTED}">{summary}</span><a href="{share_href}" style="display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: {EMBER_T}; white-space: nowrap; flex-shrink: 0">{icon("share", 15)}{share_label}</a></div>'
     return f'<div style="display: flex; flex-direction: column; gap: 10px; padding: 12px 0 6px; flex-shrink: 0"><div style="display: flex; gap: 8px; padding: 0 20px; overflow: hidden">{filt_btn}{row}</div>{line}</div>'
 
 def list_context(name, summary, open_href='MyList.dc.html', share_href='ShareList.dc.html'):
@@ -1028,7 +1040,11 @@ def ptabs(active, own=True, counts=('4', '13', '')):
     base = 'Profile' if own else 'OtherProfile'
     lab = lambda t, c: f'{t} <span style="color: {DIM}; font-weight: 600">{c}</span>' if c else t
     items = [(lab('Final Meal', counts[0]), f'{base}.dc.html'), (lab('Honorable', counts[1]), 'ProfileHM.dc.html' if own else '#'), ('Map', 'ProfileMap.dc.html' if own else '#')]
-    return seg(items, active)
+    html = seg(items, active)
+    if own and active == 0:
+        five = f'<a href="ShareCard.dc.html" aria-label="Share your Final Meal" style="margin-left: auto; align-self: center; width: 36px; height: 36px; border-radius: 50%; color: {EMBER_T}; display: flex; align-items: center; justify-content: center">{icon("share", 18)}</a>'
+        html = html[:-len('</div>')] + five + '</div>'
+    return html
 
 out('Profile.dc.html', screen('Profile — Final Meal', profile_head('josie') + ptabs(0) + pfilters('All') + f'''
 <div style="flex: 1; padding: 0 20px 100px"><ul style="margin: 0; padding: 0; list-style: none">
@@ -1040,7 +1056,7 @@ def hm_row(k, note=None):
     note = tags(TAGS[k])
     return f'<li style="display: flex; align-items: center; gap: 14px; padding: 12px 0; border-bottom: 1px solid {LINE}">{thumb(col, 52)}<a href="PickDetail.dc.html" style="flex: 1; display: flex; flex-direction: column; gap: 3px; min-width: 0; color: {TEXT}"><span style="font-family: {SERIF}; font-size: 19px; line-height: 1.1">{dish}</span><span style="font-size: 13px; color: {MUTED}">{rest} · {city}</span>{note}</a><button type="button" aria-label="Promote {dish} to Final Meal" style="width: 44px; height: 44px; border-radius: 50%; border: 1px solid {LINE2}; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer">{skull(16, FM_T)}</button></li>'
 
-out('ProfileHM.dc.html', screen('Profile — Honorable, filtered to Vancouver', profile_head('josie') + ptabs(1, counts=('1', '7', '')) + pfilters('Vancouver', summary='Vancouver · 8 picks at 6 spots') + f'''
+out('ProfileHM.dc.html', screen('Profile — Honorable, filtered to Vancouver', profile_head('josie') + ptabs(1, counts=('1', '7', '')) + pfilters('Vancouver', summary='Vancouver · 8 picks at 6 spots', share_label='Share your Vancouver picks') + f'''
 <div style="flex: 1; padding: 0 20px 100px; display: flex; flex-direction: column; gap: 4px">
 {rlist(VAN[1:], 'own')}
 </div>''' + tabbar('you')))
@@ -1359,7 +1375,7 @@ out('WebLegal.dc.html', web_legal())
 rows = [
  ('onb', 'Welcome & sign-up', [('Splash', '01 Splash'), ('Welcome', 'Welcome'), ('OnbEmail', 'Email'), ('OnbOtp', 'Email code'), ('OnbName', 'Name'), ('OnbUsername', 'Username'), ('OnbLocation', 'Home city'), ('OnbPhoto', '09 Photo'), ('OnbFirstPick', '10 The hard part'), ('OnbAddFirst', '11 First pick'), ('OnbTransition', 'Loading'), ('FirstLand', 'First landing')]),
  ('core', 'Feed, adding & discovering', [('Feed', 'Feed'), ('FeedAd', 'Feed — Honorable + ad'), ('FeedEmpty', 'Feed — empty'), ('AddDish', '15 Add a dish'), ('AddDishTags', 'Add a dish — tags open'), ('TagSearch', 'Find a tag'), ('Swap', '17 Swap (list full)'), ('PickDetail', '18 Pick detail'), ('Discover', 'Discover map'), ('DiscoverHM', 'Discover — Honorable selected'), ('DiscoverFilters', '20 Filters'), ('DiscoverSearch', '21 Discover search'), ('Search', '22 People search'), ('Notifications', '23 Activity'), ('Saved', '24 Saved')]),
- ('share', 'Sharing lists', [('ShareHub', '25 Share — what to share'), ('ShareList', '26 Share — city list (link)'), ('ShareImage', '27 Share — food type (image)'), ('ShareCard', '28 Share — Final Meal (image)'), ('SharedList', '29 Friend opens a shared list')]),
+ ('share', 'Sharing lists', [('ShareHub', '25 Share — what to share'), ('CityPrompt', 'Share — 3 picks in a city (draft)'), ('ShareList', '26 Share — city list (link)'), ('ShareImage', '27 Share — food type (image)'), ('ShareCard', '28 Share — Final Meal (image)'), ('SharedList', '29 Friend opens a shared list')]),
  ('web', 'Shared lists on the web (no app needed)', [('WebList', '30 Web — list view'), ('WebMap', '31 Web — map view'), ('WebSignup', '32 Web — join prompt'), ('WebDesktop', '33 Web — desktop'), ('WebReport', 'Web — report a list (draft)'), ('WebLegal', 'Web — legal page (draft)')]),
  ('social', 'Profile & social', [('Profile', 'Profile — Final Meal'), ('ProfileHM', 'Profile — Honorable, Vancouver (by restaurant)'), ('ProfileMap', 'Profile — Map, Sushi filter'), ('MyLists', 'Your lists'), ('MyList', 'Your Vancouver list'), ('OtherProfile', '37 Someone else'), ('Followers', '38 Followers')]),
  ('settings', 'Settings & account', [('Settings', 'Settings'), ('RemoveAds', 'Remove ads — $5'), ('EditProfile', '40 Edit profile'), ('NotificationSettings', '41 Notifications'), ('Privacy', '42 Privacy & safety'), ('MoreOptions', 'More options (draft)'), ('Report', 'Report sheet (draft)'), ('Blocked', 'Blocked accounts (draft)'), ('DeleteAccount', 'Delete account (draft)'), ('About', 'About (draft)')]),
