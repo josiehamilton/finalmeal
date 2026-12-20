@@ -734,7 +734,7 @@ def city_prompt():
 <div style="display: flex; flex-direction: column; gap: 10px">
 {btn("Share your New York picks", "ShareList.dc.html")}
 {btn("Not now", "Feed.dc.html", kind="ghost")}
-</div></div>''')
+</div></div>''', bg=SURF)
 out('CityPrompt.dc.html', city_prompt())
 
 def fmt_toggle(active):
