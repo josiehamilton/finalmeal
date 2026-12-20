@@ -152,12 +152,20 @@ export default function You() {
     () => (chip ? filterForChip(chip, picks ?? []) : null),
     [chip, picks],
   );
+  // A second instance, so a city share never spins or errors on the five's icon.
+  const cityShare = useQuickShare();
+  const quick = useQuickShare();
+  // A city chip shares straight to the system sheet; other chips open Share a list.
+  const cityName = chip?.kind === 'city' ? chip.label : null;
+  const shareLabel = cityName ? `Share your ${cityName} picks` : 'Share these';
   function shareThese() {
     if (!shareFilter) return;
+    if (cityName) {
+      void cityShare.share(shareFilter, { city: cityName });
+      return;
+    }
     router.push({ pathname: '/share/list', params: { f: encodeListFilter(shareFilter) } });
   }
-
-  const quick = useQuickShare();
 
   function openPick(pick: Pick) {
     router.push(`/pick/${pick.id}`);
@@ -287,6 +295,11 @@ export default function You() {
             {quick.error}
           </Text>
         ) : null}
+        {cityName && cityShare.error ? (
+          <Text style={styles.error} accessibilityRole="alert">
+            {cityShare.error}
+          </Text>
+        ) : null}
         {options.length > 0 ? (
           <View style={styles.filters}>
             <FilterChips options={options} selected={chip} onSelect={setChosenChip} />
@@ -296,13 +309,13 @@ export default function You() {
                 {shareFilter ? (
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel="Share these"
+                    accessibilityLabel={shareLabel}
                     onPress={shareThese}
                     hitSlop={8}
                     style={styles.shareThese}
                   >
                     <Icon name="share" size={15} color={colors.emberGlow} />
-                    <Text style={styles.shareTheseText}>Share these</Text>
+                    <Text style={styles.shareTheseText}>{shareLabel}</Text>
                   </Pressable>
                 ) : null}
               </View>
@@ -324,6 +337,7 @@ export default function You() {
               onOpenPick={(id) => router.push(`/pick/${id}`)}
               onScrollLock={setMapTouched}
               onShareThese={shareFilter ? shareThese : undefined}
+              shareLabel={shareLabel}
             />
           ) : tab === 'final' ? (
             <FinalMealList

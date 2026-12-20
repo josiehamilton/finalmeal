@@ -88,6 +88,8 @@ interface ProfileMapPanelProps {
   onScrollLock?: (locked: boolean) => void;
   /** Adds `Share these` to the summary row (a chip is selected); opens Share a list for it. */
   onShareThese?: () => void;
+  /** The row's text; `Share these` unless a city chip is selected. */
+  shareLabel?: string;
 }
 
 /** The Map tab of a profile (the ProfileMap board): a summary, the map, and a footer or a pin's card. */
@@ -98,6 +100,7 @@ export function ProfileMapPanel({
   onOpenPick,
   onScrollLock,
   onShareThese,
+  shareLabel = 'Share these',
 }: ProfileMapPanelProps) {
   const [tapped, setTapped] = useState<string | null>(null);
   const pins = useMemo(() => pinsForPicks(picks), [picks]);
@@ -131,13 +134,13 @@ export function ProfileMapPanel({
         {onShareThese ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Share these"
+            accessibilityLabel={shareLabel}
             onPress={onShareThese}
             hitSlop={8}
             style={styles.share}
           >
             <Icon name="share" size={15} color={colors.emberGlow} />
-            <Text style={styles.shareText}>Share these</Text>
+            <Text style={styles.shareText}>{shareLabel}</Text>
           </Pressable>
         ) : null}
       </View>
